@@ -3,9 +3,8 @@ import { ACTIONS, type Action, favouriteAction, type Style } from "./style";
 
 /** What the next skill may be. Code decides this, and AI designs within it. */
 export interface Direction {
-  readonly spellClass: SpellClass;
-  /** The same as spellClass unless the player mixes two kinds of action. */
-  readonly accent: SpellClass;
+  /** Strongest first. */
+  readonly types: readonly [SpellClass, ...SpellClass[]];
   readonly shapes: readonly Shape[];
   readonly effects: readonly EffectType[];
 }
@@ -42,8 +41,7 @@ export function directionFor(style: Style): Direction {
       .map((action) => ACTION_CLASS[action])
       .find((spellClass) => spellClass !== main) ?? main;
   return {
-    spellClass: main,
-    accent,
+    types: accent === main ? [main] : [main, accent],
     shapes: CLASS_RULES[main].shapes,
     effects: [
       ...new Set([

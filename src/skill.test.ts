@@ -4,6 +4,7 @@ import {
   budgetFor,
   buildSkill,
   EFFECTS,
+  effectsAt,
   InvalidSkillError,
   powerOf,
   SHAPES,
@@ -11,8 +12,7 @@ import {
 import { NEW_STYLE } from "./style";
 
 const anything: Direction = {
-  spellClass: "frost",
-  accent: "storm",
+  types: ["frost", "storm"],
   shapes: SHAPES,
   effects: EFFECTS,
 };
@@ -31,7 +31,7 @@ describe("buildSkill", () => {
   it("sets the numbers from the power budget", () => {
     expect(buildSkill(proposal, anything).effects).toEqual([
       { type: "freeze", amount: 1 },
-      { type: "damage", amount: 6 },
+      { type: "damage", amount: 8 },
     ]);
   });
 
@@ -39,7 +39,7 @@ describe("buildSkill", () => {
     const effects = [{ type: "damage", weight: 1, amount: 9999 }];
     expect(
       buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
-    ).toEqual([{ type: "damage", amount: 6 }]);
+    ).toEqual([{ type: "damage", amount: 8 }]);
   });
 
   it("keeps every combination of effects within budget and usable", () => {
@@ -60,6 +60,7 @@ describe("buildSkill", () => {
               anything,
             );
             expect(powerOf(effects)).toBeLessThanOrEqual(budgetFor(cost));
+            expect(powerOf(effects)).toBeGreaterThan(budgetFor(cost) - 3);
             expect(effects.length).toBeGreaterThan(0);
             expect(effects.every((effect) => effect.amount >= 1)).toBe(true);
           }
@@ -75,12 +76,30 @@ describe("buildSkill", () => {
     ];
     expect(
       buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
-    ).toEqual([{ type: "damage", amount: 6 }]);
+    ).toEqual([{ type: "damage", amount: 8 }]);
   });
 
-  it("takes the class from the direction, not from the model", () => {
-    const skill = buildSkill({ ...proposal, spellClass: "fire" }, anything);
-    expect(skill.spellClass).toBe("frost");
+  it("adds damage to a lone freeze, so an expensive one is worth its cost", () => {
+    const effects = [{ type: "freeze", weight: 1 }];
+    expect(
+      buildSkill({ ...proposal, cost: 3, effects }, anything).effects,
+    ).toEqual([
+      { type: "freeze", amount: 1 },
+      { type: "damage", amount: 15 },
+    ]);
+  });
+
+  it("takes the types from the direction, not from the model", () => {
+    const skill = buildSkill({ ...proposal, types: ["fire"] }, anything);
+    expect(skill.types).toEqual(["frost", "storm"]);
+  });
+
+  it.each([
+    [1, 1],
+    [2, 1],
+    [3, 2],
+  ])("gives a %i-energy skill a cooldown of %i", (cost, cooldown) => {
+    expect(buildSkill({ ...proposal, cost }, anything).cooldown).toBe(cooldown);
   });
 
   it("rejects an effect that doesn't fit how the player fights", () => {
@@ -108,4 +127,13 @@ describe("buildSkill", () => {
   ])("rejects %s", (_, bad) => {
     expect(() => buildSkill(bad, anything)).toThrow(InvalidSkillError);
   });
+});
+
+it("makes damage grow with level, but not the length of a freeze", () => {
+  const skill = buildSkill(proposal, anything);
+  expect(effectsAt(skill, 1)).toEqual(skill.effects);
+  expect(effectsAt(skill, 3)).toEqual([
+    { type: "freeze", amount: 1 },
+    { type: "damage", amount: 10 },
+  ]);
 });

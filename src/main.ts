@@ -64,17 +64,16 @@ function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-function describeKind({ spellClass, accent, shape, cost }: Skill): string {
-  const second = accent === spellClass ? "" : ` with ${capitalise(accent)}`;
-  return `Type: ${capitalise(spellClass)}${second} · Shape: ${capitalise(shape)} · Cost: ${cost} energy`;
+function describeKind({ types, shape, cost, cooldown }: Skill): string {
+  return `Type: ${types.map(capitalise).join(" with ")} · Shape: ${capitalise(shape)} · Cost: ${cost} energy · Cooldown: ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
 }
 
 function showSkill(made: MadeSkill, seconds: number): void {
   const { skill, source, problem } = made;
   const card = document.createElement("article");
   card.className = "skill";
-  card.dataset.class = skill.spellClass;
-  card.dataset.accent = skill.accent;
+  card.dataset.class = skill.types[0];
+  card.dataset.accent = skill.types[1] ?? skill.types[0];
 
   const title = document.createElement("h2");
   title.textContent = skill.name;
