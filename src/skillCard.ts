@@ -1,11 +1,9 @@
+import { capitalise, describeSkill } from "./describe";
 import { create } from "./dom";
-import { describeEffect, effectsAt, type Skill } from "./skill";
+import type { Skill } from "./skill";
 
-export function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
-function describeCooldown(cooldown: number): string {
+function describeCooldown({ cooldown, drawback }: Skill): string {
+  if (drawback === "once") return "once per fight";
   if (cooldown === 0) return "no cooldown";
   return `cooldown ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
 }
@@ -23,17 +21,11 @@ export function skillCard(
     "skill",
     create("h3", "", skill.name),
     create("p", "kind", `${types} · ${capitalise(skill.shape)}`),
-    create(
-      "p",
-      "kind",
-      `${skill.cost} energy · ${describeCooldown(skill.cooldown)}`,
-    ),
+    create("p", "kind", `${skill.cost} energy · ${describeCooldown(skill)}`),
     create(
       "ul",
       "",
-      ...effectsAt(skill, level).map((effect) =>
-        create("li", "", describeEffect(effect)),
-      ),
+      ...describeSkill(skill, level).map((line) => create("li", "", line)),
     ),
     create("p", "flavour", skill.flavour),
     ...extra,

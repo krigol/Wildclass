@@ -69,12 +69,14 @@ function heroPanel(fight: Fight): HTMLElement {
       fight.shield > 0 && `${fight.shield} shield`,
       fight.empower > 0 && `Next attack +${fight.empower}`,
       fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
+      ...new Set(fight.waiting.map(({ skill }) => `${skill.name} is active`)),
     ]),
   );
 }
 
 function useLabel(fight: Fight, index: number): string {
   const wait = fight.cooldowns[index] ?? 0;
+  if (wait === Number.POSITIVE_INFINITY) return "Used up for this fight";
   if (wait > 0) return `Ready in ${wait} ${wait === 1 ? "turn" : "turns"}`;
   return canUse(fight, index) ? "Use" : "Not enough energy";
 }

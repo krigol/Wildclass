@@ -1,3 +1,9 @@
+import {
+  balance,
+  budgetFor,
+  cooldownFor,
+  type WeightedEffect,
+} from "./balance";
 import type { Direction } from "./direction";
 
 /** Everything a skill may contain. AI picks from these lists, and code sets the class and the numbers. */
@@ -28,7 +34,16 @@ export const EFFECTS = [
   "weaken",
   "empower",
   "summon",
+  "detonate",
+  "echo",
+  "energy",
 ] as const;
+/** When an effect happens, if not at once. */
+export const TRIGGERS = ["thaw", "hit", "skill"] as const;
+/** What can make damage stronger. */
+export const BOOSTS = ["burning", "frozen", "chain"] as const;
+/** What a skill can ask for in return for more power. */
+export const DRAWBACKS = ["health", "once"] as const;
 export const MAX_COST = 3;
 export const MAX_EFFECTS = 3;
 export const MAX_WEIGHT = 3;
@@ -38,9 +53,18 @@ export const MAX_FLAVOUR_LENGTH = 140;
 export type SpellClass = (typeof SPELL_CLASSES)[number];
 export type Shape = (typeof SHAPES)[number];
 export type EffectType = (typeof EFFECTS)[number];
+export type Trigger = (typeof TRIGGERS)[number];
+export type Boost = (typeof BOOSTS)[number];
+export type Drawback = (typeof DRAWBACKS)[number];
 
-export interface Effect {
+/** What an effect does, before code decides how strong it is. */
+export interface EffectPlan {
   readonly type: EffectType;
+  readonly when?: Trigger;
+  readonly boost?: Boost;
+}
+
+export interface Effect extends EffectPlan {
   readonly amount: number;
 }
 
@@ -53,121 +77,13 @@ export interface Skill {
   readonly cost: number;
   /** Turns to wait before using it again. */
   readonly cooldown: number;
+  readonly drawback?: Drawback;
   /** The strength at level 1. effectsAt gives the strength at other levels. */
   readonly effects: readonly Effect[];
 }
 
-interface WeightedEffect {
-  readonly type: EffectType;
-  readonly weight: number;
-}
-
-/** What one energy buys in a base skill, in points of damage. */
-export const BASE_POWER = 6;
-/** Designed skills get more for the same energy, but base skills have no cooldown. */
-const DESIGNED_BONUS = 1.3;
-/** Extra strength for each level after the first. */
-const GROWTH_PER_LEVEL = 0.15;
-
-export const BURN_TURNS = 3;
-export const WEAKEN_TURNS = 2;
-
-/** Turns to wait after a designed skill, by energy cost. */
-const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
-
-/**
- * Power points for one unit of an effect, where one point is worth one damage,
- * and the most units one skill may have.
- */
-const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
-  damage: { price: 1, max: 30 },
-  burn: { price: 2.5, max: 9 },
-  freeze: { price: 8, max: 1 },
-  shield: { price: 1, max: 30 },
-  heal: { price: 1.2, max: 20 },
-  weaken: { price: 1.5, max: 10 },
-  empower: { price: 1, max: 20 },
-  summon: { price: 5, max: 4 },
-};
-
-/** These count turns, so they stay the same at every level. */
-const FIXED_EFFECTS: readonly EffectType[] = ["freeze", "summon"];
-
 export class InvalidSkillError extends Error {
   override name = "InvalidSkillError";
-}
-
-export function budgetFor(cost: number): number {
-  return Math.round(BASE_POWER * cost * DESIGNED_BONUS);
-}
-
-function cooldownFor(cost: number): number {
-  const cooldown = COOLDOWNS[cost];
-  if (cooldown === undefined) {
-    throw new InvalidSkillError(`Unsupported cost: ${cost}`);
-  }
-  return cooldown;
-}
-
-/** Strength grows with the hero's level, so an early skill stays useful. */
-export function scaled(amount: number, level: number): number {
-  return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
-}
-
-export function effectsAt(skill: Skill, level: number): readonly Effect[] {
-  return skill.effects.map((effect) =>
-    FIXED_EFFECTS.includes(effect.type)
-      ? effect
-      : { ...effect, amount: scaled(effect.amount, level) },
-  );
-}
-
-export function powerOf(effects: readonly Effect[]): number {
-  return effects.reduce(
-    (sum, effect) => sum + effect.amount * PRICES[effect.type].price,
-    0,
-  );
-}
-
-/**
- * Splits the power budget between effects by weight. An effect whose share is
- * too small to buy one unit is dropped, and its share goes to the others.
- */
-function balance(wanted: readonly WeightedEffect[], cost: number): Effect[] {
-  const budget = budgetFor(cost);
-  const totalWeight = wanted.reduce((sum, effect) => sum + effect.weight, 0);
-  const effects = wanted.map(({ type, weight }) => {
-    const { price, max } = PRICES[type];
-    const share = (budget * weight) / totalWeight;
-    return { type, amount: Math.min(max, Math.floor(share / price)) };
-  });
-  const unaffordable = effects.map((effect) => effect.amount).lastIndexOf(0);
-  if (unaffordable !== -1) {
-    return balance(
-      wanted.filter((_, index) => index !== unaffordable),
-      cost,
-    );
-  }
-  return spendLeftover(effects, budget);
-}
-
-/**
- * Spends what rounding and the limits left over, so every skill is worth its
- * cost. If its own effects are full, such as a lone freeze, it also deals damage.
- */
-function spendLeftover(effects: readonly Effect[], budget: number): Effect[] {
-  let left = budget - powerOf(effects);
-  const filled = effects.map(({ type, amount }) => {
-    const { price, max } = PRICES[type];
-    const extra = Math.min(max - amount, Math.floor(left / price));
-    left -= extra * price;
-    return { type, amount: amount + extra };
-  });
-  const damage = Math.floor(left);
-  if (damage > 0 && filled.length < MAX_EFFECTS) {
-    filled.push({ type: "damage", amount: damage });
-  }
-  return filled;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -236,7 +152,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   }
   const cost = wholeNumber(proposal.cost, MAX_COST, "Cost");
   const shape = pick(proposal.shape, direction.shapes, "shape");
-  const balanced = balance(wanted, cost);
+  const balanced = balance(wanted, budgetFor(cost));
   const summons = balanced.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
@@ -248,26 +164,4 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
     cooldown: cooldownFor(cost),
     effects: balanced,
   };
-}
-
-export function describeEffect({ type, amount }: Effect): string {
-  const turns = amount === 1 ? "turn" : "turns";
-  switch (type) {
-    case "damage":
-      return `Deal ${amount} damage`;
-    case "burn":
-      return `Burn for ${amount} damage a turn, for ${BURN_TURNS} turns`;
-    case "freeze":
-      return `Freeze the enemy, so it misses ${amount} ${turns}`;
-    case "shield":
-      return `Gain ${amount} shield until your next turn`;
-    case "heal":
-      return `Heal ${amount} health`;
-    case "weaken":
-      return `Reduce enemy damage by ${amount} for ${WEAKEN_TURNS} turns`;
-    case "empower":
-      return `Add ${amount} damage to your next attack`;
-    case "summon":
-      return `Summon an ally that attacks for ${amount} ${turns}`;
-  }
 }

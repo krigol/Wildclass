@@ -1,13 +1,17 @@
-import { GUARD } from "./baseSkills";
-import type { EnemyKind, EnemyMove } from "./enemies";
 import {
   BURN_TURNS,
-  type Effect,
+  BURNING_BONUS,
+  DETONATE_BONUS,
+  drawbackHealth,
   effectsAt,
-  type Skill,
+  FROZEN_BONUS,
   scaled,
+  TRIGGER_TURNS,
   WEAKEN_TURNS,
-} from "./skill";
+} from "./balance";
+import { GUARD } from "./baseSkills";
+import type { EnemyKind, EnemyMove } from "./enemies";
+import type { Effect, Skill, Trigger } from "./skill";
 
 export const ENERGY_PER_TURN = 3;
 const ALLY_DAMAGE = 6;
@@ -38,6 +42,15 @@ export interface Enemy {
   readonly resistsFreeze: boolean;
 }
 
+/** An effect that waits for something to happen. */
+export interface Waiting {
+  readonly skill: Skill;
+  readonly effect: Effect;
+  readonly when: Trigger;
+  /** Turns left, counting this one. One that waits for a thaw stays until then. */
+  readonly turns: number;
+}
+
 /** Which skills were ready in a turn, and which were used. */
 export interface TurnRecord {
   readonly ready: readonly Skill[];
@@ -51,6 +64,7 @@ export interface Fight {
   /** Extra damage for the next attack. */
   readonly empower: number;
   readonly allies: readonly Lasting[];
+  readonly waiting: readonly Waiting[];
   readonly energy: number;
   /** The hero's skills, then Guard. */
   readonly skills: readonly Skill[];
@@ -85,6 +99,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     shield: 0,
     empower: 0,
     allies: [],
+    waiting: [],
     energy: ENERGY_PER_TURN,
     skills,
     cooldowns: skills.map(() => 0),
@@ -164,16 +179,113 @@ function hitEnemy(fight: Fight, damage: number, source: string): Fight {
     : next;
 }
 
-function applyEffect(
+/** The skills used this turn, in order. */
+function usedThisTurn(fight: Fight): readonly Skill[] {
+  return fight.turns.at(-1)?.used ?? [];
+}
+
+/** How often, and how hard, boosted damage hits. It looks at `before`. */
+function boosted({ amount, boost }: Effect, before: Fight): number[] {
+  switch (boost) {
+    case "burning":
+      return [before.enemy.burns.length > 0 ? amount * BURNING_BONUS : amount];
+    case "frozen":
+      return [before.enemy.frozen ? amount * FROZEN_BONUS : amount];
+    case "chain":
+      return usedThisTurn(before).map(() => amount);
+    case undefined:
+      return [amount];
+  }
+}
+
+/** Sets off all the burn that is left, with a bonus. */
+function detonate(fight: Fight, source: string): Fight {
+  const { enemy } = fight;
+  const left = enemy.burns.reduce(
+    (sum, burn) => sum + burn.amount * burn.turns,
+    0,
+  );
+  if (left === 0) return say(fight, `${source}: there is no burn to set off.`);
+  return burnEnemy(
+    { ...fight, enemy: { ...enemy, burns: [] } },
+    Math.round(left * DETONATE_BONUS),
+    `${source} sets off the burn`,
+  );
+}
+
+/** Repeats what the skill before this one did at once, for free. */
+function echo(fight: Fight, source: string): Fight {
+  const skill = usedThisTurn(fight)
+    .filter(({ effects }) => !effects.some((effect) => effect.type === "echo"))
+    .at(-1);
+  if (!skill) return say(fight, `${source}: there is no skill to repeat.`);
+  const repeated = effectsAt(skill, fight.level).filter(
+    (effect) => effect.when === undefined,
+  );
+  return applyAll(fight, repeated, `${source} repeats ${skill.name}`);
+}
+
+/** Boosts look at the fight as it was before the first of these effects. */
+function applyAll(
   fight: Fight,
-  { type, amount }: Effect,
+  effects: readonly Effect[],
   source: string,
 ): Fight {
+  return inOrder(effects).reduce(
+    (state, effect) => applyEffect(state, effect, source, fight),
+    fight,
+  );
+}
+
+/** Runs the effects that waited for this. Those waiting for a thaw are used up. */
+function trigger(
+  fight: Fight,
+  when: Trigger,
+  matches: (waiting: Waiting) => boolean = () => true,
+): Fight {
+  const due = fight.waiting.filter(
+    (waiting) => waiting.when === when && matches(waiting),
+  );
+  const rest =
+    when === "thaw"
+      ? fight.waiting.filter((waiting) => !due.includes(waiting))
+      : fight.waiting;
+  return due.reduce(
+    (state, { skill, effect }) => applyEffect(state, effect, skill.name, state),
+    { ...fight, waiting: rest },
+  );
+}
+
+/** One hit by the hero. The first one uses up empower. */
+function attack(fight: Fight, damage: number, source: string): Fight {
+  if (fight.outcome !== "fighting") return fight;
+  return hitEnemy({ ...fight, empower: 0 }, damage + fight.empower, source);
+}
+
+function applyEffect(
+  fight: Fight,
+  effect: Effect,
+  source: string,
+  before: Fight,
+): Fight {
+  const { type, amount } = effect;
   if (fight.outcome !== "fighting") return fight;
   const { enemy } = fight;
   switch (type) {
     case "damage":
-      return hitEnemy({ ...fight, empower: 0 }, amount + fight.empower, source);
+      return boosted(effect, before).reduce(
+        (state, damage) => attack(state, damage, source),
+        fight,
+      );
+    case "detonate":
+      return detonate(fight, source);
+    case "echo":
+      return echo(fight, source);
+    case "energy":
+      return say(
+        { ...fight, energy: fight.energy + amount },
+        `${source}: ${amount} energy.`,
+      );
     case "burn": {
       const burns = [...enemy.burns, { amount, turns: BURN_TURNS }];
       return say(
@@ -236,23 +348,65 @@ export function useSkill(fight: Fight, index: number): Fight {
   if (!skill || !canUse(fight, index)) {
     throw new RangeError(`Skill ${index} can't be used now`);
   }
+  const { drawback } = skill;
+  const price =
+    drawback === "health"
+      ? Math.min(fight.health - 1, drawbackHealth(skill.cost, fight.level))
+      : 0;
   const paid: Fight = {
     ...fight,
+    health: fight.health - price,
     energy: fight.energy - skill.cost,
-    // One more than the cooldown, because this turn's end takes one off.
     cooldowns: fight.cooldowns.map((turns, other) =>
-      other === index && skill.cooldown > 0 ? skill.cooldown + 1 : turns,
+      other === index ? cooldownAfterUse(skill) : turns,
     ),
+    log:
+      price > 0
+        ? [...fight.log, `${skill.name} costs you ${price} health.`]
+        : fight.log,
+  };
+  const effects = effectsAt(skill, fight.level);
+  // Using a skill again starts its waiting effects over instead of adding more.
+  const waiting = [
+    ...paid.waiting.filter((other) => other.skill !== skill),
+    ...effects.flatMap((effect) =>
+      effect.when === undefined
+        ? []
+        : [{ skill, effect, when: effect.when, turns: TRIGGER_TURNS }],
+    ),
+  ];
+  const now = effects.filter((effect) => effect.when === undefined);
+  // An echo must not find its own skill, so the skill is recorded in between.
+  const [echoes, others] = [
+    now.filter((effect) => effect.type === "echo"),
+    now.filter((effect) => effect.type !== "echo"),
+  ];
+  const echoed = applyAll({ ...paid, waiting }, echoes, skill.name);
+  const used = applyAll(recordUse(echoed, skill), others, skill.name);
+  return trigger(
+    used,
+    "skill",
+    (other) =>
+      other.skill !== skill &&
+      other.skill.types.some((type) => skill.types.includes(type)),
+  );
+}
+
+function recordUse(fight: Fight, skill: Skill): Fight {
+  return {
+    ...fight,
     turns: fight.turns.map((record, turn) =>
       turn === fight.turns.length - 1
         ? { ...record, used: [...record.used, skill] }
         : record,
     ),
   };
-  return inOrder(effectsAt(skill, fight.level)).reduce(
-    (state, effect) => applyEffect(state, effect, skill.name),
-    paid,
-  );
+}
+
+function cooldownAfterUse({ cooldown, drawback }: Skill): number {
+  if (drawback === "once") return Number.POSITIVE_INFINITY;
+  // One more than the cooldown, because this turn's end takes one off.
+  return cooldown > 0 ? cooldown + 1 : 0;
 }
 
 function alliesAttack(fight: Fight): Fight {
@@ -267,19 +421,21 @@ function alliesAttack(fight: Fight): Fight {
 }
 
 /** Burning ignores shields. */
-function enemyBurns(fight: Fight): Fight {
-  const damage = total(fight.enemy.burns);
-  if (damage === 0 || fight.outcome !== "fighting") return fight;
+function burnEnemy(fight: Fight, damage: number, source: string): Fight {
   const { shield } = fight.enemy;
   const burned = hitEnemy(
     { ...fight, enemy: { ...fight.enemy, shield: 0 } },
     damage,
-    "Burning",
+    source,
   );
-  return {
-    ...burned,
-    enemy: { ...burned.enemy, shield, burns: passTurn(fight.enemy.burns) },
-  };
+  return { ...burned, enemy: { ...burned.enemy, shield } };
+}
+
+function enemyBurns(fight: Fight): Fight {
+  const { burns } = fight.enemy;
+  if (burns.length === 0 || fight.outcome !== "fighting") return fight;
+  const burned = burnEnemy(fight, total(burns), "Burning");
+  return { ...burned, enemy: { ...burned.enemy, burns: passTurn(burns) } };
 }
 
 function enemyActs(fight: Fight): Fight {
@@ -288,12 +444,15 @@ function enemyActs(fight: Fight): Fight {
   const weakens = passTurn(enemy.weakens);
   const { name } = enemy.kind;
   if (enemy.frozen) {
-    return say(
-      {
-        ...fight,
-        enemy: { ...enemy, weakens, frozen: false, resistsFreeze: true },
-      },
-      `${name} is frozen and misses its turn.`,
+    return trigger(
+      say(
+        {
+          ...fight,
+          enemy: { ...enemy, weakens, frozen: false, resistsFreeze: true },
+        },
+        `${name} is frozen and misses its turn.`,
+      ),
+      "thaw",
     );
   }
   const move = nextMove(fight);
@@ -316,7 +475,8 @@ function enemyActs(fight: Fight): Fight {
     },
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
-  return health === 0 ? say({ ...acted, outcome: "lost" }, "You fall.") : acted;
+  if (health === 0) return say({ ...acted, outcome: "lost" }, "You fall.");
+  return move.damage > 0 ? trigger(acted, "hit") : acted;
 }
 
 /** Allies attack, burning hurts, the enemy acts, and a new turn begins. */
@@ -331,6 +491,13 @@ export function endTurn(fight: Fight): Fight {
     ...after,
     shield: 0,
     energy: ENERGY_PER_TURN,
+    waiting: after.waiting
+      .map((waiting) =>
+        waiting.when === "thaw"
+          ? waiting
+          : { ...waiting, turns: waiting.turns - 1 },
+      )
+      .filter((waiting) => waiting.turns > 0),
     cooldowns,
     turn: after.turn + 1,
     turns: [
