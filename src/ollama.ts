@@ -23,13 +23,14 @@ export type Connection =
   | "permission-denied"
   | "unreachable";
 
-/** Limits the answer to what the direction allows. */
+/**
+ * Limits the answer to what the direction allows. The model writes the fields in
+ * this order, so it decides what the skill does before it names and describes it.
+ */
 function skillSchema({ shapes, effects }: Direction) {
   return {
     type: "object",
     properties: {
-      name: { type: "string", maxLength: MAX_NAME_LENGTH },
-      flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
       shape: { enum: shapes },
       cost: { type: "integer", minimum: 1, maximum: MAX_COST },
       effects: {
@@ -45,8 +46,10 @@ function skillSchema({ shapes, effects }: Direction) {
           required: ["type", "weight"],
         },
       },
+      name: { type: "string", maxLength: MAX_NAME_LENGTH },
+      flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
     },
-    required: ["name", "flavour", "shape", "cost", "effects"],
+    required: ["shape", "cost", "effects", "name", "flavour"],
   };
 }
 
@@ -84,13 +87,12 @@ export function buildPrompt({
   lines.push(
     "",
     "Rules:",
-    `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    "- flavour: one short sentence about how the skill looks or feels. Do not mention numbers or rules.",
-    "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
     `- shape: one of ${shapes.join(", ")}.`,
     `- cost: 1 to ${MAX_COST}. Higher cost means a stronger skill.`,
-    `- effects: 1 to ${MAX_EFFECTS} different effects from ${effects.join(", ")}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance.`,
-    "- Make the effects work together, and make the name match them.",
+    `- effects: 1 to ${MAX_EFFECTS} different effects from ${effects.join(", ")}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
+    `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
+    "- flavour: one short sentence that describes a single, clear action and how it causes the effects you chose. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.",
+    "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
   );
   if (avoidNames.length > 0) {
     lines.push(`- Be clearly different from: ${avoidNames.join(", ")}.`);
