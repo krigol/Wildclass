@@ -38,7 +38,10 @@ function asMix(types: readonly SpellClass[]): TypeMix {
   return [strongest, ...others];
 }
 
-/** Decides the types of the three choices. Every designed skill stays within them. */
+/**
+ * Decides the types of the three choices. Every designed skill stays within them.
+ * Call it after a win: only typed skills can hurt an enemy, so one was used.
+ */
 export function levelUpTypes(
   usage: Usage,
   skills: readonly Skill[],
@@ -57,10 +60,12 @@ export function levelUpTypes(
   const mix = strongestFirst(
     pickSome(used.filter(isSimilar), MAX_TYPES, random),
   );
-  const rare = pickSome(
-    used.filter((type) => !isSimilar(type)),
-    1 + Math.floor(random() * MAX_RARE_TYPES),
-    random,
+  const rare = strongestFirst(
+    pickSome(
+      used.filter((type) => !isSimilar(type)),
+      1 + Math.floor(random() * MAX_RARE_TYPES),
+      random,
+    ),
   );
   const known = new Set(skills.flatMap((skill) => skill.types));
   const unknown = SPELL_CLASSES.filter((type) => !known.has(type));
