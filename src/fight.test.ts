@@ -105,6 +105,14 @@ describe("effects", () => {
     expect(endTurns(weakened, 3).health).toBe(38);
   });
 
+  it("says so when a weakened attack does nothing", () => {
+    const weakened = useSkill(fightWith([skill(["weaken", 10])]), FIRST);
+    expect(endTurn(weakened).log).toEqual(["Dummy uses Poke: no effect."]);
+    expect(endTurn(fightWith([])).log).toEqual([
+      "Dummy uses Poke: 10 damage, 0 blocked, 10 health lost.",
+    ]);
+  });
+
   it("adds empower to the next attack only, even inside one skill", () => {
     const both = skill(["empower", 5], ["damage", 10]);
     const once = useSkill(fightWith([both]), FIRST);
