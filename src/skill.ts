@@ -145,21 +145,20 @@ const NOT_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 const COMPLETE = /[.!?…]["'”’)]*$/;
 
 /**
- * Makes the flavour end as a whole sentence. A model that reaches the length
- * limit stops in the middle, sometimes with a letter from another language.
+ * Reads the flavour and makes it end as a whole sentence. A model that reaches the
+ * length limit stops in the middle, sometimes with a letter from another language.
  */
-export function wholeSentence(flavour: string): string {
+export function readFlavour(value: unknown): string {
+  const flavour = text(value, MAX_FLAVOUR_LENGTH, "Flavour");
   const foreign = flavour.search(NOT_LATIN);
   const clean = (foreign < 0 ? flavour : flavour.slice(0, foreign)).trim();
-  // One less, because a space at the end is already gone.
-  const isCut = foreign >= 0 || clean.length >= MAX_FLAVOUR_LENGTH - 1;
+  if (clean === "") throw new InvalidSkillError("Flavour isn't in English");
   if (COMPLETE.test(clean)) return clean;
-  if (!isCut) return clean && `${clean}.`;
-  const lastPause = Math.max(
-    ...[".", "!", "?", ";", ","].map((mark) => clean.lastIndexOf(mark)),
-  );
-  const kept = clean.slice(0, lastPause > 0 ? lastPause : undefined);
-  return kept && `${kept}${lastPause > 0 ? "." : "…"}`;
+  // text() may have shortened it by tidying spaces, so this looks at the original.
+  const isCut = foreign >= 0 || String(value).length >= MAX_FLAVOUR_LENGTH;
+  if (!isCut) return `${clean}.`;
+  const [whole] = clean.match(/^.*[.!?;,]/) ?? [];
+  return whole ? whole.replace(/[;,]$/, ".") : `${clean}…`;
 }
 
 /** How many effects the model may add to the ones the idea brings. */
@@ -266,9 +265,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
-    flavour: wholeSentence(
-      text(proposal.flavour, MAX_FLAVOUR_LENGTH, "Flavour"),
-    ),
+    flavour: readFlavour(proposal.flavour),
     types: direction.types,
     // Code sets this shape, so "summon" always means that something is summoned.
     shape: summons ? "summon" : shape,
