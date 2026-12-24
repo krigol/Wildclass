@@ -1,6 +1,8 @@
 import "./style.css";
-import { BASE_SKILLS } from "./baseSkills";
+import { BASE_POWER } from "./balance";
+import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
+import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
 import { ENEMIES } from "./enemies";
 import { endTurn, type Fight, useSkill } from "./fight";
@@ -18,7 +20,7 @@ import {
   startRun,
 } from "./run";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
-import { skillCard } from "./skillCard";
+import { skillCard, typeCard } from "./skillCard";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Strengthen",
@@ -71,8 +73,8 @@ function showStart(picked: readonly SpellClass[] = []): void {
     );
     pick.dataset.key = `pick-${type}`;
     pick.ariaPressed = String(isPicked);
-    pick.ariaLabel = `Pick ${BASE_SKILLS[type].name}`;
-    return skillCard(BASE_SKILLS[type], 1, pick);
+    pick.ariaLabel = `Pick ${capitalise(type)}`;
+    return typeCard(type, pick);
   });
   const begin = button(
     "Start the run",
@@ -80,11 +82,11 @@ function showStart(picked: readonly SpellClass[] = []): void {
     picked.length === STARTING_SKILLS,
   );
   show(
-    create("h2", "", `Pick ${STARTING_SKILLS} skills to start with`),
+    create("h2", "", `Pick ${STARTING_SKILLS} types to mix`),
     create(
       "p",
       "",
-      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought.`,
+      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack: 1 energy for ${BASE_POWER} damage.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
@@ -140,6 +142,15 @@ function describeOrigin({ kind, made }: Choice): string {
     : "Hand-made skill.";
 }
 
+/** A new type is a new way to play, so the hint says which one. */
+function describeChoice({ kind, made }: Choice): string {
+  const [type] = made.skill.types;
+  const hint = CHOICE_HINTS[kind];
+  return kind === "new" && type
+    ? `${hint} ${capitalise(type)}: ${CONCEPTS[type].text}`
+    : hint;
+}
+
 function choiceCard(
   choice: Choice,
   level: number,
@@ -152,7 +163,7 @@ function choiceCard(
     "section",
     "choice",
     create("h2", "", CHOICE_TITLES[choice.kind]),
-    create("p", "", CHOICE_HINTS[choice.kind]),
+    create("p", "", describeChoice(choice)),
     skillCard(skill, level, choose),
     create("p", "origin", describeOrigin(choice)),
     ...(problem ? [create("p", "problem", problem)] : []),
