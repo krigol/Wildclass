@@ -7,14 +7,13 @@ import {
   MAX_WEIGHT,
   type SpellClass,
 } from "./skill";
-import type { SkillModel, SkillRequest } from "./skillMaker";
-import { ACTIONS, type Action, NEW_STYLE } from "./style";
+import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
 
 export const MODEL_NAME = "qwen3.5:4b";
 const OLLAMA_URL = "http://localhost:11434";
 const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permission prompt.
 const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 5050.
-const SKILL_TIMEOUT_MS = 120_000;
+const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
 const MAX_SKILL_TOKENS = 400;
 
 export type Connection =
@@ -24,7 +23,7 @@ export type Connection =
   | "permission-denied"
   | "unreachable";
 
-/** Limits the answer to what the player's direction allows. */
+/** Limits the answer to what the direction allows. */
 function skillSchema({ shapes, effects }: Direction) {
   return {
     type: "object",
@@ -51,10 +50,10 @@ function skillSchema({ shapes, effects }: Direction) {
   };
 }
 
-const ACTION_LABELS: Readonly<Record<Action, string>> = {
-  strike: "Sword strikes",
-  frost: "Frost spells",
-  guard: "Guarding with a shield",
+const GOALS: Readonly<Record<Goal, string>> = {
+  strengthen: "Design one new skill that strengthens how this player fights.",
+  twist:
+    "Design one new skill that takes how this player fights in a surprising direction.",
 };
 
 const THEMES: Readonly<Record<SpellClass, string>> = {
@@ -67,18 +66,15 @@ const THEMES: Readonly<Record<SpellClass, string>> = {
   holy: "holy magic: light, blessings and oaths",
 };
 
-export function buildPrompt({ style, avoidNames }: SkillRequest): string {
-  const { types, shapes, effects } = directionFor(style);
+export function buildPrompt({
+  goal,
+  direction: { types, shapes, effects },
+  avoidNames,
+}: SkillRequest): string {
   const [main, ...others] = types;
-  // Only actions the player used are listed. Naming an unused one, even with a
-  // count of zero, can still lead a small model towards it.
-  const used = ACTIONS.filter((action) => style[action] > 0);
   const lines = [
     "You design skills for a turn-based RPG set on a dark fantasy frontier.",
-    "Design one new skill that strengthens how this player fights.",
-    "",
-    "The player's actions so far:",
-    ...used.map((action) => `- ${ACTION_LABELS[action]}: ${style[action]}`),
+    GOALS[goal],
     "",
     `Theme: ${THEMES[main]}.`,
   ];
@@ -164,7 +160,7 @@ async function generate(
     body: JSON.stringify({
       model: MODEL_NAME,
       prompt: buildPrompt(request),
-      format: skillSchema(directionFor(request.style)),
+      format: skillSchema(request.direction),
       think: false,
       stream: false,
       keep_alive: "30m",
@@ -186,7 +182,15 @@ async function generate(
  * for a single token, because the first prompt is slow as well as the loading.
  */
 export async function warmUp(): Promise<void> {
-  await generate({ style: NEW_STYLE, avoidNames: [] }, 1, WARM_UP_TIMEOUT_MS);
+  await generate(
+    {
+      goal: "strengthen",
+      direction: directionFor(["physical"]),
+      avoidNames: [],
+    },
+    1,
+    WARM_UP_TIMEOUT_MS,
+  );
 }
 
 export const ollamaModel: SkillModel = {

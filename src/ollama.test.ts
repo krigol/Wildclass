@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { directionFor } from "./direction";
 import {
   buildPrompt,
   checkConnection,
@@ -6,10 +7,11 @@ import {
   ollamaModel,
   warmUp,
 } from "./ollama";
-import { NEW_STYLE } from "./style";
+import type { SkillRequest } from "./skillMaker";
 
-const request = {
-  style: { ...NEW_STYLE, frost: 4 },
+const request: SkillRequest = {
+  goal: "strengthen",
+  direction: directionFor(["frost", "storm"]),
   avoidNames: ["Frost Nova"],
 };
 const fakeFetch = vi.fn<typeof fetch>();
@@ -58,7 +60,7 @@ describe("ollamaModel", () => {
 
 it("wakes the model with the options a real skill uses", async () => {
   // Different options, such as the context size, make Ollama load the model
-  // again. A different `format` doesn't, so it may follow the player's style.
+  // again. A different `format` doesn't, so it may follow the direction.
   fakeFetch
     .mockResolvedValueOnce(Response.json({ response: "{" }))
     .mockResolvedValueOnce(Response.json({ response: "{}" }));
@@ -71,15 +73,20 @@ it("wakes the model with the options a real skill uses", async () => {
   expect(wake.options).toEqual({ ...skill.options, num_predict: 1 });
 });
 
-it("tells the model how the player fights and what to avoid", () => {
+it("tells the model the themes and what to avoid", () => {
   const prompt = buildPrompt(request);
-  expect(prompt).toContain("Frost spells: 4");
+  expect(prompt).toContain("frost magic");
+  expect(prompt).toContain("storm magic");
   expect(prompt).toContain("Frost Nova");
 });
 
-it("doesn't mention magic the player never used", () => {
-  const style = { ...NEW_STYLE, strike: 5 };
-  const prompt = buildPrompt({ style, avoidNames: [] });
+it("asks for something different when the goal is a twist", () => {
+  expect(buildPrompt({ ...request, goal: "twist" })).toContain("surprising");
+});
+
+it("doesn't mention magic outside the direction", () => {
+  const direction = directionFor(["physical"]);
+  const prompt = buildPrompt({ ...request, direction, avoidNames: [] });
   expect(prompt).not.toMatch(/frost|freeze|ice/i);
 });
 

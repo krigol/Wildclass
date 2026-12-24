@@ -7,7 +7,7 @@
   color: #f6f1e3;
 }
 body {
-  max-width: 40rem;
+  max-width: 60rem;
   margin: 0 auto;
   padding: 1.5rem;
 }
@@ -39,6 +39,7 @@ code {
 }
 .actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.6rem;
   margin: 1rem 0;
@@ -49,13 +50,70 @@ code {
   border-radius: 0.8rem;
   background: #2a3357;
 }
+.panel h2 {
+  margin: 0.4rem 0;
+}
+.sides,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+.sides .panel {
+  margin: 0.5rem 0;
+}
+.health progress {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  accent-color: #6fdc7c;
+}
+.enemy progress {
+  accent-color: #ff7a6b;
+}
+.plan,
+.energy {
+  font-weight: 600;
+}
+.statuses,
+.origin {
+  opacity: 0.85;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+}
+.choice h2 {
+  margin-bottom: 0;
+}
 .skill {
-  margin-top: 1.5rem;
-  padding: 0.5rem 1.2rem;
+  --main: #f1ead8;
+  --accent: #a89f86;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem;
   border: 0.3rem solid var(--accent);
   border-radius: 1rem;
   background: var(--main);
   color: #14172a;
+}
+.skill :is(h3, p, ul) {
+  margin: 0 0 0.4rem;
+}
+.skill ul {
+  padding-left: 1.2rem;
+}
+.skill button {
+  margin-top: auto;
+  background: #1d2440;
+  color: #f6f1e3;
+}
+#log {
+  min-height: 6rem;
+  margin-top: 1rem;
+}
+#log p {
+  margin: 0;
 }
 .kind {
   font-weight: 600;
@@ -107,4 +165,32 @@ code {
 }
 [data-accent="holy"] {
   --accent: #fff6dc;
+}
+@media (max-width: 40rem) {
+  :root {
+    font-size: 0.95rem;
+  }
+  body {
+    padding: 0.8rem;
+  }
+  .panel {
+    margin: 0.8rem 0;
+  }
+  .sides {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .sides .panel {
+    padding: 0.3rem 0.7rem;
+  }
+  .panel p {
+    margin: 0.4rem 0;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.6rem;
+  }
+  .skill {
+    padding: 0.5rem 0.7rem;
+  }
 }

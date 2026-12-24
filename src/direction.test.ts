@@ -1,21 +1,56 @@
 import { expect, it } from "vitest";
 import { directionFor } from "./direction";
-import { NEW_STYLE } from "./style";
+import { type Skill, SPELL_CLASSES } from "./skill";
 
-it("keeps a strike-only fighter physical", () => {
-  const direction = directionFor({ ...NEW_STYLE, strike: 5 });
-  expect(direction).toMatchObject({ types: ["physical"] });
-  expect(direction.effects).not.toContain("freeze");
+it("keeps a physical fighter free of magic effects", () => {
+  const { effects } = directionFor(["physical"]);
+  expect(effects).not.toContain("freeze");
+  expect(effects).not.toContain("burn");
 });
 
-it("mixes in frost only when the player used it", () => {
-  const direction = directionFor({ strike: 4, frost: 1, guard: 0 });
-  expect(direction).toMatchObject({ types: ["physical", "frost"] });
-  expect(direction.effects).toContain("freeze");
+it("allows the effects of every type in the mix", () => {
+  const { types, effects } = directionFor(["physical", "frost", "fire"]);
+  expect(types).toEqual(["physical", "frost", "fire"]);
+  expect(effects).toEqual(
+    expect.arrayContaining(["empower", "freeze", "burn"]),
+  );
 });
 
-it("follows the most used action", () => {
-  expect(directionFor({ strike: 1, frost: 4, guard: 0 })).toMatchObject({
-    types: ["frost", "physical"],
-  });
+it("leaves out the shape and special effects of a skill to differ from", () => {
+  const other: Skill = {
+    name: "Iron Reprisal",
+    flavour: "",
+    types: ["physical"],
+    shape: "slash",
+    cost: 2,
+    cooldown: 1,
+    effects: [
+      { type: "damage", amount: 8 },
+      { type: "empower", amount: 8 },
+    ],
+  };
+  const { shapes, effects } = directionFor(["physical"], other);
+  expect(shapes).not.toContain("slash");
+  expect(effects).toEqual(["damage", "shield", "weaken"]);
+});
+
+it("always leaves something to design", () => {
+  for (const type of SPELL_CLASSES) {
+    const everything: Skill = {
+      name: "",
+      flavour: "",
+      types: [type],
+      shape: "bolt",
+      cost: 1,
+      cooldown: 1,
+      effects: directionFor([type]).effects.map((effect) => ({
+        type: effect,
+        amount: 1,
+      })),
+    };
+    const { shapes, effects } = directionFor([type], everything);
+    expect(shapes.length).toBeGreaterThan(0);
+    expect(effects).toContain("damage");
+    expect(effects).toHaveLength(2);
+  }
 });

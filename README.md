@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can fight a training dummy and get one skill based on how you fought.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play a short run: three fights, with a choice of three skills after each win.
 
     npm install
     npm run dev      # play locally
@@ -10,10 +10,12 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 
 ## How AI skills work
 
-1. `src/style.ts` counts how the player fights.
-2. `src/ollama.ts` asks a model running on the player's own computer, through [Ollama](https://ollama.com), for a skill.
-3. `src/direction.ts` decides which type, shapes and effects fit that style, and `src/skill.ts` checks the answer and sets all the numbers. The AI never sets them.
-4. `src/skillMaker.ts` uses a hand-made skill when there is no model or the answer is bad.
+1. `src/fight.ts` plays the fights and records which skills were ready and used each turn.
+2. `src/usage.ts` turns that into a score for each type, and `src/levelUp.ts` picks the types for each level-up choice.
+3. `src/direction.ts` lists the shapes and effects that fit those types.
+4. `src/ollama.ts` asks a model running on the player's own computer, through [Ollama](https://ollama.com), to design a skill within them.
+5. `src/skill.ts` checks the answer and sets all the numbers. The AI never sets them.
+6. `src/skillMaker.ts` uses a hand-made skill from `src/handmade.ts` when there is no model or the answer is bad.
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 
