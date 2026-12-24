@@ -147,7 +147,7 @@ function isUseful(
       return (
         type !== "shield" &&
         type !== "freeze" &&
-        others.some((other) => other.type === "freeze" && !other.when)
+        others.some((other) => other.type === "freeze")
       );
   }
 }
@@ -170,11 +170,12 @@ function readEffects(value: unknown, direction: Direction): WeightedEffect[] {
     };
   });
   const all = [...(direction.idea?.effects ?? []), ...wanted];
-  return wanted.map((effect) =>
-    isUseful(effect, all)
-      ? effect
-      : { type: effect.type, weight: effect.weight },
-  );
+  return wanted.flatMap((effect) => {
+    if (isUseful(effect, all)) return [effect];
+    const { type, weight } = effect;
+    const isTwin = (other: EffectPlan) => other.type === type && !other.when;
+    return wanted.some(isTwin) ? [] : [{ type, weight }];
+  });
 }
 
 /** Enough for the idea to stay the strongest part of the skill. */

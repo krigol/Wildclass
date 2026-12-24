@@ -214,6 +214,16 @@ describe("triggers and drawbacks", () => {
     expect(withEffect({ type: "freeze", when: "skill" })?.when).toBeUndefined();
   });
 
+  it("doesn't count an effect twice when its trigger is left out", () => {
+    const effects = [
+      { type: "damage", weight: 1 },
+      { type: "damage", weight: 1, when: "thaw" },
+    ];
+    expect(buildSkill({ ...proposal, effects }, anything).effects).toEqual([
+      { type: "damage", amount: 16 },
+    ]);
+  });
+
   it("rejects a trigger or drawback the types don't have", () => {
     const physical = directionFor(["physical"]);
     const effects = [{ type: "damage", weight: 1, when: "hit" }];
