@@ -1,17 +1,24 @@
 import { describe, expect, it } from "vitest";
+import { type Direction, directionFor } from "./direction";
 import {
   budgetFor,
   buildSkill,
   EFFECTS,
   InvalidSkillError,
   powerOf,
+  SHAPES,
 } from "./skill";
+import { NEW_STYLE } from "./style";
 
+const anything: Direction = {
+  spellClass: "frost",
+  accent: "storm",
+  shapes: SHAPES,
+  effects: EFFECTS,
+};
 const proposal = {
   name: "Glacier Step",
   flavour: "Ice blooms where you stand.",
-  spellClass: "frost",
-  accent: "storm",
   shape: "burst",
   cost: 2,
   effects: [
@@ -22,7 +29,7 @@ const proposal = {
 
 describe("buildSkill", () => {
   it("sets the numbers from the power budget", () => {
-    expect(buildSkill(proposal).effects).toEqual([
+    expect(buildSkill(proposal, anything).effects).toEqual([
       { type: "freeze", amount: 1 },
       { type: "damage", amount: 6 },
     ]);
@@ -30,9 +37,9 @@ describe("buildSkill", () => {
 
   it("ignores numbers the model tries to set itself", () => {
     const effects = [{ type: "damage", weight: 1, amount: 9999 }];
-    expect(buildSkill({ ...proposal, cost: 1, effects }).effects).toEqual([
-      { type: "damage", amount: 6 },
-    ]);
+    expect(
+      buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
+    ).toEqual([{ type: "damage", amount: 6 }]);
   });
 
   it("keeps every combination of effects within budget and usable", () => {
@@ -41,14 +48,17 @@ describe("buildSkill", () => {
         for (const second of EFFECTS) {
           for (const weight of [1, 2, 3]) {
             if (first === second) continue;
-            const { effects } = buildSkill({
-              ...proposal,
-              cost,
-              effects: [
-                { type: first, weight },
-                { type: second, weight: 1 },
-              ],
-            });
+            const { effects } = buildSkill(
+              {
+                ...proposal,
+                cost,
+                effects: [
+                  { type: first, weight },
+                  { type: second, weight: 1 },
+                ],
+              },
+              anything,
+            );
             expect(powerOf(effects)).toBeLessThanOrEqual(budgetFor(cost));
             expect(effects.length).toBeGreaterThan(0);
             expect(effects.every((effect) => effect.amount >= 1)).toBe(true);
@@ -63,14 +73,26 @@ describe("buildSkill", () => {
       { type: "damage", weight: 3 },
       { type: "freeze", weight: 1 },
     ];
-    expect(buildSkill({ ...proposal, cost: 1, effects }).effects).toEqual([
-      { type: "damage", amount: 6 },
-    ]);
+    expect(
+      buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
+    ).toEqual([{ type: "damage", amount: 6 }]);
+  });
+
+  it("takes the class from the direction, not from the model", () => {
+    const skill = buildSkill({ ...proposal, spellClass: "fire" }, anything);
+    expect(skill.spellClass).toBe("frost");
+  });
+
+  it("rejects an effect that doesn't fit how the player fights", () => {
+    const strikes = directionFor({ ...NEW_STYLE, strike: 5 });
+    expect(() => buildSkill({ ...proposal, shape: "slash" }, strikes)).toThrow(
+      InvalidSkillError,
+    );
   });
 
   it.each([
     ["no object", null],
-    ["an unknown class", { ...proposal, spellClass: "void" }],
+    ["an unknown shape", { ...proposal, shape: "void" }],
     [
       "an unknown effect",
       { ...proposal, effects: [{ type: "win", weight: 1 }] },
@@ -84,6 +106,6 @@ describe("buildSkill", () => {
     ["an empty name", { ...proposal, name: "  " }],
     ["a very long name", { ...proposal, name: "x".repeat(500) }],
   ])("rejects %s", (_, bad) => {
-    expect(() => buildSkill(bad)).toThrow(InvalidSkillError);
+    expect(() => buildSkill(bad, anything)).toThrow(InvalidSkillError);
   });
 });

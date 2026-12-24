@@ -58,9 +58,11 @@ describe("ollamaModel", () => {
 
 it("wakes the model with the same settings a skill uses", async () => {
   // A different context size or schema would make Ollama prepare twice.
-  fakeFetch.mockImplementation(async () => Response.json({ response: "{}" }));
+  fakeFetch
+    .mockResolvedValueOnce(Response.json({ response: "{" }))
+    .mockResolvedValueOnce(Response.json({ response: "{}" }));
   await warmUp();
-  await ollamaModel.propose(request);
+  await ollamaModel.propose({ style: NEW_STYLE, avoidNames: [] });
   const [wake, skill] = fakeFetch.mock.calls.map(([, init]) =>
     JSON.parse(String(init?.body)),
   );
@@ -71,8 +73,14 @@ it("wakes the model with the same settings a skill uses", async () => {
 
 it("tells the model how the player fights and what to avoid", () => {
   const prompt = buildPrompt(request);
-  expect(prompt).toContain("Frost magic: 4");
+  expect(prompt).toContain("Frost spells: 4");
   expect(prompt).toContain("Frost Nova");
+});
+
+it("doesn't mention magic the player never used", () => {
+  const style = { ...NEW_STYLE, strike: 5 };
+  const prompt = buildPrompt({ style, avoidNames: [] });
+  expect(prompt).not.toMatch(/frost|freeze|ice/i);
 });
 
 it("keeps the setup files and page on the model the game uses", () => {

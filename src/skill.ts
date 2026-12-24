@@ -1,5 +1,8 @@
-/** Everything a skill may contain. AI picks from these lists and code sets the numbers. */
+import type { Direction } from "./direction";
+
+/** Everything a skill may contain. AI picks from these lists, and code sets the class and the numbers. */
 export const SPELL_CLASSES = [
+  "physical",
   "fire",
   "frost",
   "storm",
@@ -120,7 +123,8 @@ function pick<T extends string>(
   field: string,
 ): T {
   const match = allowed.find((option) => option === value);
-  if (match === undefined) throw new InvalidSkillError(`Unknown ${field}`);
+  if (match === undefined)
+    throw new InvalidSkillError(`This ${field} isn't allowed here`);
   return match;
 }
 
@@ -147,8 +151,11 @@ function text(value: unknown, maxLength: number, field: string): string {
   return clean;
 }
 
-/** Turns an untrusted proposal into a balanced skill, or throws InvalidSkillError. */
-export function buildSkill(proposal: unknown): Skill {
+/**
+ * Turns an untrusted proposal into a balanced skill that follows the direction,
+ * or throws InvalidSkillError.
+ */
+export function buildSkill(proposal: unknown, direction: Direction): Skill {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
@@ -163,7 +170,7 @@ export function buildSkill(proposal: unknown): Skill {
   const wanted = effects.map((effect: unknown): WeightedEffect => {
     if (!isRecord(effect)) throw new InvalidSkillError("Invalid effect");
     return {
-      type: pick(effect.type, EFFECTS, "effect"),
+      type: pick(effect.type, direction.effects, "effect"),
       weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
     };
   });
@@ -174,9 +181,9 @@ export function buildSkill(proposal: unknown): Skill {
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
     flavour: text(proposal.flavour, MAX_FLAVOUR_LENGTH, "Flavour"),
-    spellClass: pick(proposal.spellClass, SPELL_CLASSES, "spell class"),
-    accent: pick(proposal.accent, SPELL_CLASSES, "accent"),
-    shape: pick(proposal.shape, SHAPES, "shape"),
+    spellClass: direction.spellClass,
+    accent: direction.accent,
+    shape: pick(proposal.shape, direction.shapes, "shape"),
     cost,
     effects: balance(wanted, cost),
   };

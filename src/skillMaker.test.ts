@@ -12,17 +12,15 @@ describe("makeSkill", () => {
     const made = await makeSkill(
       request,
       answering({
-        name: "Mirror Oath",
-        flavour: "Light bends around your shield.",
-        spellClass: "holy",
-        accent: "frost",
+        name: "Braced Bulwark",
+        flavour: "Your shield meets the blow halfway.",
         shape: "shield",
         cost: 1,
         effects: [{ type: "shield", weight: 1 }],
       }),
     );
     expect(made.source).toBe("ai");
-    expect(made.skill.name).toBe("Mirror Oath");
+    expect(made.skill.name).toBe("Braced Bulwark");
   });
 
   it("uses a hand-made skill that fits the style without a model", async () => {
