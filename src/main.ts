@@ -2,7 +2,7 @@ import "./style.css";
 import { type Fighter, takeDamage } from "./combat";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { byId } from "./dom";
-import { ollamaModel } from "./ollama";
+import { ollamaModel, warmUp } from "./ollama";
 import { describeEffect } from "./skill";
 import { type MadeSkill, makeSkill } from "./skillMaker";
 import {
@@ -111,8 +111,19 @@ async function connectAi(): Promise<void> {
   connectButton.disabled = true;
   aiStatus.textContent = "Looking for the AI on this computer…";
   const connection = await connect();
-  aiReady = connection === "connected";
-  aiStatus.textContent = CONNECTION_MESSAGES[connection];
+  if (connection === "connected") {
+    aiStatus.textContent =
+      "Waking up the AI. This can take a few minutes, so keep fighting. Until it's ready, you get hand-made skills.";
+    aiReady = await warmUp().then(
+      () => true,
+      () => false,
+    );
+    aiStatus.textContent = aiReady
+      ? "The AI is ready"
+      : "The AI was found, but it didn't wake up. Try connecting again.";
+  } else {
+    aiStatus.textContent = CONNECTION_MESSAGES[connection];
+  }
   connectButton.hidden = aiReady;
   connectButton.disabled = false;
 }

@@ -9,11 +9,14 @@ import {
   SPELL_CLASSES,
 } from "./skill";
 import type { SkillModel, SkillRequest } from "./skillMaker";
+import { NEW_STYLE } from "./style";
 
 export const MODEL_NAME = "qwen3.5:4b";
 const OLLAMA_URL = "http://localhost:11434";
 const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permission prompt.
-const SKILL_TIMEOUT_MS = 120_000; // The first skill also loads the model.
+const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 5050.
+const SKILL_TIMEOUT_MS = 120_000;
+const MAX_SKILL_TOKENS = 400;
 
 export type Connection =
   | "connected"
@@ -130,30 +133,48 @@ export async function checkConnection(): Promise<Connection> {
   }
 }
 
+async function generate(
+  request: SkillRequest,
+  maxTokens: number,
+  timeoutMs: number,
+): Promise<string> {
+  // Some Ollama versions ignore `format` on /api/chat when thinking is off:
+  // https://github.com/ollama/ollama/issues/14645
+  const response = await callOllama("/api/generate", timeoutMs, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL_NAME,
+      prompt: buildPrompt(request),
+      format: SKILL_SCHEMA,
+      think: false,
+      stream: false,
+      keep_alive: "30m",
+      options: { temperature: 0.9, num_ctx: 4096, num_predict: maxTokens },
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Ollama returned status ${response.status}`);
+  }
+  const body = (await response.json()) as { response?: unknown };
+  if (typeof body.response !== "string") {
+    throw new Error("Ollama returned no text");
+  }
+  return body.response;
+}
+
+/**
+ * Loads the model before the first skill is needed. It sends a real request
+ * for a single token, because the first prompt is slow as well as the loading.
+ */
+export async function warmUp(): Promise<void> {
+  await generate({ style: NEW_STYLE, avoidNames: [] }, 1, WARM_UP_TIMEOUT_MS);
+}
+
 export const ollamaModel: SkillModel = {
   async propose(request) {
-    // Some Ollama versions ignore `format` on /api/chat when thinking is off:
-    // https://github.com/ollama/ollama/issues/14645
-    const response = await callOllama("/api/generate", SKILL_TIMEOUT_MS, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL_NAME,
-        prompt: buildPrompt(request),
-        format: SKILL_SCHEMA,
-        think: false,
-        stream: false,
-        keep_alive: "30m",
-        options: { temperature: 0.9, num_ctx: 4096, num_predict: 400 },
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(`Ollama returned status ${response.status}`);
-    }
-    const body = (await response.json()) as { response?: unknown };
-    if (typeof body.response !== "string") {
-      throw new Error("Ollama returned no text");
-    }
-    return JSON.parse(body.response);
+    return JSON.parse(
+      await generate(request, MAX_SKILL_TOKENS, SKILL_TIMEOUT_MS),
+    );
   },
 };
