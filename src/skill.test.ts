@@ -9,7 +9,6 @@ import {
   powerOf,
   SHAPES,
 } from "./skill";
-import { NEW_STYLE } from "./style";
 
 const anything: Direction = {
   types: ["frost", "storm"],
@@ -102,8 +101,13 @@ describe("buildSkill", () => {
     expect(buildSkill({ ...proposal, cost }, anything).cooldown).toBe(cooldown);
   });
 
+  it("sets the summon shape itself when something is summoned", () => {
+    const effects = [{ type: "summon", weight: 1 }];
+    expect(buildSkill({ ...proposal, effects }, anything).shape).toBe("summon");
+  });
+
   it("rejects an effect that doesn't fit how the player fights", () => {
-    const strikes = directionFor({ ...NEW_STYLE, strike: 5 });
+    const strikes = directionFor(["physical"]);
     expect(() => buildSkill({ ...proposal, shape: "slash" }, strikes)).toThrow(
       InvalidSkillError,
     );

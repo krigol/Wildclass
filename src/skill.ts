@@ -235,11 +235,14 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
     throw new InvalidSkillError("Effects must not repeat");
   }
   const cost = wholeNumber(proposal.cost, MAX_COST, "Cost");
+  const shape = pick(proposal.shape, direction.shapes, "shape");
+  const summons = wanted.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
     flavour: text(proposal.flavour, MAX_FLAVOUR_LENGTH, "Flavour"),
     types: direction.types,
-    shape: pick(proposal.shape, direction.shapes, "shape"),
+    // Code sets this shape, so "summon" always means that something is summoned.
+    shape: summons ? "summon" : shape,
     cost,
     cooldown: cooldownFor(cost),
     effects: balance(wanted, cost),

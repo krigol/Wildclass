@@ -1,115 +1,188 @@
 import "./style.css";
-import { type Fighter, takeDamage } from "./combat";
+import { BASE_SKILLS } from "./baseSkills";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
-import { byId } from "./dom";
+import { button, byId, create } from "./dom";
+import { ENEMIES } from "./enemies";
+import { endTurn, type Fight, useSkill } from "./fight";
+import { fightView } from "./fightView";
 import { ollamaModel, warmUp } from "./ollama";
-import { describeEffect, type Skill } from "./skill";
-import { type MadeSkill, makeSkill } from "./skillMaker";
 import {
-  ACTIONS,
-  type Action,
-  actionCount,
-  NEW_STYLE,
-  recordAction,
-} from "./style";
+  type Choice,
+  finishFight,
+  isLastFight,
+  levelUp,
+  levelUpChoices,
+  nextFight,
+  type Run,
+  STARTING_SKILLS,
+  STARTING_TYPES,
+  startRun,
+} from "./run";
+import type { Skill, SpellClass } from "./skill";
+import { skillCard } from "./skillCard";
 
-const ACTIONS_TO_LEVEL = 5;
-const NAMES_TO_AVOID = 5;
-const DAMAGE: Readonly<Record<Action, number>> = {
-  strike: 3,
-  frost: 2,
-  guard: 0,
+const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
+  strengthen: "Strengthen",
+  twist: "Twist",
+  new: "Something new",
 };
-const DUMMY: Fighter = { name: "Training dummy", health: 20 };
+const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
+  strengthen: "Built on what you use most.",
+  twist: "Your style, taken somewhere unexpected.",
+  new: "A plain skill of a type you don't have yet.",
+};
 
-const enemyStatus = byId("enemy", HTMLParagraphElement);
-const progress = byId("progress", HTMLParagraphElement);
-const levelUp = byId("level-up", HTMLButtonElement);
 const connectButton = byId("connect", HTMLButtonElement);
 const aiStatus = byId("ai-status", HTMLParagraphElement);
-const result = byId("result", HTMLElement);
+const screen = byId("screen", HTMLElement);
+const log = byId("log", HTMLElement);
 
-let enemy = DUMMY;
-let style = NEW_STYLE;
 let aiReady = false;
-let making = false;
-let recentNames: readonly string[] = [];
 
-function render(): void {
-  enemyStatus.textContent = `${enemy.name}: ${enemy.health} health`;
-  const remaining = ACTIONS_TO_LEVEL - actionCount(style);
-  progress.textContent =
-    remaining > 0
-      ? `Fight ${remaining} more ${remaining === 1 ? "turn" : "turns"} to level up.`
-      : `Your style: strike ${style.strike}, frost ${style.frost}, guard ${style.guard}.`;
-  levelUp.disabled = making || remaining > 0;
-  levelUp.textContent = making ? "Making your skill…" : "Create a skill";
+/** Replaces the screen, and keeps the keyboard focus on the same control. */
+function show(...content: HTMLElement[]): void {
+  const focused = document.activeElement;
+  const key = focused instanceof HTMLElement ? focused.dataset.key : undefined;
+  screen.replaceChildren(...content);
+  if (!key) return;
+  const same = screen.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
+  const next = same?.disabled
+    ? screen.querySelector<HTMLButtonElement>('[data-key="end-turn"]')
+    : same;
+  next?.focus();
 }
 
-function act(action: Action): void {
-  style = recordAction(style, action);
-  enemy = takeDamage(enemy, DAMAGE[action]);
-  if (enemy.health === 0) enemy = DUMMY; // The dummy stands up again.
-  render();
+function showLog(lines: readonly string[]): void {
+  log.replaceChildren(...lines.map((line) => create("p", "", line)));
 }
 
-function paragraph(text: string, className: string): HTMLParagraphElement {
-  const element = document.createElement("p");
-  element.className = className;
-  element.textContent = text;
-  return element;
+function showStart(picked: readonly SpellClass[] = []): void {
+  showLog([]);
+  const cards = STARTING_TYPES.map((type) => {
+    const isPicked = picked.includes(type);
+    const pick = button(
+      isPicked ? "Picked" : "Pick",
+      () =>
+        showStart(
+          isPicked
+            ? picked.filter((other) => other !== type)
+            : [...picked, type],
+        ),
+      isPicked || picked.length < STARTING_SKILLS,
+    );
+    pick.dataset.key = `pick-${type}`;
+    pick.ariaPressed = String(isPicked);
+    pick.ariaLabel = `Pick ${BASE_SKILLS[type].name}`;
+    return skillCard(BASE_SKILLS[type], 1, pick);
+  });
+  const begin = button(
+    "Start the run",
+    () => showFight(startRun(picked)),
+    picked.length === STARTING_SKILLS,
+  );
+  show(
+    create("h2", "", `Pick ${STARTING_SKILLS} skills to start with`),
+    create(
+      "p",
+      "",
+      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought.`,
+    ),
+    create("div", "cards", ...cards),
+    create("div", "actions", begin),
+  );
 }
 
-function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
-function describeKind({ types, shape, cost }: Skill): string {
-  return `Type: ${types.map(capitalise).join(" with ")} · Shape: ${capitalise(shape)} · Cost: ${cost} energy`;
-}
-
-function showSkill(made: MadeSkill, seconds: number): void {
-  const { skill, source, problem } = made;
-  const card = document.createElement("article");
-  card.className = "skill";
-  card.dataset.class = skill.types[0];
-  card.dataset.accent = skill.types[1] ?? skill.types[0];
-
-  const title = document.createElement("h2");
-  title.textContent = skill.name;
-  const effects = document.createElement("ul");
-  for (const effect of skill.effects) {
-    const item = document.createElement("li");
-    item.textContent = describeEffect(effect);
-    effects.append(item);
+function showFight(run: Run, fight: Fight = nextFight(run)): void {
+  showLog(fight.log);
+  if (fight.outcome !== "fighting") {
+    const finished = finishFight(run, fight);
+    if (fight.outcome === "won" && !isLastFight(run)) {
+      void showLevelUp(finished, fight.enemy.kind.name);
+    } else {
+      showEnd(finished, fight);
+    }
+    return;
   }
-  card.append(
-    title,
-    paragraph(describeKind(skill), "kind"),
-    effects,
-    paragraph(skill.flavour, "flavour"),
+  show(
+    ...fightView(fight, {
+      onUse: (index) => showFight(run, useSkill(fight, index)),
+      onEndTurn: () => showFight(run, endTurn(fight)),
+    }),
   );
-
-  const origin =
-    source === "ai"
-      ? `Made by AI on this computer in ${seconds.toFixed(1)} seconds.`
-      : "Hand-made skill.";
-  result.replaceChildren(card, paragraph(origin, "origin"));
-  if (problem) result.append(paragraph(problem, "problem"));
 }
 
-async function createSkill(): Promise<void> {
-  making = true;
-  render();
-  const started = performance.now();
-  const made = await makeSkill(
-    { style, avoidNames: recentNames },
+async function showLevelUp(run: Run, defeated: string): Promise<void> {
+  const title = create("h2", "", `${defeated} is defeated. Level up!`);
+  const status = aiReady
+    ? "The AI is designing your choices…"
+    : "Preparing your choices…";
+  show(title, create("p", "", status));
+  const choices = await levelUpChoices(
+    run,
     aiReady ? ollamaModel : null,
+    Math.random,
   );
-  recentNames = [...recentNames, made.skill.name].slice(-NAMES_TO_AVOID);
-  showSkill(made, (performance.now() - started) / 1000);
-  making = false;
-  render();
+  const cards = choices.map((choice) =>
+    choiceCard(choice, run.hero.level + 1, (skill) =>
+      showFight(levelUp(run, skill)),
+    ),
+  );
+  show(
+    title,
+    create("p", "", "Choose one skill. You also recover some health."),
+    create("div", "cards", ...cards),
+  );
+}
+
+function describeOrigin({ kind, made }: Choice): string {
+  if (kind === "new") return "Base skill.";
+  return made.source === "ai"
+    ? "Designed by AI on this computer."
+    : "Hand-made skill.";
+}
+
+function choiceCard(
+  choice: Choice,
+  level: number,
+  onChoose: (skill: Skill) => void,
+): HTMLElement {
+  const { skill, problem } = choice.made;
+  const choose = button("Choose", () => onChoose(skill));
+  choose.ariaLabel = `Choose ${skill.name}`;
+  return create(
+    "section",
+    "choice",
+    create("h2", "", CHOICE_TITLES[choice.kind]),
+    create("p", "", CHOICE_HINTS[choice.kind]),
+    skillCard(skill, level, choose),
+    create("p", "origin", describeOrigin(choice)),
+    ...(problem ? [create("p", "problem", problem)] : []),
+  );
+}
+
+function showEnd({ hero }: Run, fight: Fight): void {
+  const won = fight.outcome === "won";
+  show(
+    create("h2", "", won ? "You won the run!" : "Your hero has fallen"),
+    create(
+      "p",
+      "",
+      won
+        ? `${fight.enemy.kind.name} is defeated, and you have ${hero.health} health left.`
+        : `${fight.enemy.kind.name} won in turn ${fight.turn}, with ${fight.enemy.health} health left.`,
+    ),
+    create(
+      "div",
+      "actions",
+      button("New run", () => showStart()),
+    ),
+    create("h2", "", "Your hero's skills"),
+    create(
+      "div",
+      "cards",
+      ...hero.skills.map((skill) => skillCard(skill, hero.level)),
+    ),
+  );
 }
 
 async function connectAi(): Promise<void> {
@@ -118,7 +191,7 @@ async function connectAi(): Promise<void> {
   const connection = await connect();
   if (connection === "connected") {
     aiStatus.textContent =
-      "Waking up the AI. This can take a few minutes, so keep fighting. Until it's ready, you get hand-made skills.";
+      "Waking up the AI. This can take a few minutes, so keep playing. Until it's ready, you get hand-made skills.";
     aiReady = await warmUp().then(
       () => true,
       () => false,
@@ -133,11 +206,6 @@ async function connectAi(): Promise<void> {
   connectButton.disabled = false;
 }
 
-for (const action of ACTIONS) {
-  byId(action, HTMLButtonElement).addEventListener("click", () => act(action));
-}
-levelUp.addEventListener("click", () => void createSkill());
 connectButton.addEventListener("click", () => void connectAi());
-
-render();
+showStart();
 if (wasConnected()) void connectAi();

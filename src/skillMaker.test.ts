@@ -1,39 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { makeSkill, type SkillModel } from "./skillMaker";
-import { NEW_STYLE, recordAction } from "./style";
+import { directionFor } from "./direction";
+import type { TypeMix } from "./levelUp";
+import { SPELL_CLASSES } from "./skill";
+import { makeSkill, type SkillModel, type SkillRequest } from "./skillMaker";
 
-const request = { style: recordAction(NEW_STYLE, "guard"), avoidNames: [] };
+const request: SkillRequest = {
+  goal: "strengthen",
+  direction: directionFor(["physical"]),
+  avoidNames: ["Strike"],
+};
+const proposal = {
+  name: "Braced Bulwark",
+  flavour: "Your shield meets the blow halfway.",
+  shape: "shield",
+  cost: 1,
+  effects: [{ type: "shield", weight: 1 }],
+};
 const answering = (answer: unknown): SkillModel => ({
   propose: async () => answer,
 });
 
 describe("makeSkill", () => {
   it("uses a valid AI skill", async () => {
-    const made = await makeSkill(
-      request,
-      answering({
-        name: "Braced Bulwark",
-        flavour: "Your shield meets the blow halfway.",
-        shape: "shield",
-        cost: 1,
-        effects: [{ type: "shield", weight: 1 }],
-      }),
-    );
+    const made = await makeSkill(request, answering(proposal));
     expect(made.source).toBe("ai");
     expect(made.skill.name).toBe("Braced Bulwark");
   });
 
-  it("uses a hand-made skill that fits the style without a model", async () => {
+  it("uses a hand-made skill without a model", async () => {
     const made = await makeSkill(request, null);
     expect(made).toMatchObject({
       source: "handmade",
-      skill: { shape: "shield" },
+      skill: { types: ["physical"] },
     });
     expect(made.problem).toBeUndefined();
   });
 
-  it("falls back when the AI's skill breaks a rule", async () => {
-    const made = await makeSkill(request, answering({ name: "Broken" }));
+  it.each([
+    ["breaks a rule", { name: "Broken" }],
+    ["reuses a taken name", { ...proposal, name: "strike" }],
+  ])("falls back when the AI's skill %s", async (_, answer) => {
+    const made = await makeSkill(request, answering(answer));
     expect(made.source).toBe("handmade");
     expect(made.problem).toContain("broke a rule");
   });
@@ -44,5 +51,28 @@ describe("makeSkill", () => {
     });
     expect(made.source).toBe("handmade");
     expect(made.problem).toContain("no answer");
+  });
+
+  it("has different hand-made skills for every mix of types", async () => {
+    const mixes = SPELL_CLASSES.flatMap((one) =>
+      SPELL_CLASSES.flatMap((two) =>
+        SPELL_CLASSES.map((three) => [...new Set([one, two, three])]),
+      ),
+    ) as unknown as TypeMix[];
+    for (const types of mixes) {
+      const direction = directionFor(types);
+      const { skill } = await makeSkill({ ...request, direction }, null);
+      const { skill: next } = await makeSkill(
+        {
+          goal: "twist",
+          direction: directionFor(types, skill),
+          avoidNames: [skill.name],
+        },
+        null,
+      );
+      expect(skill.effects.length).toBeGreaterThan(1);
+      expect(next.name).not.toBe(skill.name);
+      expect(next.shape).not.toBe(skill.shape);
+    }
   });
 });

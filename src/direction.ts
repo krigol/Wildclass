@@ -1,25 +1,22 @@
-import type { EffectType, Shape, SpellClass } from "./skill";
-import { ACTIONS, type Action, favouriteAction, type Style } from "./style";
+import type { TypeMix } from "./levelUp";
+import {
+  type EffectType,
+  SHAPES,
+  type Shape,
+  type Skill,
+  type SpellClass,
+} from "./skill";
 
 /** What the next skill may be. Code decides this, and AI designs within it. */
 export interface Direction {
-  /** Strongest first. */
-  readonly types: readonly [SpellClass, ...SpellClass[]];
+  readonly types: TypeMix;
   readonly shapes: readonly Shape[];
   readonly effects: readonly EffectType[];
 }
 
-type PlayableClass = "physical" | "frost";
-
-const ACTION_CLASS: Readonly<Record<Action, PlayableClass>> = {
-  strike: "physical",
-  frost: "frost",
-  guard: "physical",
-};
-
-const CLASS_RULES: Readonly<
+const TYPE_RULES: Readonly<
   Record<
-    PlayableClass,
+    SpellClass,
     { shapes: readonly Shape[]; effects: readonly EffectType[] }
   >
 > = {
@@ -27,27 +24,49 @@ const CLASS_RULES: Readonly<
     shapes: ["slash", "burst", "shield"],
     effects: ["damage", "shield", "weaken", "empower"],
   },
+  fire: {
+    shapes: ["bolt", "beam", "burst", "rain", "slash"],
+    effects: ["damage", "burn", "empower"],
+  },
   frost: {
     shapes: ["bolt", "beam", "burst", "rain", "slash", "shield"],
     effects: ["damage", "freeze", "shield", "weaken"],
   },
+  storm: {
+    shapes: ["bolt", "beam", "burst", "rain"],
+    effects: ["damage", "empower", "weaken"],
+  },
+  nature: {
+    shapes: ["bolt", "burst", "rain", "shield"],
+    effects: ["damage", "heal", "shield", "summon"],
+  },
+  shadow: {
+    shapes: ["bolt", "beam", "burst", "rain"],
+    effects: ["damage", "weaken", "heal", "summon"],
+  },
+  holy: {
+    shapes: ["bolt", "beam", "burst", "rain", "shield"],
+    effects: ["damage", "heal", "shield", "empower"],
+  },
 };
 
-/** Follows the most used action. A second class joins only if the player used it. */
-export function directionFor(style: Style): Direction {
-  const main = ACTION_CLASS[favouriteAction(style)];
-  const accent =
-    ACTIONS.filter((action) => style[action] > 0)
-      .map((action) => ACTION_CLASS[action])
-      .find((spellClass) => spellClass !== main) ?? main;
+/**
+ * Allows what any of the types can do. The strongest type sets the shapes. With
+ * `differentFrom`, that skill's shape and special effects are left out.
+ */
+export function directionFor(types: TypeMix, differentFrom?: Skill): Direction {
+  const allowed = new Set(types.flatMap((type) => TYPE_RULES[type].effects));
+  for (const { type } of differentFrom?.effects ?? []) {
+    // Damage and one special effect must stay, or there is nothing to design.
+    if (type !== "damage" && allowed.size > 2) allowed.delete(type);
+  }
   return {
-    types: accent === main ? [main] : [main, accent],
-    shapes: CLASS_RULES[main].shapes,
-    effects: [
-      ...new Set([
-        ...CLASS_RULES[main].effects,
-        ...CLASS_RULES[accent].effects,
-      ]),
-    ],
+    types,
+    shapes: SHAPES.filter(
+      (shape) =>
+        TYPE_RULES[types[0]].shapes.includes(shape) &&
+        shape !== differentFrom?.shape,
+    ),
+    effects: [...allowed],
   };
 }
