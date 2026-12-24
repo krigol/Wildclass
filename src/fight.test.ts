@@ -459,6 +459,20 @@ describe("mixing types", () => {
     expect(mixBonus(useSkill(fight, 1), fire)).toBe(0);
   });
 
+  it("grows with the hero's level", () => {
+    const fight = useSkill(fightWith([fire, frost]), 0);
+    expect(mixBonus({ ...fight, level: 5 }, frost)).toBe(5);
+  });
+
+  it("adds nothing once the skill itself has won the fight", () => {
+    const fight = useSkill(fightWith([fire, frost]), 0);
+    const won = useSkill(
+      { ...fight, enemy: { ...fight.enemy, health: 6 }, log: [] },
+      1,
+    );
+    expect(won.log).toEqual(["Frost Bolt: 6 damage.", "Dummy falls."]);
+  });
+
   it("looks past Guard, and starts over each turn", () => {
     const guarded = useSkill(useSkill(fightWith([fire, frost]), 0), 2);
     expect(mixBonus(guarded, frost)).toBe(3);
