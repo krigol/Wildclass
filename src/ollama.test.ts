@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  buildPrompt,
+  checkConnection,
+  MODEL_NAME,
+  ollamaModel,
+} from "./ollama";
+import { NEW_STYLE } from "./style";
+
+const request = {
+  style: { ...NEW_STYLE, frost: 4 },
+  avoidNames: ["Frost Nova"],
+};
+const fakeFetch = vi.fn<typeof fetch>();
+vi.stubGlobal("fetch", fakeFetch);
+afterEach(() => fakeFetch.mockReset());
+
+describe("checkConnection", () => {
+  it("is connected when the model is installed", async () => {
+    fakeFetch.mockResolvedValueOnce(
+      Response.json({ models: [{ name: MODEL_NAME }] }),
+    );
+    expect(await checkConnection()).toBe("connected");
+  });
+
+  it("reports a missing model", async () => {
+    fakeFetch.mockResolvedValueOnce(Response.json({ models: [] }));
+    expect(await checkConnection()).toBe("model-missing");
+  });
+
+  it("reports a blocked website when Ollama runs but refuses the page", async () => {
+    fakeFetch
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(new Response());
+    expect(await checkConnection()).toBe("origin-blocked");
+  });
+
+  it("reports when nothing answers", async () => {
+    fakeFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await checkConnection()).toBe("unreachable");
+  });
+});
+
+describe("ollamaModel", () => {
+  it("returns the parsed proposal", async () => {
+    fakeFetch.mockResolvedValueOnce(
+      Response.json({ response: '{"name":"Rime Lance"}' }),
+    );
+    expect(await ollamaModel.propose(request)).toEqual({ name: "Rime Lance" });
+  });
+
+  it("fails on an error status", async () => {
+    fakeFetch.mockResolvedValueOnce(new Response("", { status: 500 }));
+    await expect(ollamaModel.propose(request)).rejects.toThrow("500");
+  });
+});
+
+it("tells the model how the player fights and what to avoid", () => {
+  const prompt = buildPrompt(request);
+  expect(prompt).toContain("Frost magic: 4");
+  expect(prompt).toContain("Frost Nova");
+});
+
+it("keeps the setup files and page on the model the game uses", () => {
+  const files = import.meta.glob<string>(["/public/*.cmd", "/setup.html"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  expect(Object.keys(files)).toHaveLength(3);
+  for (const file of Object.values(files)) expect(file).toContain(MODEL_NAME);
+});
