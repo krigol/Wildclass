@@ -106,6 +106,16 @@ describe("buildSkill", () => {
     expect(buildSkill({ ...proposal, effects }, anything).shape).toBe("summon");
   });
 
+  it("keeps the chosen shape when the summon is too expensive", () => {
+    const effects = [
+      { type: "damage", weight: 3 },
+      { type: "summon", weight: 1 },
+    ];
+    const skill = buildSkill({ ...proposal, cost: 1, effects }, anything);
+    expect(skill.effects.map((effect) => effect.type)).toEqual(["damage"]);
+    expect(skill.shape).toBe("burst");
+  });
+
   it("rejects an effect that doesn't fit how the player fights", () => {
     const strikes = directionFor(["physical"]);
     expect(() => buildSkill({ ...proposal, shape: "slash" }, strikes)).toThrow(

@@ -38,6 +38,7 @@ describe("a run", () => {
   it("needs two different starting types", () => {
     expect(() => startRun(["fire"])).toThrow(RangeError);
     expect(() => startRun(["fire", "fire"])).toThrow(RangeError);
+    expect(() => startRun(["fire", "fire", "frost"])).toThrow(RangeError);
   });
 
   it("learns the skill, gains a level and recovers half the missing health", () => {

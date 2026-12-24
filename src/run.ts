@@ -27,7 +27,10 @@ export interface Choice {
 }
 
 export function startRun(types: readonly SpellClass[]): Run {
-  if (new Set(types).size !== STARTING_SKILLS) {
+  if (
+    types.length !== STARTING_SKILLS ||
+    new Set(types).size !== STARTING_SKILLS
+  ) {
     throw new RangeError(`Pick ${STARTING_SKILLS} different types`);
   }
   return {
