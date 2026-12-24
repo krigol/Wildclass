@@ -62,7 +62,7 @@ function skillSchema(direction: Direction) {
 
 /** Tells the model how strong the skill should feel, by energy cost. */
 const SIZES: Readonly<Record<number, string>> = {
-  1: "a small, quick skill that is used often",
+  1: "a small, quick skill",
   2: "a solid skill of medium strength",
   3: "a big, powerful skill that takes a whole turn",
 };
