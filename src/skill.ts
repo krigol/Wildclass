@@ -37,11 +37,25 @@ export const EFFECTS = [
   "detonate",
   "echo",
   "energy",
+  "drain",
+  "momentum",
+  "curse",
+  "keep",
 ] as const;
 /** When an effect happens, if not at once. */
-export const TRIGGERS = ["thaw", "hit", "skill"] as const;
-/** What can make damage stronger. */
-export const BOOSTS = ["burning", "frozen", "chain"] as const;
+export const TRIGGERS = ["thaw", "hit", "skill", "block", "bloom"] as const;
+/** What can make an effect stronger. Only ideas use these. */
+export const BOOSTS = [
+  "burning",
+  "frozen",
+  "chain",
+  "finish",
+  "wounded",
+  "pack",
+  "spend",
+  "grow",
+  "overflow",
+] as const;
 /** What a skill can ask for in return for more power. */
 export const DRAWBACKS = ["health", "once"] as const;
 export const MAX_COST = 3;
@@ -140,6 +154,7 @@ function isUseful(
     case undefined:
       return true;
     case "hit":
+    case "block":
       return type !== "shield"; // It would end before the next attack.
     case "skill":
       return type !== "freeze" && type !== "summon"; // Far too strong each time.
@@ -149,6 +164,8 @@ function isUseful(
         type !== "freeze" &&
         others.some((other) => other.type === "freeze")
       );
+    case "bloom":
+      return true;
   }
 }
 
@@ -215,7 +232,10 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   );
   const { drawback: price = "none" } = proposal;
   const drawback =
-    price === "none" ? undefined : pick(price, direction.drawbacks, "drawback");
+    idea?.drawback ??
+    (price === "none"
+      ? undefined
+      : pick(price, direction.drawbacks, "drawback"));
   const shape = pick(proposal.shape, direction.shapes, "shape");
   const effects = balance(
     withIdea(direction, added),

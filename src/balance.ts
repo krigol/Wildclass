@@ -27,8 +27,13 @@ export const BURN_TURNS = 3;
 export const WEAKEN_TURNS = 2;
 /** Effects that wait for a hit or a skill last this turn and the next. */
 export const TRIGGER_TURNS = 2;
+/** A seed blooms at the end of the turn after next. */
+export const BLOOM_TURNS = 3;
+/** How much stronger a growing ally gets each turn. */
+export const ALLY_GROWTH = 3;
+export const SPEND_BONUS = 2;
 export const DETONATE_BONUS = 1.5;
-export const BURNING_BONUS = 2;
+export const DOUBLED = 2;
 export const FROZEN_BONUS = 3;
 
 /** Turns to wait after a designed skill, by energy cost. */
@@ -42,21 +47,30 @@ const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
   damage: { price: 1, max: 60 },
   burn: { price: 2, max: 15 },
   freeze: { price: 8, max: 1 },
-  shield: { price: 1, max: 60 },
-  heal: { price: 1.2, max: 30 },
+  shield: { price: 0.8, max: 60 },
+  heal: { price: 1, max: 30 },
   weaken: { price: 1.5, max: 15 },
-  empower: { price: 1, max: 40 },
-  summon: { price: 5, max: 4 },
+  empower: { price: 0.8, max: 40 },
+  summon: { price: 4, max: 4 },
   detonate: { price: 5, max: 1 },
   echo: { price: 5, max: 1 },
   energy: { price: 6, max: 1 },
+  drain: { price: 1.6, max: 30 },
+  momentum: { price: 3, max: 6 },
+  curse: { price: 8, max: 2 },
+  keep: { price: 2, max: 1 },
 };
 
-/** How often a waiting effect is expected to happen. A thaw is hard to arrange. */
+/**
+ * How often a waiting effect is expected to happen. A thaw and a block are hard
+ * to arrange, and a seed takes long to bloom.
+ */
 const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   thaw: 0.7,
   hit: 1.3,
   skill: 2.5,
+  block: 0.8,
+  bloom: 0.45,
 };
 
 /** How much a boost is expected to add. */
@@ -64,6 +78,12 @@ const BOOST_PRICES: Readonly<Record<Boost, number>> = {
   burning: 1.4,
   frozen: 1.4,
   chain: 2,
+  finish: 1.2,
+  wounded: 1.4,
+  pack: 1.4,
+  spend: 1.2,
+  grow: 1.1,
+  overflow: 0.8, // Plain healing is often wasted, so it is cheaper here.
 };
 
 /** Extra power in return for a drawback. */
@@ -82,6 +102,8 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "detonate",
   "echo",
   "energy",
+  "curse",
+  "keep",
 ];
 
 export function budgetFor(cost: number, drawback?: Drawback): number {

@@ -4,6 +4,7 @@ import { ENEMIES } from "./enemies";
 import { maxHealth } from "./fight";
 import { IDEAS } from "./ideas";
 import {
+  type Choice,
   finishFight,
   isLastFight,
   levelUp,
@@ -88,9 +89,10 @@ describe("level-up choices", () => {
       null,
       () => 0,
     );
-    expect(strengthen?.made.skill.idea).toBeUndefined(); // Physical has none yet.
-    const idea = IDEAS.find(({ id }) => id === twist?.made.skill.idea);
-    expect(idea?.types).toEqual(["frost"]);
+    const typesOf = (choice?: Choice) =>
+      IDEAS.find(({ id }) => id === choice?.made.skill.idea)?.types;
+    expect(typesOf(strengthen)).toEqual(["physical"]);
+    expect(typesOf(twist)).toEqual(["frost"]);
   });
 
   it("asks the model only for Strengthen and Twist", async () => {

@@ -1,7 +1,9 @@
 import {
+  BLOOM_TURNS,
   BURN_TURNS,
   drawbackHealth,
   effectsAt,
+  SPEND_BONUS,
   TRIGGER_TURNS,
   WEAKEN_TURNS,
 } from "./balance";
@@ -15,6 +17,12 @@ const BOOST_TEXT: Readonly<Record<Boost, string>> = {
   burning: ", doubled if the enemy is already burning",
   frozen: ", tripled if the enemy is already frozen",
   chain: " for each skill you used this turn, counting this one",
+  finish: ", doubled if the enemy is below half health",
+  wounded: ", doubled if you are below half health",
+  pack: ", and again for each ally you have",
+  spend: ` plus ${SPEND_BONUS * 100}% of your shield, which is used up`,
+  grow: " and grows stronger each turn",
+  overflow: ", and healing above full health becomes shield",
 };
 
 function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
@@ -25,14 +33,19 @@ function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
       return `For ${TRIGGER_TURNS} turns, each time the enemy attacks: `;
     case "skill":
       return `For ${TRIGGER_TURNS} turns, each time you use another ${types.map(capitalise).join(" or ")} skill: `;
+    case "block":
+      return `For ${TRIGGER_TURNS} turns, each time your shield blocks an attack: `;
+    case "bloom":
+      return `In ${BLOOM_TURNS - 1} turns, when your turn ends: `;
   }
 }
 
 function describeResult({ type, amount, boost }: Effect): string {
   const turns = amount === 1 ? "turn" : "turns";
+  const extra = boost ? BOOST_TEXT[boost] : "";
   switch (type) {
     case "damage":
-      return `deal ${amount} damage${boost ? BOOST_TEXT[boost] : ""}`;
+      return `deal ${amount} damage${extra}`;
     case "burn":
       return `burn for ${amount} damage a turn, for ${BURN_TURNS} turns`;
     case "freeze":
@@ -40,19 +53,29 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "shield":
       return `gain ${amount} shield until your next turn`;
     case "heal":
-      return `heal ${amount} health`;
+      return `heal ${amount} health${extra}`;
     case "weaken":
       return `reduce enemy damage by ${amount} for ${WEAKEN_TURNS} turns`;
     case "empower":
       return `add ${amount} damage to your next attack`;
     case "summon":
-      return `summon an ally that attacks for ${amount} ${turns}`;
+      return `summon an ally that attacks for ${amount} ${turns}${extra}`;
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
       return "repeat the last skill you used this turn, for free";
     case "energy":
       return `gain ${amount} energy`;
+    case "drain":
+      return `deal ${amount} damage and heal by the health the enemy loses`;
+    case "momentum":
+      return `your attacks deal ${amount} more damage until you go a turn without attacking`;
+    case "curse":
+      return amount === 1
+        ? "the enemy's next attack hurts the enemy just as much"
+        : `the enemy's next ${amount} attacks hurt the enemy just as much`;
+    case "keep":
+      return "your shield stays for one more turn";
   }
 }
 

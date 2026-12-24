@@ -53,6 +53,8 @@ function enemyPanel(fight: Fight): HTMLElement {
       enemy.shield > 0 && `${enemy.shield} shield`,
       enemy.burns.length > 0 && `Burning for ${total(enemy.burns)} a turn`,
       enemy.weakens.length > 0 && `Weakened by ${total(enemy.weakens)}`,
+      enemy.curses > 0 &&
+        `Cursed for ${enemy.curses} ${enemy.curses === 1 ? "attack" : "attacks"}`,
       enemy.resistsFreeze && "Resists freeze until it acts",
     ]),
   );
@@ -66,7 +68,9 @@ function heroPanel(fight: Fight): HTMLElement {
     healthBar("Your hero", fight.health, maxHealth(fight.level)),
     create("p", "energy", `${fight.energy} of ${ENERGY_PER_TURN} energy left`),
     statusLine([
-      fight.shield > 0 && `${fight.shield} shield`,
+      fight.shield > 0 &&
+        `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
+      fight.momentum > 0 && `Momentum +${fight.momentum}`,
       fight.empower > 0 && `Next attack +${fight.empower}`,
       fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
       ...new Set(fight.waiting.map(({ skill }) => `${skill.name} is active`)),

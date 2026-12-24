@@ -4,7 +4,7 @@ import { directionFor } from "./direction";
 import { handmadeSkill } from "./handmade";
 import { IDEAS, pickIdea } from "./ideas";
 import type { TypeMix } from "./levelUp";
-import type { Skill } from "./skill";
+import { type Skill, SPELL_CLASSES } from "./skill";
 
 const first = () => 0;
 const knowing = (...ids: string[]): Skill[] =>
@@ -16,7 +16,15 @@ describe("pickIdea", () => {
   it("only offers ideas the types allow", () => {
     const { types } = pickIdea({ mix: ["storm"], known: [] }, first) ?? {};
     expect(types).toEqual(["storm"]);
-    expect(pickIdea({ mix: ["holy"], known: [] }, first)).toBeUndefined();
+  });
+
+  it("has several ideas for every type, so choices don't run out", () => {
+    for (const type of SPELL_CLASSES) {
+      const ready = IDEAS.filter(
+        ({ types, needs }) => types.join() === type && !needs,
+      );
+      expect(ready.length).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("doesn't repeat an idea while there are others", () => {
@@ -41,6 +49,8 @@ describe("pickIdea", () => {
       ...BASE_SKILLS.frost,
       effects: [{ type: "freeze", amount: 1 }],
     };
+    const offer = { mix, known: others, offered: freezing };
+    expect(pickIdea(offer, first)?.id).not.toBe("shatter");
     const known = [...others, freezing];
     expect(pickIdea({ mix, known }, first)?.id).toBe("shatter");
   });
