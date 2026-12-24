@@ -18,6 +18,10 @@ const highest: Random = () => 0.999;
 const choose = (used: Partial<Record<SpellClass, number>>, random = lowest) =>
   levelUpTypes(usageOf(used), [], random);
 
+it("needs at least one used type, which every won fight has", () => {
+  expect(() => levelUpTypes(NO_USAGE, [], lowest)).toThrow(RangeError);
+});
+
 describe("Strengthen", () => {
   it("follows the single most used type", () => {
     expect(choose({ frost: 8, fire: 2 }).strengthen).toEqual(["frost"]);
@@ -41,7 +45,7 @@ describe("Twist", () => {
   it("adds one or two rarely used types to the mix", () => {
     const used = { frost: 8, fire: 2, holy: 1 };
     expect(choose(used, lowest).twist).toEqual(["frost", "fire"]);
-    expect(choose(used, highest).twist).toEqual(["frost", "holy", "fire"]);
+    expect(choose(used, highest).twist).toEqual(["frost", "fire", "holy"]);
   });
 
   it("never exceeds three types, so a rare one can replace one", () => {
