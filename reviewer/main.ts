@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { env } from "node:process";
-import { geminiModel } from "./gemini.ts";
+import { reviewWithBackups } from "./backups.ts";
+import { GEMINI_MODELS, geminiModel } from "./gemini.ts";
 import { pullRequest } from "./github.ts";
 import { buildPrompt, type SourceFile } from "./prompt.ts";
-import { parseReview, toGitHubReview } from "./review.ts";
+import { toGitHubReview } from "./review.ts";
 
 const GENERATED = "package-lock.json";
 
@@ -27,11 +28,9 @@ function readRepository(): SourceFile[] {
 }
 
 try {
-  const model = geminiModel(
-    required(
-      "GEMINI_API_KEY",
-      "Create a free key at https://aistudio.google.com/apikey and add it as a repository secret named GEMINI_API_KEY.",
-    ),
+  const apiKey = required(
+    "GEMINI_API_KEY",
+    "Create a free key at https://aistudio.google.com/apikey and add it as a repository secret named GEMINI_API_KEY.",
   );
   const pull = pullRequest(
     required("GITHUB_REPOSITORY"),
@@ -41,10 +40,12 @@ try {
   const changed = (await pull.changedFiles()).map((file) =>
     file.filename === GENERATED ? { ...file, patch: undefined } : file,
   );
-  const answer = await model.review(buildPrompt(changed, readRepository()));
-  const review = parseReview(answer);
+  const { review, modelName } = await reviewWithBackups(
+    GEMINI_MODELS.map((name) => geminiModel(name, apiKey)),
+    buildPrompt(changed, readRepository()),
+  );
   const commit = git("rev-parse", "HEAD").trim();
-  await pull.post(toGitHubReview(review, changed, commit, model.name));
+  await pull.post(toGitHubReview(review, changed, commit, modelName));
   console.log(`Posted a review with ${review.findings.length} findings.`);
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
