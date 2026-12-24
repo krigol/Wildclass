@@ -17,7 +17,7 @@ const proposal = {
   effects: [{ type: "shield", weight: 1 }],
 };
 const answering = (answer: unknown): SkillModel => ({
-  propose: async () => answer,
+  propose: async () => ({ answer }),
 });
 
 describe("makeSkill", () => {
@@ -25,6 +25,7 @@ describe("makeSkill", () => {
     const made = await makeSkill(request, answering(proposal));
     expect(made.source).toBe("ai");
     expect(made.skill.name).toBe("Braced Bulwark");
+    expect(made.timing?.ms).toBeGreaterThanOrEqual(0);
   });
 
   it("uses a hand-made skill without a model", async () => {
@@ -34,6 +35,7 @@ describe("makeSkill", () => {
       skill: { types: ["physical"] },
     });
     expect(made.problem).toBeUndefined();
+    expect(made.timing).toBeUndefined();
   });
 
   it.each([
@@ -51,6 +53,7 @@ describe("makeSkill", () => {
     });
     expect(made.source).toBe("handmade");
     expect(made.problem).toContain("no answer");
+    expect(made.timing).toBeDefined();
   });
 
   it("has different hand-made skills for every mix of types", async () => {

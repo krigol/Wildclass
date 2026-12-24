@@ -50,7 +50,29 @@ describe("ollamaModel", () => {
     fakeFetch.mockResolvedValueOnce(
       Response.json({ response: '{"name":"Rime Lance"}' }),
     );
-    expect(await ollamaModel.propose(request)).toEqual({ name: "Rime Lance" });
+    expect(await ollamaModel.propose(request)).toEqual({
+      answer: { name: "Rime Lance" },
+    });
+  });
+
+  it("reports where the time went, in milliseconds", async () => {
+    fakeFetch.mockResolvedValueOnce(
+      Response.json({
+        response: "{}",
+        load_duration: 90_000_000,
+        prompt_eval_count: 600,
+        prompt_eval_duration: 400_000_000,
+        eval_count: 120,
+        eval_duration: 1_500_000_000,
+      }),
+    );
+    expect((await ollamaModel.propose(request)).work).toEqual({
+      loadMs: 90,
+      readMs: 400,
+      writeMs: 1500,
+      tokensRead: 600,
+      tokensWritten: 120,
+    });
   });
 
   it("fails on an error status", async () => {
