@@ -1,10 +1,13 @@
+import type { Idea } from "./ideas";
 import type { TypeMix } from "./levelUp";
 import {
+  type Drawback,
   type EffectType,
   SHAPES,
   type Shape,
   type Skill,
   type SpellClass,
+  type Trigger,
 } from "./skill";
 
 /** What the next skill may be. Code decides this, and AI designs within it. */
@@ -12,14 +15,20 @@ export interface Direction {
   readonly types: TypeMix;
   readonly shapes: readonly Shape[];
   readonly effects: readonly EffectType[];
+  readonly triggers: readonly Trigger[];
+  readonly drawbacks: readonly Drawback[];
+  /** What the skill is about. Types without ideas yet get none. */
+  readonly idea?: Idea;
 }
 
-const TYPE_RULES: Readonly<
-  Record<
-    SpellClass,
-    { shapes: readonly Shape[]; effects: readonly EffectType[] }
-  >
-> = {
+interface TypeRules {
+  readonly shapes: readonly Shape[];
+  readonly effects: readonly EffectType[];
+  readonly triggers?: readonly Trigger[];
+  readonly drawbacks?: readonly Drawback[];
+}
+
+const TYPE_RULES: Readonly<Record<SpellClass, TypeRules>> = {
   physical: {
     shapes: ["slash", "burst", "shield"],
     effects: ["damage", "shield", "weaken", "empower"],
@@ -27,14 +36,20 @@ const TYPE_RULES: Readonly<
   fire: {
     shapes: ["bolt", "beam", "burst", "rain", "slash"],
     effects: ["damage", "burn", "empower"],
+    triggers: ["hit", "skill"],
+    drawbacks: ["health", "once"],
   },
   frost: {
     shapes: ["bolt", "beam", "burst", "rain", "slash", "shield"],
     effects: ["damage", "freeze", "shield", "weaken"],
+    triggers: ["hit", "thaw"],
+    drawbacks: ["once"],
   },
   storm: {
     shapes: ["bolt", "beam", "burst", "rain"],
     effects: ["damage", "empower", "weaken"],
+    triggers: ["skill"],
+    drawbacks: ["health", "once"],
   },
   nature: {
     shapes: ["bolt", "burst", "rain", "shield"],
@@ -50,15 +65,22 @@ const TYPE_RULES: Readonly<
   },
 };
 
-/**
- * Allows what any of the types can do. The strongest type sets the shapes. With
- * `differentFrom`, that skill's shape and special effects are left out.
- */
-export function directionFor(types: TypeMix, differentFrom?: Skill): Direction {
-  const allowed = new Set(types.flatMap((type) => TYPE_RULES[type].effects));
+interface DirectionOptions {
+  readonly idea?: Idea | undefined;
+  /** That skill's shape and special effects are left out. */
+  readonly differentFrom?: Skill | undefined;
+}
+
+/** Allows what any of the types can do. The strongest type sets the shapes. */
+export function directionFor(
+  types: TypeMix,
+  { idea, differentFrom }: DirectionOptions = {},
+): Direction {
+  const rules = types.map((type) => TYPE_RULES[type]);
+  const effects = new Set(rules.flatMap((rule) => rule.effects));
   for (const { type } of differentFrom?.effects ?? []) {
     // Damage and one special effect must stay, or there is nothing to design.
-    if (type !== "damage" && allowed.size > 2) allowed.delete(type);
+    if (type !== "damage" && effects.size > 2) effects.delete(type);
   }
   return {
     types,
@@ -67,6 +89,9 @@ export function directionFor(types: TypeMix, differentFrom?: Skill): Direction {
         TYPE_RULES[types[0]].shapes.includes(shape) &&
         shape !== differentFrom?.shape,
     ),
-    effects: [...allowed],
+    effects: [...effects],
+    triggers: [...new Set(rules.flatMap((rule) => rule.triggers ?? []))],
+    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks ?? []))],
+    ...(idea ? { idea } : {}),
   };
 }

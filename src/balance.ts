@@ -40,7 +40,7 @@ const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
  */
 const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
   damage: { price: 1, max: 60 },
-  burn: { price: 2.5, max: 15 },
+  burn: { price: 2, max: 15 },
   freeze: { price: 8, max: 1 },
   shield: { price: 1, max: 60 },
   heal: { price: 1.2, max: 30 },
@@ -55,8 +55,8 @@ const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
 /** How often a waiting effect is expected to happen. A thaw is hard to arrange. */
 const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   thaw: 0.7,
-  hit: 1.5,
-  skill: 3,
+  hit: 1.3,
+  skill: 2.5,
 };
 
 /** How much a boost is expected to add. */
@@ -71,6 +71,8 @@ const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
   health: 1.6,
   once: 1.8,
 };
+/** An effect worth less than this many points only clutters the skill. */
+const SMALLEST_EFFECT = 3;
 const DRAWBACK_HEALTH_PER_ENERGY = 4;
 
 /** These count turns or happen once, so they stay the same at every level. */
@@ -130,8 +132,8 @@ export function powerOf(effects: readonly Effect[]): number {
 
 /**
  * Splits the power budget between effects by weight. Core effects get one unit
- * first. Another effect whose share is too small to buy one unit is dropped, and
- * its share goes to the rest.
+ * first. Another effect whose share is too small to matter is dropped, and its share
+ * goes to the rest.
  */
 export function balance(
   wanted: readonly WeightedEffect[],
@@ -143,16 +145,26 @@ export function balance(
   if (shared < 0) {
     throw new InvalidSkillError("The cost is too low for this skill");
   }
-  const totalWeight = wanted.reduce((sum, effect) => sum + effect.weight, 0);
-  const effects = wanted.map(({ weight, core: isCore, ...plan }) => {
+  // A core effect that can't grow is already complete, so it needs no share.
+  const shareOf = ({ type, weight, core: isCore }: WeightedEffect) =>
+    isCore && PRICES[type].max === 1 ? 0 : weight;
+  const totalWeight = wanted.reduce((sum, effect) => sum + shareOf(effect), 0);
+  const effects = wanted.map((effect) => {
+    const { weight: _, core: isCore, ...plan } = effect;
     const first = isCore ? 1 : 0;
-    const share = Math.floor((shared * weight) / totalWeight / priceOf(plan));
+    const points = (shared * shareOf(effect)) / Math.max(1, totalWeight);
+    const share = Math.floor(points / priceOf(plan));
     return { ...plan, amount: Math.min(PRICES[plan.type].max, first + share) };
   });
-  const unaffordable = effects.map((effect) => effect.amount).lastIndexOf(0);
-  if (unaffordable !== -1) {
+  const tooSmall = effects
+    .map((effect, index) => ({ index, power: powerOf([effect]) }))
+    .filter(
+      ({ index, power }) => !wanted[index]?.core && power < SMALLEST_EFFECT,
+    )
+    .at(-1);
+  if (tooSmall) {
     return balance(
-      wanted.filter((_, index) => index !== unaffordable),
+      wanted.filter((_, index) => index !== tooSmall.index),
       budget,
     );
   }
@@ -175,7 +187,7 @@ function spendLeftover(effects: readonly Effect[], budget: number): Effect[] {
     return { ...effect, amount: effect.amount + extra };
   });
   const damage = Math.floor(left);
-  if (damage > 0 && filled.length < MAX_EFFECTS) {
+  if (damage >= SMALLEST_EFFECT && filled.length < MAX_EFFECTS) {
     filled.push({ type: "damage", amount: damage });
   }
   return filled;

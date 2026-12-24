@@ -48,7 +48,7 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "summon":
       return `summon an ally that attacks for ${amount} ${turns}`;
     case "detonate":
-      return "set off all burn on the enemy at once, with half as much again";
+      return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
       return "repeat the last skill you used this turn, for free";
     case "energy":

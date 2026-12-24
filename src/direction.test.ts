@@ -29,7 +29,9 @@ it("leaves out the shape and special effects of a skill to differ from", () => {
       { type: "empower", amount: 8 },
     ],
   };
-  const { shapes, effects } = directionFor(["physical"], other);
+  const { shapes, effects } = directionFor(["physical"], {
+    differentFrom: other,
+  });
   expect(shapes).not.toContain("slash");
   expect(effects).toEqual(["damage", "shield", "weaken"]);
 });
@@ -48,7 +50,9 @@ it("always leaves something to design", () => {
         amount: 1,
       })),
     };
-    const { shapes, effects } = directionFor([type], everything);
+    const { shapes, effects } = directionFor([type], {
+      differentFrom: everything,
+    });
     expect(shapes.length).toBeGreaterThan(0);
     expect(effects).toContain("damage");
     expect(effects).toHaveLength(2);

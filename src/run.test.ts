@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BASE_SKILLS } from "./baseSkills";
 import { ENEMIES } from "./enemies";
 import { maxHealth } from "./fight";
+import { IDEAS } from "./ideas";
 import {
   finishFight,
   isLastFight,
@@ -79,6 +80,17 @@ describe("level-up choices", () => {
     expect(twist?.types).toEqual(strengthen?.types);
     expect(twist?.name).not.toBe(strengthen?.name);
     expect(twist?.shape).not.toBe(strengthen?.shape);
+  });
+
+  it("gives Strengthen and Twist different ideas, Twist's from the rare type", async () => {
+    const [strengthen, twist] = await levelUpChoices(
+      mostlyStrikes,
+      null,
+      () => 0,
+    );
+    expect(strengthen?.made.skill.idea).toBeUndefined(); // Physical has none yet.
+    const idea = IDEAS.find(({ id }) => id === twist?.made.skill.idea);
+    expect(idea?.types).toEqual(["frost"]);
   });
 
   it("asks the model only for Strengthen and Twist", async () => {

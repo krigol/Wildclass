@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { directionFor } from "./direction";
+import { IDEAS } from "./ideas";
 import {
   buildPrompt,
   checkConnection,
@@ -80,6 +81,7 @@ it("lets the model choose the effects before it describes them", async () => {
   expect(Object.keys(format.properties)).toEqual([
     "shape",
     "cost",
+    "drawback",
     "effects",
     "name",
     "flavour",
@@ -91,6 +93,17 @@ it("tells the model the themes and what to avoid", () => {
   expect(prompt).toContain("frost magic");
   expect(prompt).toContain("storm magic");
   expect(prompt).toContain("Frost Nova");
+});
+
+it("builds the request around the idea", async () => {
+  const idea = IDEAS.find(({ id }) => id === "thunderclap");
+  const direction = directionFor(["storm"], { idea });
+  expect(buildPrompt({ ...request, direction })).toContain(idea?.pitch);
+  fakeFetch.mockResolvedValueOnce(Response.json({ response: "{}" }));
+  await ollamaModel.propose({ ...request, direction });
+  const { format } = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
+  expect(format.properties.cost).toMatchObject({ minimum: 1, maximum: 1 });
+  expect(format.properties.effects.maxItems).toBe(2);
 });
 
 it("asks for something different when the goal is a twist", () => {

@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { BASE_SKILLS } from "./baseSkills";
+import { directionFor } from "./direction";
+import { handmadeSkill } from "./handmade";
+import { IDEAS, pickIdea } from "./ideas";
+import type { TypeMix } from "./levelUp";
+import type { Skill } from "./skill";
+
+const first = () => 0;
+const knowing = (...ids: string[]): Skill[] =>
+  ids.map((idea) => ({ ...BASE_SKILLS.fire, idea }));
+const idsOf = (type: string) =>
+  IDEAS.filter(({ types }) => types.join() === type).map(({ id }) => id);
+
+describe("pickIdea", () => {
+  it("only offers ideas the types allow", () => {
+    const { types } = pickIdea({ mix: ["storm"], known: [] }, first) ?? {};
+    expect(types).toEqual(["storm"]);
+    expect(pickIdea({ mix: ["holy"], known: [] }, first)).toBeUndefined();
+  });
+
+  it("doesn't repeat an idea while there are others", () => {
+    const [last, ...rest] = idsOf("fire");
+    const known = knowing(...rest);
+    expect(pickIdea({ mix: ["fire"], known }, first)?.id).toBe(last);
+    const all = knowing(...idsOf("fire"));
+    expect(pickIdea({ mix: ["fire"], known: all }, first)).toBeDefined();
+  });
+
+  it("prefers the types in focus", () => {
+    const mix: TypeMix = ["fire", "storm"];
+    const idea = pickIdea({ mix, known: [], focus: ["storm"] }, first);
+    expect(idea?.types).toEqual(["storm"]);
+  });
+
+  it("offers a combo only when the hero can set it up", () => {
+    const others = knowing(...idsOf("frost").filter((id) => id !== "shatter"));
+    const mix: TypeMix = ["frost"];
+    expect(pickIdea({ mix, known: others }, first)?.id).not.toBe("shatter");
+    const freezing: Skill = {
+      ...BASE_SKILLS.frost,
+      effects: [{ type: "freeze", amount: 1 }],
+    };
+    const known = [...others, freezing];
+    expect(pickIdea({ mix, known }, first)?.id).toBe("shatter");
+  });
+});
+
+it("makes a working skill from every idea, at every cost, without AI", () => {
+  for (const idea of IDEAS) {
+    const direction = directionFor(idea.types as unknown as TypeMix, { idea });
+    const names = new Set<string>();
+    for (let version = 0; version < 4; version++) {
+      const skill = handmadeSkill(direction, [...names]);
+      names.add(skill.name);
+      expect(skill.effects).toEqual(
+        expect.arrayContaining(
+          idea.effects.map((effect) => expect.objectContaining(effect)),
+        ),
+      );
+      expect(skill.cost).toBeGreaterThanOrEqual(idea.minCost);
+      expect(skill.cost).toBeLessThanOrEqual(idea.maxCost);
+    }
+    expect(names.size).toBe(4);
+  }
+});

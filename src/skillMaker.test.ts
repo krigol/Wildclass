@@ -65,7 +65,7 @@ describe("makeSkill", () => {
       const { skill: next } = await makeSkill(
         {
           goal: "twist",
-          direction: directionFor(types, skill),
+          direction: directionFor(types, { differentFrom: skill }),
           avoidNames: [skill.name],
         },
         null,

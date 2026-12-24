@@ -43,7 +43,7 @@ export const ENEMIES: readonly EnemyKind[] = [
   },
   {
     name: "Ironbound Ogre",
-    health: 150,
+    health: 155,
     moves: [
       { name: "Stomp", damage: 14, shield: 0 },
       { name: "Wind up", damage: 0, shield: 18 },
@@ -52,7 +52,7 @@ export const ENEMIES: readonly EnemyKind[] = [
   },
   {
     name: "The Hollow Reeve",
-    health: 190,
+    health: 205,
     moves: [
       { name: "Reaping cut", damage: 18, shield: 0 },
       { name: "Bone ward", damage: 10, shield: 16 },

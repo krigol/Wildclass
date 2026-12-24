@@ -1,11 +1,14 @@
 import { type Direction, directionFor } from "./direction";
 import {
+  type Drawback,
+  type EffectType,
+  effectsToAdd,
   MAX_COST,
-  MAX_EFFECTS,
   MAX_FLAVOUR_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WEIGHT,
   type SpellClass,
+  type Trigger,
 } from "./skill";
 import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
 
@@ -23,33 +26,41 @@ export type Connection =
   | "permission-denied"
   | "unreachable";
 
+function costRange({ idea }: Direction): { minCost: number; maxCost: number } {
+  return { minCost: idea?.minCost ?? 1, maxCost: idea?.maxCost ?? MAX_COST };
+}
+
 /**
  * Limits the answer to what the direction allows. The model writes the fields in
  * this order, so it decides what the skill does before it names and describes it.
  */
-function skillSchema({ shapes, effects }: Direction) {
+function skillSchema(direction: Direction) {
+  const { shapes, effects, triggers, drawbacks } = direction;
+  const { minCost, maxCost } = costRange(direction);
   return {
     type: "object",
     properties: {
       shape: { enum: shapes },
-      cost: { type: "integer", minimum: 1, maximum: MAX_COST },
+      cost: { type: "integer", minimum: minCost, maximum: maxCost },
+      drawback: { enum: ["none", ...drawbacks] },
       effects: {
         type: "array",
         minItems: 1,
-        maxItems: MAX_EFFECTS,
+        maxItems: effectsToAdd(direction),
         items: {
           type: "object",
           properties: {
             type: { enum: effects },
+            when: { enum: ["now", ...triggers] },
             weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
           },
-          required: ["type", "weight"],
+          required: ["type", "when", "weight"],
         },
       },
       name: { type: "string", maxLength: MAX_NAME_LENGTH },
       flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
     },
-    required: ["shape", "cost", "effects", "name", "flavour"],
+    required: ["shape", "cost", "drawback", "effects", "name", "flavour"],
   };
 }
 
@@ -69,11 +80,42 @@ const THEMES: Readonly<Record<SpellClass, string>> = {
   holy: "holy magic: light, blessings and oaths",
 };
 
+const EFFECT_MEANINGS: Readonly<Partial<Record<EffectType, string>>> = {
+  burn: "hurts the enemy over several turns",
+  freeze: "the enemy misses a turn",
+  weaken: "the enemy hits less hard",
+  empower: "the hero's next attack hits harder",
+  summon: "an ally fights for a few turns",
+};
+
+const TRIGGER_MEANINGS: Readonly<Record<Trigger, string>> = {
+  hit: "each time the enemy attacks the hero",
+  skill: "each time the hero uses another skill of these types",
+  thaw: "when the frozen enemy thaws",
+};
+
+const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
+  health: "the hero pays with health for more power",
+  once: "works once per fight, but much stronger",
+};
+
+function meanings<T extends string>(
+  words: readonly T[],
+  text: Readonly<Partial<Record<T, string>>>,
+): string {
+  return words
+    .map((word) => (text[word] ? `${word} (${text[word]})` : word))
+    .join(", ");
+}
+
 export function buildPrompt({
   goal,
-  direction: { types, shapes, effects },
+  direction,
   avoidNames,
 }: SkillRequest): string {
+  const { types, shapes, effects, triggers, drawbacks, idea } = direction;
+  const { minCost, maxCost } = costRange(direction);
+  const most = effectsToAdd(direction);
   const [main, ...others] = types;
   const lines = [
     "You design skills for a turn-based RPG set on a dark fantasy frontier.",
@@ -84,14 +126,21 @@ export function buildPrompt({
   for (const type of others) {
     lines.push(`Add a touch of this theme: ${THEMES[type]}.`);
   }
+  if (idea) {
+    lines.push("", `Core idea, already part of the skill: ${idea.pitch}.`);
+  }
   lines.push(
     "",
     "Rules:",
     `- shape: one of ${shapes.join(", ")}.`,
-    `- cost: 1 to ${MAX_COST}. Higher cost means a stronger skill.`,
-    `- effects: 1 to ${MAX_EFFECTS} different effects from ${effects.join(", ")}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
+    minCost === maxCost
+      ? `- cost: ${minCost}.`
+      : `- cost: ${minCost} to ${maxCost}. Higher cost means a stronger skill.`,
+    `- drawback: none${drawbacks.length > 0 ? `, ${meanings(drawbacks, DRAWBACK_MEANINGS)}` : ""}.`,
+    `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
+    `- when, for each effect: now${triggers.length > 0 ? `, ${meanings(triggers, TRIGGER_MEANINGS)}` : ""}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    "- flavour: one short sentence that describes a single, clear action and how it causes the effects you chose. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.",
+    `- flavour: one short sentence that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
   );
   if (avoidNames.length > 0) {
