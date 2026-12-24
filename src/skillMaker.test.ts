@@ -55,6 +55,17 @@ describe("makeSkill", () => {
     expect(made.timing).toBeDefined();
   });
 
+  it("has a working hand-made skill at every cost without an idea", async () => {
+    for (const type of SPELL_CLASSES) {
+      for (const cost of [1, 2, 3]) {
+        const direction = directionFor([type], { cost });
+        const { skill } = await makeSkill({ ...request, direction }, null);
+        expect(skill.cost).toBe(cost);
+        expect(skill.effects.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("has different hand-made skills for every mix of types", async () => {
     const mixes = SPELL_CLASSES.flatMap((one) =>
       SPELL_CLASSES.flatMap((two) =>

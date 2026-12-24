@@ -3,6 +3,7 @@ import type { TypeMix } from "./levelUp";
 import {
   type Drawback,
   type EffectType,
+  MAX_COST,
   SHAPES,
   type Shape,
   type Skill,
@@ -88,6 +89,10 @@ export function directionFor(
   types: TypeMix,
   { idea, cost = idea?.minCost ?? 1, differentFrom }: DirectionOptions = {},
 ): Direction {
+  const { minCost = 1, maxCost = MAX_COST } = idea ?? {};
+  if (!Number.isInteger(cost) || cost < minCost || cost > maxCost) {
+    throw new RangeError(`The skill can't cost ${cost} energy`);
+  }
   const rules = types.map((type) => TYPE_RULES[type]);
   const effects = new Set(rules.flatMap((rule) => rule.effects));
   for (const { type } of differentFrom?.effects ?? []) {

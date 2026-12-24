@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BASE_SKILLS } from "./baseSkills";
 import { pickCost } from "./cost";
-import { IDEAS } from "./ideas";
+import { IDEAS, type Idea } from "./ideas";
 import type { Skill } from "./skill";
 
 const first = () => 0;
@@ -30,6 +30,11 @@ describe("pickCost", () => {
   it("picks the cost the hero has fewest of when all are known", () => {
     const skills = [1, 1, 2, 3, 3].map(designed);
     expect(pickCost({ skills }, last)).toBe(2);
+  });
+
+  it("refuses an idea that allows no cost", () => {
+    const idea = { ...(IDEAS[0] as Idea), minCost: 3, maxCost: 2 };
+    expect(() => pickCost({ idea, skills: [] }, first)).toThrow(RangeError);
   });
 
   it("stays where each idea works", () => {

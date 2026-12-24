@@ -30,5 +30,9 @@ export function pickCost(
   }
   const fewest = Math.min(...costs.map(owned));
   const rarest = costs.filter((cost) => owned(cost) === fewest);
-  return rarest[Math.floor(random() * rarest.length)] as number;
+  const cost = rarest[Math.floor(random() * rarest.length)];
+  if (cost === undefined) {
+    throw new RangeError("The idea allows no cost");
+  }
+  return cost;
 }
