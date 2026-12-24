@@ -2,6 +2,7 @@ import { BASE_SKILLS } from "./baseSkills";
 import { directionFor } from "./direction";
 import { ENEMIES, type EnemyKind } from "./enemies";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
+import { pickIdea } from "./ideas";
 import { levelUpTypes, type Random, type TypeMix } from "./levelUp";
 import type { Skill, SpellClass } from "./skill";
 import {
@@ -101,7 +102,9 @@ export async function levelUpChoices(
   const strengthen = await makeSkill(
     {
       goal: "strengthen",
-      direction: directionFor(types.strengthen),
+      direction: directionFor(types.strengthen, {
+        idea: pickIdea({ mix: types.strengthen, known: hero.skills }, random),
+      }),
       avoidNames: namesWithin(types.strengthen, hero.skills),
     },
     model,
@@ -111,10 +114,20 @@ export async function levelUpChoices(
   const twist = await makeSkill(
     {
       goal: "twist",
-      direction: directionFor(
-        types.twist,
-        sameMix ? strengthen.skill : undefined,
-      ),
+      direction: directionFor(types.twist, {
+        idea: pickIdea(
+          {
+            mix: types.twist,
+            known,
+            // The rare types should change how the skill works, not only its colour.
+            focus: types.twist.filter(
+              (type) => !types.strengthen.includes(type),
+            ),
+          },
+          random,
+        ),
+        differentFrom: sameMix ? strengthen.skill : undefined,
+      }),
       avoidNames: namesWithin(types.twist, known),
     },
     model,

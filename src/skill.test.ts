@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { budgetFor, effectsAt, powerOf } from "./balance";
 import { type Direction, directionFor } from "./direction";
-import { buildSkill, EFFECTS, InvalidSkillError, SHAPES } from "./skill";
+import type { Idea } from "./ideas";
+import {
+  buildSkill,
+  DRAWBACKS,
+  EFFECTS,
+  InvalidSkillError,
+  SHAPES,
+  TRIGGERS,
+} from "./skill";
 
 const anything: Direction = {
   types: ["frost", "storm"],
   shapes: SHAPES,
   effects: EFFECTS,
+  triggers: TRIGGERS,
+  drawbacks: DRAWBACKS,
 };
 const proposal = {
   name: "Glacier Step",
@@ -143,4 +153,94 @@ it("makes damage grow with level, but not the length of a freeze", () => {
     { type: "freeze", amount: 1 },
     { type: "damage", amount: 10 },
   ]);
+});
+
+describe("skills built on an idea", () => {
+  const idea: Idea = {
+    id: "trap",
+    types: ["frost"],
+    pitch: "",
+    effects: [{ type: "freeze" }, { type: "damage", when: "thaw" }],
+    minCost: 2,
+    maxCost: 2,
+  };
+  const direction: Direction = { ...anything, idea };
+  const build = (effects: object[], rest: object = {}) =>
+    buildSkill({ ...proposal, effects, ...rest }, direction);
+
+  it("always contains the idea and remembers it", () => {
+    const skill = build([{ type: "weaken", weight: 3 }]);
+    expect(skill.idea).toBe("trap");
+    expect(skill.effects).toMatchObject([
+      { type: "freeze" },
+      { type: "damage", when: "thaw" },
+      { type: "weaken" },
+    ]);
+  });
+
+  it("keeps the cost where the idea works", () => {
+    const effects = [{ type: "weaken", weight: 1 }];
+    expect(build(effects, { cost: 1 }).cost).toBe(2);
+    expect(build(effects, { cost: 3 }).cost).toBe(2);
+  });
+
+  it("leaves out an added effect that repeats the idea", () => {
+    const { effects } = build([{ type: "freeze", weight: 1 }]);
+    expect(effects.filter(({ type }) => type === "freeze")).toHaveLength(1);
+  });
+
+  it("has less room for the model's own effects", () => {
+    const effects = [
+      { type: "weaken", weight: 1 },
+      { type: "burn", weight: 1 },
+    ];
+    expect(() => build(effects)).toThrow(InvalidSkillError);
+  });
+});
+
+describe("triggers and drawbacks", () => {
+  const withEffect = (effect: object) =>
+    buildSkill({ ...proposal, effects: [{ weight: 1, ...effect }] }, anything)
+      .effects[0];
+
+  it("keeps a trigger that makes sense", () => {
+    expect(withEffect({ type: "burn", when: "hit" })?.when).toBe("hit");
+    expect(withEffect({ type: "burn", when: "now" })?.when).toBeUndefined();
+  });
+
+  it("leaves out a trigger that would do nothing or far too much", () => {
+    expect(withEffect({ type: "shield", when: "hit" })?.when).toBeUndefined();
+    expect(withEffect({ type: "damage", when: "thaw" })?.when).toBeUndefined();
+    expect(withEffect({ type: "freeze", when: "skill" })?.when).toBeUndefined();
+  });
+
+  it("rejects a trigger or drawback the types don't have", () => {
+    const physical = directionFor(["physical"]);
+    const effects = [{ type: "damage", weight: 1, when: "hit" }];
+    const swing = { ...proposal, shape: "slash" };
+    expect(() => buildSkill({ ...swing, effects }, physical)).toThrow(
+      InvalidSkillError,
+    );
+    expect(() =>
+      buildSkill(
+        {
+          ...swing,
+          effects: [{ type: "damage", weight: 1 }],
+          drawback: "once",
+        },
+        physical,
+      ),
+    ).toThrow(InvalidSkillError);
+  });
+
+  it("makes a skill with a drawback stronger", () => {
+    const effects = [{ type: "damage", weight: 1 }];
+    const plain = buildSkill({ ...proposal, effects }, anything);
+    const pact = buildSkill(
+      { ...proposal, effects, drawback: "health" },
+      anything,
+    );
+    expect(pact.drawback).toBe("health");
+    expect(powerOf(pact.effects)).toBeGreaterThan(powerOf(plain.effects));
+  });
 });

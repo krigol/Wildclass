@@ -2,6 +2,7 @@ import type { Direction } from "./direction";
 import {
   buildSkill,
   type EffectType,
+  effectsToAdd,
   type Skill,
   type SpellClass,
 } from "./skill";
@@ -79,7 +80,7 @@ function build(
       shape: direction.shapes[last] ?? direction.shapes[0],
       cost,
       effects: [...new Set<EffectType>(["damage", ...special])]
-        .slice(0, 3)
+        .slice(0, effectsToAdd(direction))
         .map((type) => ({ type, weight: 1 })),
     },
     direction,

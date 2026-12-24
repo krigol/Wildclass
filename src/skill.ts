@@ -78,6 +78,8 @@ export interface Skill {
   /** Turns to wait before using it again. */
   readonly cooldown: number;
   readonly drawback?: Drawback;
+  /** The id of the idea it is built on, if any. */
+  readonly idea?: string;
   /** The strength at level 1. effectsAt gives the strength at other levels. */
   readonly effects: readonly Effect[];
 }
@@ -124,6 +126,74 @@ function text(value: unknown, maxLength: number, field: string): string {
   return clean;
 }
 
+/** How many effects the model may add to the ones the idea brings. */
+export function effectsToAdd({ idea }: Direction): number {
+  return MAX_EFFECTS - (idea?.effects.length ?? 0);
+}
+
+/** Triggers that would do nothing with an effect. */
+function isUseful(
+  { type, when }: EffectPlan,
+  others: readonly EffectPlan[],
+): boolean {
+  switch (when) {
+    case undefined:
+      return true;
+    case "hit":
+      return type !== "shield"; // It would end before the next attack.
+    case "skill":
+      return type !== "freeze" && type !== "summon"; // Far too strong each time.
+    case "thaw":
+      return (
+        type !== "shield" &&
+        type !== "freeze" &&
+        others.some((other) => other.type === "freeze" && !other.when)
+      );
+  }
+}
+
+/** Reads the model's own effects. A trigger that makes no sense is left out. */
+function readEffects(value: unknown, direction: Direction): WeightedEffect[] {
+  const most = effectsToAdd(direction);
+  if (!Array.isArray(value) || value.length === 0 || value.length > most) {
+    throw new InvalidSkillError(`The effects must be 1 to ${most}`);
+  }
+  const wanted = value.map((effect: unknown): WeightedEffect => {
+    if (!isRecord(effect)) throw new InvalidSkillError("Invalid effect");
+    const { when = "now" } = effect;
+    return {
+      type: pick(effect.type, direction.effects, "effect"),
+      weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
+      ...(when === "now"
+        ? {}
+        : { when: pick(when, direction.triggers, "trigger") }),
+    };
+  });
+  const all = [...(direction.idea?.effects ?? []), ...wanted];
+  return wanted.map((effect) =>
+    isUseful(effect, all)
+      ? effect
+      : { type: effect.type, weight: effect.weight },
+  );
+}
+
+/** Enough for the idea to stay the strongest part of the skill. */
+const CORE_WEIGHT = 4;
+
+/** Puts the idea first, and leaves out an added effect that only repeats it. */
+function withIdea(
+  { idea }: Direction,
+  added: readonly WeightedEffect[],
+): WeightedEffect[] {
+  const core = idea?.effects ?? [];
+  const isNew = ({ type, when }: EffectPlan) =>
+    !core.some((effect) => effect.type === type && effect.when === when);
+  return [
+    ...core.map((effect) => ({ ...effect, weight: CORE_WEIGHT, core: true })),
+    ...added.filter(isNew),
+  ];
+}
+
 /**
  * Turns an untrusted proposal into a balanced skill that follows the direction,
  * or throws InvalidSkillError.
@@ -132,28 +202,25 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
-  const { effects } = proposal;
-  if (
-    !Array.isArray(effects) ||
-    effects.length === 0 ||
-    effects.length > MAX_EFFECTS
-  ) {
-    throw new InvalidSkillError(`A skill needs 1 to ${MAX_EFFECTS} effects`);
-  }
-  const wanted = effects.map((effect: unknown): WeightedEffect => {
-    if (!isRecord(effect)) throw new InvalidSkillError("Invalid effect");
-    return {
-      type: pick(effect.type, direction.effects, "effect"),
-      weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
-    };
-  });
-  if (new Set(wanted.map((effect) => effect.type)).size !== wanted.length) {
+  const added = readEffects(proposal.effects, direction);
+  const kinds = added.map(({ type, when }) => `${type} ${when}`);
+  if (new Set(kinds).size !== kinds.length) {
     throw new InvalidSkillError("Effects must not repeat");
   }
-  const cost = wholeNumber(proposal.cost, MAX_COST, "Cost");
+  const { idea } = direction;
+  const cost = Math.min(
+    idea?.maxCost ?? MAX_COST,
+    Math.max(idea?.minCost ?? 1, wholeNumber(proposal.cost, MAX_COST, "Cost")),
+  );
+  const { drawback: price = "none" } = proposal;
+  const drawback =
+    price === "none" ? undefined : pick(price, direction.drawbacks, "drawback");
   const shape = pick(proposal.shape, direction.shapes, "shape");
-  const balanced = balance(wanted, budgetFor(cost));
-  const summons = balanced.some((effect) => effect.type === "summon");
+  const effects = balance(
+    withIdea(direction, added),
+    budgetFor(cost, drawback),
+  );
+  const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
     flavour: text(proposal.flavour, MAX_FLAVOUR_LENGTH, "Flavour"),
@@ -162,6 +229,8 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
     shape: summons ? "summon" : shape,
     cost,
     cooldown: cooldownFor(cost),
-    effects: balanced,
+    ...(drawback ? { drawback } : {}),
+    ...(idea ? { idea: idea.id } : {}),
+    effects,
   };
 }
