@@ -30,6 +30,14 @@ function pickSome<T>(from: readonly T[], count: number, random: Random): T[] {
   return picked;
 }
 
+function asMix(types: readonly SpellClass[]): TypeMix {
+  const [strongest, ...others] = types;
+  if (strongest === undefined) {
+    throw new RangeError("The player used no type yet");
+  }
+  return [strongest, ...others];
+}
+
 /** Decides the types of the three choices. Every designed skill stays within them. */
 export function levelUpTypes(
   usage: Usage,
@@ -40,13 +48,11 @@ export function levelUpTypes(
   const strongestFirst = (types: readonly SpellClass[]) =>
     [...types].sort((a, b) => score(b) - score(a));
 
-  const used = strongestFirst(
-    SPELL_CLASSES.filter((type) => usage[type].used > 0),
+  const used = asMix(
+    strongestFirst(SPELL_CLASSES.filter((type) => usage[type].used > 0)),
   );
-  const [top] = used;
-  if (top === undefined) throw new RangeError("The player used no type yet");
   const isSimilar = (type: SpellClass) =>
-    score(type) >= score(top) * SIMILAR_USE;
+    score(type) >= score(used[0]) * SIMILAR_USE;
 
   const mix = strongestFirst(
     pickSome(used.filter(isSimilar), MAX_TYPES, random),
@@ -59,9 +65,9 @@ export function levelUpTypes(
   const known = new Set(skills.flatMap((skill) => skill.types));
   const unknown = SPELL_CLASSES.filter((type) => !known.has(type));
   return {
-    strengthen: mix as TypeMix,
+    strengthen: asMix(mix),
     // The limit still applies, so rare types can replace the weakest of the mix.
-    twist: [...mix.slice(0, MAX_TYPES - rare.length), ...rare] as TypeMix,
+    twist: asMix([...mix.slice(0, MAX_TYPES - rare.length), ...rare]),
     somethingNew: pickSome(unknown, 1, random)[0],
   };
 }
