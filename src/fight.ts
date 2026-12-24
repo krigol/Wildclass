@@ -298,10 +298,11 @@ function enemyActs(fight: Fight): Fight {
   }
   const move = nextMove(fight);
   const { health, shield } = hit(fight, move.damage);
-  const lost = fight.health - health;
   const parts = [
     ...(move.damage > 0
-      ? [`${move.damage} damage, ${fight.shield - shield} blocked`]
+      ? [
+          `${move.damage} damage, ${fight.shield - shield} blocked, ${fight.health - health} health lost`,
+        ]
       : []),
     ...(move.shield > 0 ? [`${move.shield} shield`] : []),
   ];
@@ -313,7 +314,7 @@ function enemyActs(fight: Fight): Fight {
       movesMade: fight.movesMade + 1,
       enemy: { ...enemy, weakens, shield: move.shield, resistsFreeze: false },
     },
-    `${name} uses ${move.name}: ${parts.join(", ")}. You lose ${lost} health.`,
+    `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
   return health === 0 ? say({ ...acted, outcome: "lost" }, "You fall.") : acted;
 }
