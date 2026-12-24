@@ -7,8 +7,10 @@ import {
   DRAWBACKS,
   EFFECTS,
   InvalidSkillError,
+  MAX_FLAVOUR_LENGTH,
   SHAPES,
   TRIGGERS,
+  wholeSentence,
 } from "./skill";
 
 const anything: Direction = {
@@ -263,5 +265,33 @@ describe("triggers and drawbacks", () => {
     );
     expect(pact.drawback).toBe("health");
     expect(powerOf(pact.effects)).toBeGreaterThan(powerOf(plain.effects));
+  });
+});
+
+describe("wholeSentence", () => {
+  it("keeps a finished sentence and completes one without its period", () => {
+    expect(wholeSentence("Roots drink deep.")).toBe("Roots drink deep.");
+    expect(wholeSentence("Roots drink deep")).toBe("Roots drink deep.");
+  });
+
+  it("drops an unfinished part that ends in another script", () => {
+    expect(
+      wholeSentence("Tears pierce the enemy, while attacks cast by the刃"),
+    ).toBe("Tears pierce the enemy.");
+    expect(wholeSentence("Roots turn their own傷")).toBe(
+      "Roots turn their own…",
+    );
+  });
+
+  it("drops the part that the length limit cut off", () => {
+    const start = "A seed waits in the earth";
+    const cut = `${start}, ${"and grows ".repeat(30)}`;
+    expect(wholeSentence(cut.slice(0, MAX_FLAVOUR_LENGTH))).toBe(`${start}.`);
+  });
+
+  it("keeps accents", () => {
+    expect(wholeSentence("The fiancé's café burns.")).toBe(
+      "The fiancé's café burns.",
+    );
   });
 });

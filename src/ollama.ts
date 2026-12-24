@@ -19,6 +19,7 @@ const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permissi
 const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 5050.
 const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
 const MAX_SKILL_TOKENS = 400;
+const FLAVOUR_WORDS = 15;
 
 export type Connection =
   | "connected"
@@ -148,7 +149,7 @@ export function buildPrompt({
     `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
     `- when, for each effect: now, ${meanings(triggers, TRIGGER_MEANINGS)}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    `- flavour: one short sentence that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.`,
+    `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
   );
   if (avoidNames.length > 0) {
