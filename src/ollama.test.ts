@@ -58,7 +58,9 @@ describe("ollamaModel", () => {
 
 it("wakes the model with the same settings a skill uses", async () => {
   // A different context size or schema would make Ollama prepare twice.
-  fakeFetch.mockImplementation(async () => Response.json({ response: "{}" }));
+  fakeFetch
+    .mockResolvedValueOnce(Response.json({ response: "{" }))
+    .mockResolvedValueOnce(Response.json({ response: "{}" }));
   await warmUp();
   await ollamaModel.propose(request);
   const [wake, skill] = fakeFetch.mock.calls.map(([, init]) =>
