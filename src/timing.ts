@@ -1,0 +1,63 @@
+/** What the model spent its time on, as it reports it. */
+export interface ModelWork {
+  readonly loadMs: number;
+  readonly readMs: number;
+  readonly writeMs: number;
+  /** Tokens are the word pieces a model reads and writes. */
+  readonly tokensRead: number;
+  readonly tokensWritten: number;
+}
+
+/** How long the player waited for one skill from the model. */
+export interface SkillTiming {
+  readonly ms: number;
+  readonly work?: ModelWork;
+}
+
+/** One skill the model was asked for. */
+export interface TimedSkill extends SkillTiming {
+  readonly name: string;
+  /** The level the hero reached with this level-up. */
+  readonly level: number;
+  /** False if the answer couldn't be used, so the player got a hand-made skill. */
+  readonly used: boolean;
+}
+
+export function inSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+function average(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function describeWork({ work }: SkillTiming): string {
+  if (!work) return "";
+  const { loadMs, readMs, writeMs, tokensRead, tokensWritten } = work;
+  const parts = [
+    `loading ${inSeconds(loadMs)}`,
+    `reading ${inSeconds(readMs)} for ${tokensRead} tokens`,
+    `writing ${inSeconds(writeMs)} for ${tokensWritten} tokens`,
+  ];
+  return ` (${parts.join(", ")})`;
+}
+
+/** Plain lines, so the report can be read on screen and pasted anywhere. */
+export function timingReport(skills: readonly TimedSkill[]): string[] {
+  if (skills.length === 0) return [];
+  const times = skills.map(({ ms }) => ms);
+  // The skills of one level-up are made one after the other.
+  const waits = new Map<number, number>();
+  for (const { level, ms } of skills) {
+    waits.set(level, (waits.get(level) ?? 0) + ms);
+  }
+  const levelUps = [...waits.values()];
+  return [
+    `Each skill: ${inSeconds(average(times))} on average, ${inSeconds(Math.max(...times))} at most.`,
+    `Each level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
+    ...skills.map(
+      (skill) =>
+        `Level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : ", not usable"}`,
+    ),
+  ];
+}

@@ -100,7 +100,7 @@ describe("level-up choices", () => {
     const model: SkillModel = {
       propose: async (request) => {
         requests.push(request);
-        return null;
+        return { answer: null };
       },
     };
     await levelUpChoices(onlyStrikes, model, () => 0);

@@ -11,6 +11,7 @@ import {
   type Trigger,
 } from "./skill";
 import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
+import type { ModelWork } from "./timing";
 
 export const MODEL_NAME = "qwen3.5:4b";
 const OLLAMA_URL = "http://localhost:11434";
@@ -205,11 +206,34 @@ export async function checkConnection(): Promise<Connection> {
   }
 }
 
+/** The parts of Ollama's answer that the game uses. Times are in nanoseconds. */
+interface Generated {
+  readonly response: string;
+  readonly load_duration?: number;
+  readonly prompt_eval_duration?: number;
+  readonly prompt_eval_count?: number;
+  readonly eval_duration?: number;
+  readonly eval_count?: number;
+}
+
+const NANOSECONDS_PER_MS = 1_000_000;
+
+function workOf(generated: Generated): ModelWork | undefined {
+  if (generated.eval_duration === undefined) return undefined;
+  return {
+    loadMs: (generated.load_duration ?? 0) / NANOSECONDS_PER_MS,
+    readMs: (generated.prompt_eval_duration ?? 0) / NANOSECONDS_PER_MS,
+    writeMs: generated.eval_duration / NANOSECONDS_PER_MS,
+    tokensRead: generated.prompt_eval_count ?? 0,
+    tokensWritten: generated.eval_count ?? 0,
+  };
+}
+
 async function generate(
   request: SkillRequest,
   maxTokens: number,
   timeoutMs: number,
-): Promise<string> {
+): Promise<Generated> {
   // Some Ollama versions ignore `format` on /api/chat when thinking is off:
   // https://github.com/ollama/ollama/issues/14645
   const response = await callOllama("/api/generate", timeoutMs, {
@@ -228,11 +252,11 @@ async function generate(
   if (!response.ok) {
     throw new Error(`Ollama returned status ${response.status}`);
   }
-  const body = (await response.json()) as { response?: unknown };
+  const body = (await response.json()) as Partial<Generated>;
   if (typeof body.response !== "string") {
     throw new Error("Ollama returned no text");
   }
-  return body.response;
+  return { ...body, response: body.response };
 }
 
 /**
@@ -253,8 +277,15 @@ export async function warmUp(): Promise<void> {
 
 export const ollamaModel: SkillModel = {
   async propose(request) {
-    return JSON.parse(
-      await generate(request, MAX_SKILL_TOKENS, SKILL_TIMEOUT_MS),
+    const generated = await generate(
+      request,
+      MAX_SKILL_TOKENS,
+      SKILL_TIMEOUT_MS,
     );
+    const work = workOf(generated);
+    return {
+      answer: JSON.parse(generated.response),
+      ...(work ? { work } : {}),
+    };
   },
 };

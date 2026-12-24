@@ -21,6 +21,7 @@ import {
 } from "./run";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
+import { inSeconds, type TimedSkill, timingReport } from "./timing";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Strengthen",
@@ -39,6 +40,8 @@ const screen = byId("screen", HTMLElement);
 const log = byId("log", HTMLElement);
 
 let aiReady = false;
+/** Every skill the AI was asked for in this run. */
+let timedSkills: TimedSkill[] = [];
 
 /** Replaces the screen, and keeps the keyboard focus on the same control. */
 function show(...content: HTMLElement[]): void {
@@ -78,7 +81,10 @@ function showStart(picked: readonly SpellClass[] = []): void {
   });
   const begin = button(
     "Start the run",
-    () => showFight(startRun(picked)),
+    () => {
+      timedSkills = [];
+      showFight(startRun(picked));
+    },
     picked.length === STARTING_SKILLS,
   );
   show(
@@ -123,10 +129,20 @@ async function showLevelUp(run: Run, defeated: string): Promise<void> {
     aiReady ? ollamaModel : null,
     Math.random,
   );
+  const level = run.hero.level + 1;
+  for (const { made } of choices) {
+    const { skill, source, timing } = made;
+    if (timing) {
+      timedSkills.push({
+        ...timing,
+        name: skill.name,
+        level,
+        used: source === "ai",
+      });
+    }
+  }
   const cards = choices.map((choice) =>
-    choiceCard(choice, run.hero.level + 1, (skill) =>
-      showFight(levelUp(run, skill)),
-    ),
+    choiceCard(choice, level, (skill) => showFight(levelUp(run, skill))),
   );
   show(
     title,
@@ -137,9 +153,9 @@ async function showLevelUp(run: Run, defeated: string): Promise<void> {
 
 function describeOrigin({ kind, made }: Choice): string {
   if (kind === "new") return "Base skill.";
-  return made.source === "ai"
-    ? "Designed by AI on this computer."
-    : "Hand-made skill.";
+  if (made.source === "handmade") return "Hand-made skill.";
+  const time = made.timing ? ` in ${inSeconds(made.timing.ms)}` : "";
+  return `Designed by AI on this computer${time}.`;
 }
 
 /** A new type is a new way to play, so the hint says which one. */
@@ -192,7 +208,33 @@ function showEnd({ hero }: Run, fight: Fight): void {
       "cards",
       ...hero.skills.map((skill) => skillCard(skill, hero.level)),
     ),
+    ...timingPanel(),
   );
+}
+
+/** Shows how long the AI took in this run, for testing. */
+function timingPanel(): HTMLElement[] {
+  const report = timingReport(timedSkills);
+  if (report.length === 0) return [];
+  const copy = button("Copy the report", () => {
+    navigator.clipboard.writeText(report.join("\n")).then(
+      () => {
+        copy.textContent = "Copied";
+      },
+      () => {
+        copy.textContent = "Copying failed, so select the text instead";
+      },
+    );
+  });
+  return [
+    create(
+      "section",
+      "panel",
+      create("h2", "", "How long the AI took"),
+      ...report.map((line) => create("p", "", line)),
+      copy,
+    ),
+  ];
 }
 
 async function connectAi(): Promise<void> {
