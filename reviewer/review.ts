@@ -101,7 +101,7 @@ export function toGitHubReview(
   const commentable = new Map(
     changed.map(({ filename, patch }) => [
       filename,
-      numberPatch(patch ?? "").lines,
+      patch === undefined ? new Set<number>() : numberPatch(patch).lines,
     ]),
   );
   const comments: GitHubReview["comments"] = [];

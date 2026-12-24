@@ -102,6 +102,16 @@ describe("toGitHubReview", () => {
     expect(body).toContain("b is wrong.");
   });
 
+  it("never comments on a file without a text diff", () => {
+    const { comments } = toGitHubReview(
+      { summary: "Bad.", findings: [{ ...finding, line: 0 }] },
+      [{ filename: "src/a.ts", status: "renamed" }],
+      "abc",
+      "fake",
+    );
+    expect(comments).toEqual([]);
+  });
+
   it("does not notify people the model names", () => {
     expect(convert([]).body).not.toContain("@kris");
   });
