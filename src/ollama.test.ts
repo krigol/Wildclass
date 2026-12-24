@@ -102,7 +102,6 @@ it("lets the model choose the effects before it describes them", async () => {
   const { format } = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
   expect(Object.keys(format.properties)).toEqual([
     "shape",
-    "cost",
     "drawback",
     "effects",
     "name",
@@ -124,8 +123,15 @@ it("builds the request around the idea", async () => {
   fakeFetch.mockResolvedValueOnce(Response.json({ response: "{}" }));
   await ollamaModel.propose({ ...request, direction });
   const { format } = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
-  expect(format.properties.cost).toMatchObject({ minimum: 1, maximum: 1 });
   expect(format.properties.effects.maxItems).toBe(2);
+});
+
+it("tells the model how strong the skill should feel", () => {
+  const sized = (cost: number) =>
+    buildPrompt({ ...request, direction: directionFor(["frost"], { cost }) });
+  expect(sized(1)).toContain("small, quick");
+  expect(sized(2)).toContain("medium strength");
+  expect(sized(3)).toContain("big, powerful");
 });
 
 it("asks for something different when the goal is a twist", () => {

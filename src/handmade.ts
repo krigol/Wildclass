@@ -53,16 +53,16 @@ const PARTS: Readonly<
   },
 };
 
-const VERSIONS: readonly { first: 0 | 1; last: 0 | 1; cost: number }[] = [
-  { first: 0, last: 0, cost: 2 },
-  { first: 1, last: 1, cost: 3 },
-  { first: 0, last: 1, cost: 3 },
-  { first: 1, last: 0, cost: 2 },
+const VERSIONS: readonly { first: 0 | 1; last: 0 | 1 }[] = [
+  { first: 0, last: 0 },
+  { first: 1, last: 1 },
+  { first: 0, last: 1 },
+  { first: 1, last: 0 },
 ];
 
 function build(
   direction: Direction,
-  { first, last, cost }: (typeof VERSIONS)[number],
+  { first, last }: (typeof VERSIONS)[number],
 ): Skill {
   const [main, second = main] = direction.types;
   const special = direction.types.flatMap((type) => {
@@ -78,7 +78,6 @@ function build(
       name: `${PARTS[second].first[first]} ${PARTS[main].last[last]}`,
       flavour: "An old technique of the frontier, made your own.",
       shape: direction.shapes[last] ?? direction.shapes[0],
-      cost,
       effects: [...new Set<EffectType>(["damage", ...special])]
         .slice(0, effectsToAdd(direction))
         .map((type) => ({ type, weight: 1 })),

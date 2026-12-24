@@ -95,6 +95,17 @@ describe("level-up choices", () => {
     expect(typesOf(twist)).toEqual(["frost"]);
   });
 
+  it("offers a hero with expensive skills cheap ones", async () => {
+    const heavy: Skill = { ...strike, cost: 3, cooldown: 2 };
+    const { hero, usage } = onlyStrikes;
+    const run = {
+      hero: { ...hero, skills: [...hero.skills, heavy, { ...heavy, cost: 2 }] },
+      usage,
+    };
+    const [strengthen] = await levelUpChoices(run, null, () => 0.99);
+    expect(strengthen?.made.skill.cost).toBe(1);
+  });
+
   it("asks the model only for Strengthen and Twist", async () => {
     const requests: SkillRequest[] = [];
     const model: SkillModel = {

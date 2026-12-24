@@ -57,8 +57,14 @@ describe("pickIdea", () => {
 });
 
 it("makes a working skill from every idea, at every cost, without AI", () => {
-  for (const idea of IDEAS) {
-    const direction = directionFor(idea.types as unknown as TypeMix, { idea });
+  const versions = IDEAS.flatMap((idea) =>
+    [1, 2, 3]
+      .filter((cost) => cost >= idea.minCost && cost <= idea.maxCost)
+      .map((cost) => ({ idea, cost })),
+  );
+  for (const { idea, cost } of versions) {
+    const types = idea.types as unknown as TypeMix;
+    const direction = directionFor(types, { idea, cost });
     const names = new Set<string>();
     for (let version = 0; version < 4; version++) {
       const skill = handmadeSkill(direction, [...names]);
@@ -68,8 +74,7 @@ it("makes a working skill from every idea, at every cost, without AI", () => {
           idea.effects.map((effect) => expect.objectContaining(effect)),
         ),
       );
-      expect(skill.cost).toBeGreaterThanOrEqual(idea.minCost);
-      expect(skill.cost).toBeLessThanOrEqual(idea.maxCost);
+      expect(skill.cost).toBe(cost);
     }
     expect(names.size).toBe(4);
   }

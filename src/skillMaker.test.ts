@@ -13,7 +13,6 @@ const proposal = {
   name: "Braced Bulwark",
   flavour: "Your shield meets the blow halfway.",
   shape: "shield",
-  cost: 1,
   effects: [{ type: "shield", weight: 1 }],
 };
 const answering = (answer: unknown): SkillModel => ({
@@ -63,12 +62,12 @@ describe("makeSkill", () => {
       ),
     ) as unknown as TypeMix[];
     for (const types of mixes) {
-      const direction = directionFor(types);
+      const direction = directionFor(types, { cost: 2 });
       const { skill } = await makeSkill({ ...request, direction }, null);
       const { skill: next } = await makeSkill(
         {
           goal: "twist",
-          direction: directionFor(types, { differentFrom: skill }),
+          direction: directionFor(types, { cost: 2, differentFrom: skill }),
           avoidNames: [skill.name],
         },
         null,

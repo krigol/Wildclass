@@ -3,7 +3,6 @@ import {
   type Drawback,
   type EffectType,
   effectsToAdd,
-  MAX_COST,
   MAX_FLAVOUR_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WEIGHT,
@@ -27,22 +26,16 @@ export type Connection =
   | "permission-denied"
   | "unreachable";
 
-function costRange({ idea }: Direction): { minCost: number; maxCost: number } {
-  return { minCost: idea?.minCost ?? 1, maxCost: idea?.maxCost ?? MAX_COST };
-}
-
 /**
  * Limits the answer to what the direction allows. The model writes the fields in
  * this order, so it decides what the skill does before it names and describes it.
  */
 function skillSchema(direction: Direction) {
   const { shapes, effects, triggers, drawbacks, idea } = direction;
-  const { minCost, maxCost } = costRange(direction);
   return {
     type: "object",
     properties: {
       shape: { enum: shapes },
-      cost: { type: "integer", minimum: minCost, maximum: maxCost },
       drawback: {
         enum: idea?.drawback ? [idea.drawback] : ["none", ...drawbacks],
       },
@@ -63,9 +56,16 @@ function skillSchema(direction: Direction) {
       name: { type: "string", maxLength: MAX_NAME_LENGTH },
       flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
     },
-    required: ["shape", "cost", "drawback", "effects", "name", "flavour"],
+    required: ["shape", "drawback", "effects", "name", "flavour"],
   };
 }
+
+/** Tells the model how strong the skill should feel, by energy cost. */
+const SIZES: Readonly<Record<number, string>> = {
+  1: "a small, quick skill that is used often",
+  2: "a solid skill of medium strength",
+  3: "a big, powerful skill that takes a whole turn",
+};
 
 const GOALS: Readonly<Record<Goal, string>> = {
   strengthen: "Design one new skill that strengthens how this player fights.",
@@ -119,8 +119,7 @@ export function buildPrompt({
   direction,
   avoidNames,
 }: SkillRequest): string {
-  const { types, shapes, effects, triggers, drawbacks, idea } = direction;
-  const { minCost, maxCost } = costRange(direction);
+  const { types, shapes, effects, triggers, drawbacks, cost, idea } = direction;
   const most = effectsToAdd(direction);
   const [main, ...others] = types;
   const lines = [
@@ -137,11 +136,10 @@ export function buildPrompt({
   }
   lines.push(
     "",
+    `Size: ${SIZES[cost]}.`,
+    "",
     "Rules:",
     `- shape: one of ${shapes.join(", ")}.`,
-    minCost === maxCost
-      ? `- cost: ${minCost}.`
-      : `- cost: ${minCost} to ${maxCost}. Higher cost means a stronger skill.`,
     idea?.drawback
       ? `- drawback: ${meanings([idea.drawback], DRAWBACK_MEANINGS)}.`
       : `- drawback: none, ${meanings(drawbacks, DRAWBACK_MEANINGS)}.`,

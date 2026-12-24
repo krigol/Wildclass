@@ -1,4 +1,5 @@
 import { BASE_SKILLS } from "./baseSkills";
+import { pickCost } from "./cost";
 import { directionFor } from "./direction";
 import { ENEMIES, type EnemyKind } from "./enemies";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
@@ -99,11 +100,16 @@ export async function levelUpChoices(
       .filter((skill) => skill.types.every((type) => mix.includes(type)))
       .map((skill) => skill.name);
 
+  const strengthenIdea = pickIdea(
+    { mix: types.strengthen, known: hero.skills },
+    random,
+  );
   const strengthen = await makeSkill(
     {
       goal: "strengthen",
       direction: directionFor(types.strengthen, {
-        idea: pickIdea({ mix: types.strengthen, known: hero.skills }, random),
+        idea: strengthenIdea,
+        cost: pickCost({ idea: strengthenIdea, skills: hero.skills }, random),
       }),
       avoidNames: namesWithin(types.strengthen, hero.skills),
     },
@@ -111,22 +117,22 @@ export async function levelUpChoices(
   );
   const known = [...hero.skills, strengthen.skill];
   const sameMix = isSameMix(types.twist, types.strengthen);
+  const twistIdea = pickIdea(
+    {
+      mix: types.twist,
+      known: hero.skills,
+      offered: strengthen.skill,
+      // The rare types should change how the skill works, not only its colour.
+      focus: types.twist.filter((type) => !types.strengthen.includes(type)),
+    },
+    random,
+  );
   const twist = await makeSkill(
     {
       goal: "twist",
       direction: directionFor(types.twist, {
-        idea: pickIdea(
-          {
-            mix: types.twist,
-            known: hero.skills,
-            offered: strengthen.skill,
-            // The rare types should change how the skill works, not only its colour.
-            focus: types.twist.filter(
-              (type) => !types.strengthen.includes(type),
-            ),
-          },
-          random,
-        ),
+        idea: twistIdea,
+        cost: pickCost({ idea: twistIdea, skills: known }, random),
         differentFrom: sameMix ? strengthen.skill : undefined,
       }),
       avoidNames: namesWithin(types.twist, known),
