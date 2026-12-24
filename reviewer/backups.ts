@@ -5,8 +5,9 @@ const PAUSE_MS = 60_000;
 
 /**
  * Asks each model in turn until one gives a valid review, then goes round once
- * more after a pause. Changing model beats repeating one that is overloaded:
- * refused requests count towards its daily limit, and each model has its own.
+ * more after a pause. Changing model beats repeating an overloaded one: its
+ * failed requests count towards its daily limit, and each model has its own.
+ * Round two includes models that hit a limit, as it may be the per-minute one.
  */
 export async function reviewWithBackups(
   models: ReviewModel[],

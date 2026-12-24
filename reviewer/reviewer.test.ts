@@ -142,6 +142,9 @@ describe("geminiModel", () => {
     expect(await geminiModel("gemini-test", "key").review("code")).toEqual({
       summary: "Fine.",
     });
+    expect(fakeFetch.mock.calls[0]?.[0]).toContain(
+      "/models/gemini-test:generateContent",
+    );
   });
 
   it("explains when the free limit is used up", async () => {
