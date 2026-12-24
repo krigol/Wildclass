@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BASE_SKILLS } from "./baseSkills";
+import { ENEMIES } from "./enemies";
 import { maxHealth } from "./fight";
 import {
   finishFight,
@@ -48,18 +49,13 @@ describe("a run", () => {
     expect(hero.skills).toEqual([strike, frostBolt, BASE_SKILLS.holy]);
   });
 
-  it("has three fights against different enemies", () => {
-    const second = levelUp(onlyStrikes, BASE_SKILLS.holy);
-    const third = levelUp(second, BASE_SKILLS.fire);
-    const names = [start, second, third].map(
-      (run) => nextFight(run).enemy.kind.name,
-    );
-    expect(new Set(names).size).toBe(3);
-    expect([start, second, third].map(isLastFight)).toEqual([
-      false,
-      false,
-      true,
-    ]);
+  it("has one fight against each enemy, and ends after the last", () => {
+    const runs = [start];
+    for (let level = 2; level <= ENEMIES.length; level++) {
+      runs.push(levelUp(runs.at(-1) as Run, BASE_SKILLS.holy));
+    }
+    expect(runs.map((run) => nextFight(run).enemy.kind)).toEqual(ENEMIES);
+    expect(runs.findIndex(isLastFight)).toBe(ENEMIES.length - 1);
   });
 });
 
