@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+  font:
+    1.05rem / 1.5 system-ui,
+    sans-serif;
+  background: #1d2440;
+  color: #f6f1e3;
+}
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+a {
+  color: #8fd8ff;
+}
+button,
+.button {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #ffc94d;
+  color: #2a1c00;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button[hidden] {
+  display: none;
+}
+code {
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.panel {
+  margin: 1.5rem 0;
+  padding: 0.5rem 1rem 1rem;
+  border-radius: 0.8rem;
+  background: #2a3357;
+}
+.skill {
+  margin-top: 1.5rem;
+  padding: 0.5rem 1.2rem;
+  border: 0.3rem solid var(--accent);
+  border-radius: 1rem;
+  background: var(--main);
+  color: #14172a;
+}
+.kind {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+.flavour {
+  font-style: italic;
+}
+.problem {
+  color: #ffd2a8;
+}
+[data-class="fire"] {
+  --main: #ff9a4d;
+}
+[data-class="frost"] {
+  --main: #9fe3ff;
+}
+[data-class="storm"] {
+  --main: #c4a6ff;
+}
+[data-class="nature"] {
+  --main: #96e07a;
+}
+[data-class="shadow"] {
+  --main: #f08be0;
+}
+[data-class="holy"] {
+  --main: #ffe39a;
+}
+[data-accent="fire"] {
+  --accent: #ffcf33;
+}
+[data-accent="frost"] {
+  --accent: #ffffff;
+}
+[data-accent="storm"] {
+  --accent: #ffee4d;
+}
+[data-accent="nature"] {
+  --accent: #ff9ec4;
+}
+[data-accent="shadow"] {
+  --accent: #7a3fd1;
+}
+[data-accent="holy"] {
+  --accent: #fff6dc;
+}

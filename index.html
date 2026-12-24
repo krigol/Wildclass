@@ -6,7 +6,26 @@
     <title>Wildclass</title>
   </head>
   <body>
-    <main id="app"></main>
+    <main>
+      <h1>Wildclass</h1>
+      <p>Fight your way, then get a skill built around how you fought.</p>
+      <section class="panel">
+        <p id="ai-status" role="status">
+          Playing with hand-made skills. Connect the AI to get new ones.
+        </p>
+        <button id="connect" type="button">Connect AI</button>
+        <a href="./setup.html">Set up AI</a>
+      </section>
+      <p id="enemy"></p>
+      <div class="actions">
+        <button id="strike" type="button">Strike</button>
+        <button id="frost" type="button">Frost bolt</button>
+        <button id="guard" type="button">Guard</button>
+      </div>
+      <p id="progress"></p>
+      <button id="level-up" type="button">Create a skill</button>
+      <section id="result" aria-live="polite"></section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

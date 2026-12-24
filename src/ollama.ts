@@ -1,0 +1,159 @@
+import {
+  EFFECTS,
+  MAX_COST,
+  MAX_EFFECTS,
+  MAX_FLAVOUR_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_WEIGHT,
+  SHAPES,
+  SPELL_CLASSES,
+} from "./skill";
+import type { SkillModel, SkillRequest } from "./skillMaker";
+
+export const MODEL_NAME = "qwen3.5:4b";
+const OLLAMA_URL = "http://localhost:11434";
+const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permission prompt.
+const SKILL_TIMEOUT_MS = 120_000; // The first skill also loads the model.
+
+export type Connection =
+  | "connected"
+  | "model-missing"
+  | "origin-blocked"
+  | "permission-denied"
+  | "unreachable";
+
+const SKILL_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", maxLength: MAX_NAME_LENGTH },
+    flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
+    spellClass: { enum: SPELL_CLASSES },
+    accent: { enum: SPELL_CLASSES },
+    shape: { enum: SHAPES },
+    cost: { type: "integer", minimum: 1, maximum: MAX_COST },
+    effects: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_EFFECTS,
+      items: {
+        type: "object",
+        properties: {
+          type: { enum: EFFECTS },
+          weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
+        },
+        required: ["type", "weight"],
+      },
+    },
+  },
+  required: [
+    "name",
+    "flavour",
+    "spellClass",
+    "accent",
+    "shape",
+    "cost",
+    "effects",
+  ],
+} as const;
+
+export function buildPrompt({ style, avoidNames }: SkillRequest): string {
+  const lines = [
+    "You design skills for a turn-based RPG set on a dark fantasy frontier with bright, colourful magic.",
+    "Design one new skill that strengthens how this player fights.",
+    "",
+    "The player's actions so far:",
+    `- Sword strikes: ${style.strike}`,
+    `- Frost magic: ${style.frost}`,
+    `- Guarding: ${style.guard}`,
+    "",
+    "Rules:",
+    `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
+    "- flavour: one short sentence about how the skill looks or feels. Do not mention numbers or rules.",
+    `- spellClass and accent: one of ${SPELL_CLASSES.join(", ")}. The accent is a second colour.`,
+    `- shape: one of ${SHAPES.join(", ")}.`,
+    `- cost: 1 to ${MAX_COST}. Higher cost means a stronger skill.`,
+    `- effects: 1 to ${MAX_EFFECTS} different effects from ${EFFECTS.join(", ")}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance.`,
+    "- Make the effects work together, and make the name match them.",
+  ];
+  if (avoidNames.length > 0) {
+    lines.push(`- Be clearly different from: ${avoidNames.join(", ")}.`);
+  }
+  lines.push("", "Answer with JSON only.");
+  return lines.join("\n");
+}
+
+/** Chrome needs targetAddressSpace before an HTTPS page may call this computer. */
+function callOllama(
+  path: string,
+  timeoutMs: number,
+  init: RequestInit = {},
+): Promise<Response> {
+  const options: RequestInit & { targetAddressSpace: string } = {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+    targetAddressSpace: "loopback",
+  };
+  return fetch(`${OLLAMA_URL}${path}`, options);
+}
+
+async function isPermissionDenied(): Promise<boolean> {
+  try {
+    const status = await navigator.permissions.query({
+      name: "loopback-network" as PermissionName,
+    });
+    return status.state === "denied";
+  } catch {
+    return false; // This browser has no such permission.
+  }
+}
+
+/** Finds out whether the model is ready and, if not, which setup step is missing. */
+export async function checkConnection(): Promise<Connection> {
+  try {
+    const response = await callOllama("/api/tags", CHECK_TIMEOUT_MS);
+    if (!response.ok) return "unreachable";
+    const { models } = (await response.json()) as {
+      models?: { name?: string }[];
+    };
+    return models?.some((model) => model.name === MODEL_NAME)
+      ? "connected"
+      : "model-missing";
+  } catch {
+    if (await isPermissionDenied()) return "permission-denied";
+  }
+  try {
+    // A no-cors call succeeds when Ollama runs but doesn't allow this address.
+    await callOllama("/api/version", CHECK_TIMEOUT_MS, { mode: "no-cors" });
+    return "origin-blocked";
+  } catch {
+    return "unreachable";
+  }
+}
+
+export const ollamaModel: SkillModel = {
+  async propose(request) {
+    // Some Ollama versions ignore `format` on /api/chat when thinking is off:
+    // https://github.com/ollama/ollama/issues/14645
+    const response = await callOllama("/api/generate", SKILL_TIMEOUT_MS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL_NAME,
+        prompt: buildPrompt(request),
+        format: SKILL_SCHEMA,
+        think: false,
+        stream: false,
+        keep_alive: "30m",
+        options: { temperature: 0.9, num_ctx: 4096, num_predict: 400 },
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Ollama returned status ${response.status}`);
+    }
+    const body = (await response.json()) as { response?: unknown };
+    if (typeof body.response !== "string") {
+      throw new Error("Ollama returned no text");
+    }
+    return JSON.parse(body.response);
+  },
+};
