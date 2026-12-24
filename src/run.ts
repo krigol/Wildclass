@@ -12,7 +12,6 @@ import {
 } from "./skillMaker";
 import { addFight, NO_USAGE, type Usage } from "./usage";
 
-export const STARTING_TYPES = ["physical", "fire", "frost"] as const;
 /** Two different types, so Twist has something to work with from the start. */
 export const STARTING_SKILLS = 2;
 

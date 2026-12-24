@@ -15,10 +15,9 @@ import {
   nextFight,
   type Run,
   STARTING_SKILLS,
-  STARTING_TYPES,
   startRun,
 } from "./run";
-import type { Skill, SpellClass } from "./skill";
+import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard } from "./skillCard";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
@@ -58,7 +57,7 @@ function showLog(lines: readonly string[]): void {
 
 function showStart(picked: readonly SpellClass[] = []): void {
   showLog([]);
-  const cards = STARTING_TYPES.map((type) => {
+  const cards = SPELL_CLASSES.map((type) => {
     const isPicked = picked.includes(type);
     const pick = button(
       isPicked ? "Picked" : "Pick",

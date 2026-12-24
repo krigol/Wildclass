@@ -33,12 +33,30 @@ export const ENEMIES: readonly EnemyKind[] = [
     ],
   },
   {
-    name: "The Hollow Reeve",
-    health: 140,
+    name: "Mire Witch",
+    health: 115,
     moves: [
-      { name: "Reaping cut", damage: 14, shield: 0 },
-      { name: "Bone ward", damage: 8, shield: 12 },
-      { name: "Final verdict", damage: 30, shield: 0 },
+      { name: "Hex", damage: 12, shield: 0 },
+      { name: "Bog lash", damage: 18, shield: 0 },
+      { name: "Mist veil", damage: 6, shield: 14 },
+    ],
+  },
+  {
+    name: "Ironbound Ogre",
+    health: 150,
+    moves: [
+      { name: "Stomp", damage: 14, shield: 0 },
+      { name: "Wind up", damage: 0, shield: 18 },
+      { name: "Demolish", damage: 34, shield: 0 },
+    ],
+  },
+  {
+    name: "The Hollow Reeve",
+    health: 190,
+    moves: [
+      { name: "Reaping cut", damage: 18, shield: 0 },
+      { name: "Bone ward", damage: 10, shield: 16 },
+      { name: "Final verdict", damage: 38, shield: 0 },
     ],
   },
 ];
