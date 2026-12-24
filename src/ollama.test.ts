@@ -4,6 +4,7 @@ import {
   checkConnection,
   MODEL_NAME,
   ollamaModel,
+  warmUp,
 } from "./ollama";
 import { NEW_STYLE } from "./style";
 
@@ -53,6 +54,21 @@ describe("ollamaModel", () => {
     fakeFetch.mockResolvedValueOnce(new Response("", { status: 500 }));
     await expect(ollamaModel.propose(request)).rejects.toThrow("500");
   });
+});
+
+it("wakes the model with the same settings a skill uses", async () => {
+  // A different context size or schema would make Ollama prepare twice.
+  fakeFetch
+    .mockResolvedValueOnce(Response.json({ response: "{" }))
+    .mockResolvedValueOnce(Response.json({ response: "{}" }));
+  await warmUp();
+  await ollamaModel.propose(request);
+  const [wake, skill] = fakeFetch.mock.calls.map(([, init]) =>
+    JSON.parse(String(init?.body)),
+  );
+  expect(wake.options.num_predict).toBe(1);
+  expect(wake.options.num_ctx).toBe(skill.options.num_ctx);
+  expect(wake.format).toEqual(skill.format);
 });
 
 it("tells the model how the player fights and what to avoid", () => {
