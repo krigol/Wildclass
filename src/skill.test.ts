@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { budgetFor, effectsAt, powerOf } from "./balance";
 import { type Direction, directionFor } from "./direction";
-import {
-  budgetFor,
-  buildSkill,
-  EFFECTS,
-  effectsAt,
-  InvalidSkillError,
-  powerOf,
-  SHAPES,
-} from "./skill";
+import { buildSkill, EFFECTS, InvalidSkillError, SHAPES } from "./skill";
 
 const anything: Direction = {
   types: ["frost", "storm"],

@@ -1,4 +1,5 @@
-import { BASE_POWER, type Skill, type SpellClass } from "./skill";
+import { BASE_POWER } from "./balance";
+import type { Skill, SpellClass } from "./skill";
 
 function baseSkill(
   type: SpellClass,

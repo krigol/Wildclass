@@ -1,0 +1,182 @@
+import {
+  type Boost,
+  type Drawback,
+  type Effect,
+  type EffectPlan,
+  type EffectType,
+  InvalidSkillError,
+  MAX_EFFECTS,
+  type Skill,
+  type Trigger,
+} from "./skill";
+
+export interface WeightedEffect extends EffectPlan {
+  readonly weight: number;
+  /** A core effect is what the skill is about, so it is never dropped. */
+  readonly core?: boolean;
+}
+
+/** What one energy buys in a base skill, in points of damage. */
+export const BASE_POWER = 6;
+/** Designed skills get more for the same energy, but base skills have no cooldown. */
+const DESIGNED_BONUS = 1.3;
+/** Extra strength for each level after the first. */
+const GROWTH_PER_LEVEL = 0.15;
+
+export const BURN_TURNS = 3;
+export const WEAKEN_TURNS = 2;
+/** Effects that wait for a hit or a skill last this turn and the next. */
+export const TRIGGER_TURNS = 2;
+export const DETONATE_BONUS = 1.5;
+export const BURNING_BONUS = 2;
+export const FROZEN_BONUS = 3;
+
+/** Turns to wait after a designed skill, by energy cost. */
+const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
+
+/**
+ * Power points for one unit of an effect, where one point is worth one damage,
+ * and the most units one skill may have.
+ */
+const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
+  damage: { price: 1, max: 60 },
+  burn: { price: 2.5, max: 15 },
+  freeze: { price: 8, max: 1 },
+  shield: { price: 1, max: 60 },
+  heal: { price: 1.2, max: 30 },
+  weaken: { price: 1.5, max: 15 },
+  empower: { price: 1, max: 40 },
+  summon: { price: 5, max: 4 },
+  detonate: { price: 5, max: 1 },
+  echo: { price: 5, max: 1 },
+  energy: { price: 6, max: 1 },
+};
+
+/** How often a waiting effect is expected to happen. A thaw is hard to arrange. */
+const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
+  thaw: 0.7,
+  hit: 1.5,
+  skill: 3,
+};
+
+/** How much a boost is expected to add. */
+const BOOST_PRICES: Readonly<Record<Boost, number>> = {
+  burning: 1.4,
+  frozen: 1.4,
+  chain: 2,
+};
+
+/** Extra power in return for a drawback. */
+const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
+  health: 1.6,
+  once: 1.8,
+};
+const DRAWBACK_HEALTH_PER_ENERGY = 4;
+
+/** These count turns or happen once, so they stay the same at every level. */
+const FIXED_EFFECTS: readonly EffectType[] = [
+  "freeze",
+  "summon",
+  "detonate",
+  "echo",
+  "energy",
+];
+
+export function budgetFor(cost: number, drawback?: Drawback): number {
+  const extra = drawback ? DRAWBACK_POWER[drawback] : 1;
+  return Math.round(BASE_POWER * cost * DESIGNED_BONUS * extra);
+}
+
+export function cooldownFor(cost: number): number {
+  const cooldown = COOLDOWNS[cost];
+  if (cooldown === undefined) {
+    throw new InvalidSkillError(`Unsupported cost: ${cost}`);
+  }
+  return cooldown;
+}
+
+/** Strength grows with the hero's level, so an early skill stays useful. */
+export function scaled(amount: number, level: number): number {
+  return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
+}
+
+export function drawbackHealth(cost: number, level: number): number {
+  return scaled(DRAWBACK_HEALTH_PER_ENERGY * cost, level);
+}
+
+export function effectsAt(skill: Skill, level: number): readonly Effect[] {
+  return skill.effects.map((effect) =>
+    FIXED_EFFECTS.includes(effect.type)
+      ? effect
+      : { ...effect, amount: scaled(effect.amount, level) },
+  );
+}
+
+/** Power points for one unit, with what a trigger or a boost changes. */
+export function priceOf({ type, when, boost }: EffectPlan): number {
+  return (
+    PRICES[type].price *
+    (when ? TRIGGER_PRICES[when] : 1) *
+    (boost ? BOOST_PRICES[boost] : 1)
+  );
+}
+
+export function powerOf(effects: readonly Effect[]): number {
+  return effects.reduce(
+    (sum, effect) => sum + effect.amount * priceOf(effect),
+    0,
+  );
+}
+
+/**
+ * Splits the power budget between effects by weight. Core effects get one unit
+ * first. Another effect whose share is too small to buy one unit is dropped, and
+ * its share goes to the rest.
+ */
+export function balance(
+  wanted: readonly WeightedEffect[],
+  budget: number,
+): Effect[] {
+  const core = wanted.filter((effect) => effect.core);
+  const shared =
+    budget - core.reduce((sum, effect) => sum + priceOf(effect), 0);
+  if (shared < 0) {
+    throw new InvalidSkillError("The cost is too low for this skill");
+  }
+  const totalWeight = wanted.reduce((sum, effect) => sum + effect.weight, 0);
+  const effects = wanted.map(({ weight, core: isCore, ...plan }) => {
+    const first = isCore ? 1 : 0;
+    const share = Math.floor((shared * weight) / totalWeight / priceOf(plan));
+    return { ...plan, amount: Math.min(PRICES[plan.type].max, first + share) };
+  });
+  const unaffordable = effects.map((effect) => effect.amount).lastIndexOf(0);
+  if (unaffordable !== -1) {
+    return balance(
+      wanted.filter((_, index) => index !== unaffordable),
+      budget,
+    );
+  }
+  return spendLeftover(effects, budget);
+}
+
+/**
+ * Spends what rounding and the limits left over, so every skill is worth its
+ * cost. If its own effects are full, such as a lone freeze, it also deals damage.
+ */
+function spendLeftover(effects: readonly Effect[], budget: number): Effect[] {
+  let left = budget - powerOf(effects);
+  const filled = effects.map((effect) => {
+    const price = priceOf(effect);
+    const extra = Math.min(
+      PRICES[effect.type].max - effect.amount,
+      Math.floor(left / price),
+    );
+    left -= extra * price;
+    return { ...effect, amount: effect.amount + extra };
+  });
+  const damage = Math.floor(left);
+  if (damage > 0 && filled.length < MAX_EFFECTS) {
+    filled.push({ type: "damage", amount: damage });
+  }
+  return filled;
+}

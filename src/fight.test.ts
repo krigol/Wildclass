@@ -11,7 +11,7 @@ import {
   startFight,
   useSkill,
 } from "./fight";
-import type { EffectType, Skill } from "./skill";
+import type { Effect, EffectType, Skill } from "./skill";
 
 const dummy: EnemyKind = {
   name: "Dummy",
@@ -27,6 +27,11 @@ function skill(...effects: [EffectType, number][]): Skill {
     cost: 0,
     effects: effects.map(([type, amount]) => ({ type, amount })),
   };
+}
+
+/** A free skill with effects that wait, get a boost or have a drawback. */
+function special(effects: Effect[], rest: Partial<Skill> = {}): Skill {
+  return { ...BASE_SKILLS.fire, cost: 0, effects, ...rest };
 }
 
 /** The skills take the first places, and Guard comes last. */
@@ -189,5 +194,112 @@ describe("how a fight goes", () => {
       fight = canUse(fight, FIRST) ? useSkill(fight, FIRST) : endTurn(fight);
     }
     expect(fight.outcome).toBe("won");
+  });
+});
+
+describe("effects that wait", () => {
+  it("answers each attack for this turn and the next", () => {
+    const thorns = special([{ type: "damage", amount: 5, when: "hit" }]);
+    const fight = useSkill(fightWith([thorns]), FIRST);
+    expect(fight.enemy.health).toBe(100);
+    expect(endTurns(fight, 1).enemy.health).toBe(95);
+    expect(endTurns(fight, 3).enemy.health).toBe(90);
+  });
+
+  it("starts over when used again, instead of stacking", () => {
+    const thorns = special([{ type: "damage", amount: 5, when: "hit" }]);
+    const twice = useSkill(useSkill(fightWith([thorns]), FIRST), FIRST);
+    expect(endTurn(twice).enemy.health).toBe(95);
+  });
+
+  it("follows other skills of the same type, but not itself", () => {
+    const charge = special([{ type: "damage", amount: 5, when: "skill" }]);
+    const fire = { ...skill(["damage", 1]), name: "Fire" };
+    const frost: Skill = { ...fire, types: ["frost"] };
+    const charged = useSkill(fightWith([charge, fire, frost]), 0);
+    expect(charged.enemy.health).toBe(100);
+    expect(useSkill(charged, 1).enemy.health).toBe(94);
+    expect(useSkill(charged, 2).enemy.health).toBe(99);
+  });
+
+  it("waits for a thaw, however long it takes, and happens once", () => {
+    const trap = special([{ type: "damage", amount: 20, when: "thaw" }]);
+    const waiting = endTurns(
+      useSkill(fightWith([trap, skill(["freeze", 1])]), 0),
+      3,
+    );
+    expect(waiting.enemy.health).toBe(100);
+    const thawed = endTurn(useSkill(waiting, 1));
+    expect(thawed.enemy.health).toBe(80);
+    expect(thawed.waiting).toEqual([]);
+  });
+});
+
+describe("boosts and combos", () => {
+  it("sets off all remaining burn at once, with a bonus", () => {
+    const burn = skill(["burn", 4]);
+    const detonate = skill(["detonate", 1]);
+    const start = useSkill(fightWith([burn, detonate]), 0);
+    const set = useSkill(start, 1);
+    expect(set.enemy).toMatchObject({ health: 100 - 4 * 3 * 1.5, burns: [] });
+    expect(useSkill(set, 1).enemy.health).toBe(set.enemy.health);
+  });
+
+  it("doubles damage only if the enemy was already burning", () => {
+    const finisher = special([
+      { type: "burn", amount: 1 },
+      { type: "damage", amount: 10, boost: "burning" },
+    ]);
+    const once = useSkill(fightWith([finisher]), FIRST);
+    expect(once.enemy.health).toBe(90);
+    expect(useSkill(once, FIRST).enemy.health).toBe(70);
+  });
+
+  it("triples damage against a frozen enemy", () => {
+    const shatter = special([{ type: "damage", amount: 10, boost: "frozen" }]);
+    const fight = fightWith([skill(["freeze", 1]), shatter]);
+    expect(useSkill(fight, 1).enemy.health).toBe(90);
+    expect(useSkill(useSkill(fight, 0), 1).enemy.health).toBe(70);
+  });
+
+  it("hits once for each skill used this turn", () => {
+    const chain = special([{ type: "damage", amount: 4, boost: "chain" }]);
+    const fight = fightWith([skill(["shield", 1]), chain]);
+    const third = useSkill(useSkill(useSkill(fight, 0), 0), 1);
+    expect(third.enemy.health).toBe(88);
+    expect(useSkill(endTurn(third), 1).enemy.health).toBe(84);
+  });
+
+  it("repeats the last skill, but never another echo", () => {
+    const echo = skill(["echo", 1]);
+    const fight = fightWith([skill(["damage", 10]), echo]);
+    expect(useSkill(fight, 1).enemy.health).toBe(100);
+    const repeated = useSkill(useSkill(fight, 0), 1);
+    expect(repeated.enemy.health).toBe(80);
+    expect(useSkill(repeated, 1).enemy.health).toBe(70);
+  });
+
+  it("gives energy back for this turn", () => {
+    const fight = useSkill(fightWith([skill(["energy", 1])]), FIRST);
+    expect(fight.energy).toBe(4);
+    expect(endTurn(fight).energy).toBe(3);
+  });
+});
+
+describe("drawbacks", () => {
+  it("costs health, but never the last point", () => {
+    const pact = special([{ type: "damage", amount: 1 }], {
+      cost: 2,
+      drawback: "health",
+    });
+    const fight = fightWith([pact]);
+    expect(useSkill(fight, FIRST).health).toBe(52);
+    expect(useSkill({ ...fight, health: 3 }, FIRST).health).toBe(1);
+  });
+
+  it("can limit a skill to once per fight", () => {
+    const once = special([{ type: "damage", amount: 1 }], { drawback: "once" });
+    const used = endTurns(useSkill(fightWith([once]), FIRST), 4);
+    expect(canUse(used, FIRST)).toBe(false);
   });
 });
