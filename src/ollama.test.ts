@@ -73,6 +73,19 @@ it("wakes the model with the options a real skill uses", async () => {
   expect(wake.options).toEqual({ ...skill.options, num_predict: 1 });
 });
 
+it("lets the model choose the effects before it describes them", async () => {
+  fakeFetch.mockResolvedValueOnce(Response.json({ response: "{}" }));
+  await ollamaModel.propose(request);
+  const { format } = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
+  expect(Object.keys(format.properties)).toEqual([
+    "shape",
+    "cost",
+    "effects",
+    "name",
+    "flavour",
+  ]);
+});
+
 it("tells the model the themes and what to avoid", () => {
   const prompt = buildPrompt(request);
   expect(prompt).toContain("frost magic");
