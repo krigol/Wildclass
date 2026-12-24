@@ -5,6 +5,7 @@ import {
   type Enemy,
   type Fight,
   maxHealth,
+  mixBonus,
   nextMove,
 } from "./fight";
 import { skillCard } from "./skillCard";
@@ -82,7 +83,10 @@ function useLabel(fight: Fight, index: number): string {
   const wait = fight.cooldowns[index] ?? 0;
   if (wait === Number.POSITIVE_INFINITY) return "Used up for this fight";
   if (wait > 0) return `Ready in ${wait} ${wait === 1 ? "turn" : "turns"}`;
-  return canUse(fight, index) ? "Use" : "Not enough energy";
+  if (!canUse(fight, index)) return "Not enough energy";
+  const skill = fight.skills[index];
+  const bonus = skill ? mixBonus(fight, skill) : 0;
+  return bonus > 0 ? `Use, +${bonus} for mixing types` : "Use";
 }
 
 export function fightView(

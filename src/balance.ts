@@ -23,6 +23,9 @@ const DESIGNED_BONUS = 1.3;
 /** Extra strength for each level after the first. */
 const GROWTH_PER_LEVEL = 0.15;
 
+/** Extra damage for following a skill with one of another type. */
+const MIX_DAMAGE = 3;
+
 export const BURN_TURNS = 3;
 export const WEAKEN_TURNS = 2;
 /** Effects that wait for a hit or a skill last this turn and the next. */
@@ -122,6 +125,10 @@ export function cooldownFor(cost: number): number {
 /** Strength grows with the hero's level, so an early skill stays useful. */
 export function scaled(amount: number, level: number): number {
   return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
+}
+
+export function mixDamage(level: number): number {
+  return scaled(MIX_DAMAGE, level);
 }
 
 export function drawbackHealth(cost: number, level: number): number {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BASE_SKILLS } from "./baseSkills";
+import { BASE_SKILLS, GUARD } from "./baseSkills";
 import { ENEMIES, type EnemyKind } from "./enemies";
 import {
   canUse,
   endTurn,
   type Fight,
   maxHealth,
+  mixBonus,
   nextMove,
   RAGE_TURN,
   startFight,
@@ -219,7 +220,8 @@ describe("effects that wait", () => {
     const charged = useSkill(fightWith([charge, fire, frost]), 0);
     expect(charged.enemy.health).toBe(100);
     expect(useSkill(charged, 1).enemy.health).toBe(94);
-    expect(useSkill(charged, 2).enemy.health).toBe(99);
+    // Frost gets only the 3 for mixing types.
+    expect(useSkill(charged, 2).enemy.health).toBe(96);
   });
 
   it("waits for a thaw, however long it takes, and happens once", () => {
@@ -437,5 +439,44 @@ describe("turning healing and shields into strikes", () => {
       shield: 3,
       enemy: { health: 75 },
     });
+  });
+});
+
+describe("mixing types", () => {
+  const { fire, frost } = BASE_SKILLS;
+  const both: Skill = { ...fire, name: "Both", types: ["fire", "frost"] };
+
+  it("adds damage when a skill brings a type the last one didn't have", () => {
+    const fight = useSkill(fightWith([fire, frost]), 0);
+    expect(mixBonus(fight, fire)).toBe(0);
+    expect(mixBonus(fight, frost)).toBe(3);
+    expect(useSkill(fight, 1).enemy.health).toBe(100 - 6 - 6 - 3);
+  });
+
+  it("counts a mixed skill after a single type, but not the other way", () => {
+    const fight = fightWith([fire, both]);
+    expect(mixBonus(useSkill(fight, 0), both)).toBe(3);
+    expect(mixBonus(useSkill(fight, 1), fire)).toBe(0);
+  });
+
+  it("grows with the hero's level", () => {
+    const fight = useSkill(fightWith([fire, frost]), 0);
+    expect(mixBonus({ ...fight, level: 5 }, frost)).toBe(5);
+  });
+
+  it("adds nothing once the skill itself has won the fight", () => {
+    const fight = useSkill(fightWith([fire, frost]), 0);
+    const won = useSkill(
+      { ...fight, enemy: { ...fight.enemy, health: 6 }, log: [] },
+      1,
+    );
+    expect(won.log).toEqual(["Frost Bolt: 6 damage.", "Dummy falls."]);
+  });
+
+  it("looks past Guard, and starts over each turn", () => {
+    const guarded = useSkill(useSkill(fightWith([fire, frost]), 0), 2);
+    expect(mixBonus(guarded, frost)).toBe(3);
+    expect(mixBonus(guarded, GUARD)).toBe(0);
+    expect(mixBonus(endTurn(guarded), frost)).toBe(0);
   });
 });

@@ -7,6 +7,7 @@ import {
   drawbackHealth,
   effectsAt,
   FROZEN_BONUS,
+  mixDamage,
   SPEND_BONUS,
   scaled,
   TRIGGER_TURNS,
@@ -422,6 +423,18 @@ function inOrder(effects: readonly Effect[]): Effect[] {
   ];
 }
 
+/**
+ * What the skill adds if it brings a type that the last typed skill of this turn
+ * didn't have. Without this, using a single type would always be the best plan.
+ */
+export function mixBonus(fight: Fight, skill: Skill): number {
+  const last = usedThisTurn(fight)
+    .filter(({ types }) => types.length > 0)
+    .at(-1);
+  if (!last || skill.types.every((type) => last.types.includes(type))) return 0;
+  return mixDamage(fight.level);
+}
+
 export function useSkill(fight: Fight, index: number): Fight {
   const skill = fight.skills[index];
   if (!skill || !canUse(fight, index)) {
@@ -472,8 +485,13 @@ export function useSkill(fight: Fight, index: number): Fight {
   ];
   const echoed = applyAll({ ...paid, waiting }, echoes, skill.name);
   const used = applyAll(recordUse(echoed, skill), others, skill.name);
+  const bonus = mixBonus(fight, skill);
+  const mixed =
+    bonus > 0 && used.outcome === "fighting"
+      ? hitEnemy(used, bonus, "Mixing types")
+      : used;
   return trigger(
-    used,
+    mixed,
     "skill",
     (other) =>
       other.skill !== skill &&
