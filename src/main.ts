@@ -64,8 +64,8 @@ function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-function describeKind({ types, shape, cost }: Skill): string {
-  return `Type: ${types.map(capitalise).join(" with ")} · Shape: ${capitalise(shape)} · Cost: ${cost} energy`;
+function describeKind({ types, shape, cost, cooldown }: Skill): string {
+  return `Type: ${types.map(capitalise).join(" with ")} · Shape: ${capitalise(shape)} · Cost: ${cost} energy · Cooldown: ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
 }
 
 function showSkill(made: MadeSkill, seconds: number): void {
