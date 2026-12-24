@@ -68,7 +68,8 @@ const THEMES: Readonly<Record<SpellClass, string>> = {
 };
 
 export function buildPrompt({ style, avoidNames }: SkillRequest): string {
-  const { spellClass, accent, shapes, effects } = directionFor(style);
+  const { types, shapes, effects } = directionFor(style);
+  const [main, ...others] = types;
   // Only actions the player used are listed. Naming an unused one, even with a
   // count of zero, can still lead a small model towards it.
   const used = ACTIONS.filter((action) => style[action] > 0);
@@ -79,10 +80,10 @@ export function buildPrompt({ style, avoidNames }: SkillRequest): string {
     "The player's actions so far:",
     ...used.map((action) => `- ${ACTION_LABELS[action]}: ${style[action]}`),
     "",
-    `Theme: ${THEMES[spellClass]}.`,
+    `Theme: ${THEMES[main]}.`,
   ];
-  if (accent !== spellClass) {
-    lines.push(`Add a touch of this second theme: ${THEMES[accent]}.`);
+  for (const type of others) {
+    lines.push(`Add a touch of this theme: ${THEMES[type]}.`);
   }
   lines.push(
     "",
