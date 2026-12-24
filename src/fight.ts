@@ -1,10 +1,13 @@
 import {
+  ALLY_GROWTH,
+  BLOOM_TURNS,
   BURN_TURNS,
-  BURNING_BONUS,
   DETONATE_BONUS,
+  DOUBLED,
   drawbackHealth,
   effectsAt,
   FROZEN_BONUS,
+  SPEND_BONUS,
   scaled,
   TRIGGER_TURNS,
   WEAKEN_TURNS,
@@ -29,6 +32,8 @@ export interface Hero {
 interface Lasting {
   readonly amount: number;
   readonly turns: number;
+  /** Added to the amount after each turn. */
+  readonly growth?: number;
 }
 
 export interface Enemy {
@@ -40,6 +45,8 @@ export interface Enemy {
   readonly frozen: boolean;
   /** Set after a freeze until it acts, so it can't be frozen forever. */
   readonly resistsFreeze: boolean;
+  /** How many of its next attacks also hit itself. */
+  readonly curses: number;
 }
 
 /** An effect that waits for something to happen. */
@@ -47,7 +54,10 @@ export interface Waiting {
   readonly skill: Skill;
   readonly effect: Effect;
   readonly when: Trigger;
-  /** Turns left, counting this one. One that waits for a thaw stays until then. */
+  /**
+   * Turns left, counting this one. One that waits for a thaw stays until then,
+   * and a seed blooms at the end of its last turn.
+   */
   readonly turns: number;
 }
 
@@ -63,6 +73,12 @@ export interface Fight {
   readonly shield: number;
   /** Extra damage for the next attack. */
   readonly empower: number;
+  /** Extra damage for every attack. Lost after a turn without one. */
+  readonly momentum: number;
+  /** Whether the hero attacked this turn. */
+  readonly attacked: boolean;
+  /** Whether the shield stays when the next turn begins. */
+  readonly keepsShield: boolean;
   readonly allies: readonly Lasting[];
   readonly waiting: readonly Waiting[];
   readonly energy: number;
@@ -98,6 +114,9 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     health: hero.health,
     shield: 0,
     empower: 0,
+    momentum: 0,
+    attacked: false,
+    keepsShield: false,
     allies: [],
     waiting: [],
     energy: ENERGY_PER_TURN,
@@ -111,6 +130,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
       weakens: [],
       frozen: false,
       resistsFreeze: false,
+      curses: 0,
     },
     movesMade: 0,
     turn: 1,
@@ -148,7 +168,11 @@ function total(effects: readonly Lasting[]): number {
 
 function passTurn(effects: readonly Lasting[]): Lasting[] {
   return effects
-    .map((effect) => ({ ...effect, turns: effect.turns - 1 }))
+    .map((effect) => ({
+      ...effect,
+      amount: effect.amount + (effect.growth ?? 0),
+      turns: effect.turns - 1,
+    }))
     .filter((effect) => effect.turns > 0);
 }
 
@@ -188,12 +212,24 @@ function usedThisTurn(fight: Fight): readonly Skill[] {
 function boosted({ amount, boost }: Effect, before: Fight): number[] {
   switch (boost) {
     case "burning":
-      return [before.enemy.burns.length > 0 ? amount * BURNING_BONUS : amount];
+      return [before.enemy.burns.length > 0 ? amount * DOUBLED : amount];
     case "frozen":
       return [before.enemy.frozen ? amount * FROZEN_BONUS : amount];
     case "chain":
       return usedThisTurn(before).map(() => amount);
-    case undefined:
+    case "finish": {
+      const { health, kind } = before.enemy;
+      return [health * 2 < kind.health ? amount * DOUBLED : amount];
+    }
+    case "wounded":
+      return [
+        before.health * 2 < maxHealth(before.level) ? amount * DOUBLED : amount,
+      ];
+    case "pack":
+      return [amount, ...before.allies.map(() => amount)];
+    case "spend":
+      return [amount + Math.round(before.shield * SPEND_BONUS)];
+    default:
       return [amount];
   }
 }
@@ -206,7 +242,7 @@ function detonate(fight: Fight, source: string): Fight {
     0,
   );
   if (left === 0) return say(fight, `${source}: there is no burn to set off.`);
-  return burnEnemy(
+  return hurtPastShield(
     { ...fight, enemy: { ...enemy, burns: [] } },
     Math.round(left * DETONATE_BONUS),
     `${source} sets off the burn`,
@@ -259,7 +295,27 @@ function trigger(
 /** One hit by the hero. The first one uses up empower. */
 function attack(fight: Fight, damage: number, source: string): Fight {
   if (fight.outcome !== "fighting") return fight;
-  return hitEnemy({ ...fight, empower: 0 }, damage + fight.empower, source);
+  return hitEnemy(
+    { ...fight, empower: 0, attacked: true },
+    damage + fight.empower + fight.momentum,
+    source,
+  );
+}
+
+function heal(
+  fight: Fight,
+  amount: number,
+  source: string,
+  overflows = false,
+): Fight {
+  const health = Math.min(maxHealth(fight.level), fight.health + amount);
+  const restored = health - fight.health;
+  const extra = overflows ? amount - restored : 0;
+  const note = extra > 0 ? `, and ${extra} shield from the rest` : "";
+  return say(
+    { ...fight, health, shield: fight.shield + extra },
+    `${source}: ${restored} health restored${note}.`,
+  );
 }
 
 function applyEffect(
@@ -272,10 +328,32 @@ function applyEffect(
   if (fight.outcome !== "fighting") return fight;
   const { enemy } = fight;
   switch (type) {
-    case "damage":
+    case "damage": {
+      const spent = effect.boost === "spend" ? before.shield : 0;
       return boosted(effect, before).reduce(
         (state, damage) => attack(state, damage, source),
-        fight,
+        { ...fight, shield: Math.max(0, fight.shield - spent) },
+      );
+    }
+    case "drain": {
+      const lost = enemy.health - attack(fight, amount, source).enemy.health;
+      // Heals first, so the log still ends with the enemy's fall.
+      return attack(heal(fight, lost, source), amount, source);
+    }
+    case "momentum":
+      return say(
+        { ...fight, momentum: fight.momentum + amount },
+        `${source}: your attacks deal ${amount} more damage while you keep attacking.`,
+      );
+    case "curse":
+      return say(
+        { ...fight, enemy: { ...enemy, curses: enemy.curses + amount } },
+        `${source}: the enemy is cursed.`,
+      );
+    case "keep":
+      return say(
+        { ...fight, keepsShield: true },
+        `${source}: your shield will hold for another turn.`,
       );
     case "detonate":
       return detonate(fight, source);
@@ -313,20 +391,19 @@ function applyEffect(
         { ...fight, shield: fight.shield + amount },
         `${source}: ${amount} shield.`,
       );
-    case "heal": {
-      const health = Math.min(maxHealth(fight.level), fight.health + amount);
-      return say(
-        { ...fight, health },
-        `${source}: ${health - fight.health} health restored.`,
-      );
-    }
+    case "heal":
+      return heal(fight, amount, source, effect.boost === "overflow");
     case "empower":
       return say(
         { ...fight, empower: fight.empower + amount },
         `${source}: your next attack gets ${amount} more damage.`,
       );
     case "summon": {
-      const ally = { amount: scaled(ALLY_DAMAGE, fight.level), turns: amount };
+      const ally = {
+        amount: scaled(ALLY_DAMAGE, fight.level),
+        turns: amount,
+        growth: effect.boost === "grow" ? scaled(ALLY_GROWTH, fight.level) : 0,
+      };
       return say(
         { ...fight, allies: [...fight.allies, ally] },
         `${source}: an ally joins you.`,
@@ -335,11 +412,13 @@ function applyEffect(
   }
 }
 
-/** Empower comes last, so a skill never boosts its own damage. */
+/** Empower and momentum come last, so a skill never boosts its own damage. */
 function inOrder(effects: readonly Effect[]): Effect[] {
+  const isLast = ({ type }: Effect) =>
+    type === "empower" || type === "momentum";
   return [
-    ...effects.filter((effect) => effect.type !== "empower"),
-    ...effects.filter((effect) => effect.type === "empower"),
+    ...effects.filter((effect) => !isLast(effect)),
+    ...effects.filter(isLast),
   ];
 }
 
@@ -367,12 +446,22 @@ export function useSkill(fight: Fight, index: number): Fight {
   };
   const effects = effectsAt(skill, fight.level);
   // Using a skill again starts its waiting effects over instead of adding more.
+  // Seeds that are already planted stay, because each one blooms only once.
   const waiting = [
-    ...paid.waiting.filter((other) => other.skill !== skill),
+    ...paid.waiting.filter(
+      (other) => other.skill !== skill || other.when === "bloom",
+    ),
     ...effects.flatMap((effect) =>
       effect.when === undefined
         ? []
-        : [{ skill, effect, when: effect.when, turns: TRIGGER_TURNS }],
+        : [
+            {
+              skill,
+              effect,
+              when: effect.when,
+              turns: effect.when === "bloom" ? BLOOM_TURNS : TRIGGER_TURNS,
+            },
+          ],
     ),
   ];
   const now = effects.filter((effect) => effect.when === undefined);
@@ -420,8 +509,8 @@ function alliesAttack(fight: Fight): Fight {
   return { ...attacked, allies: passTurn(fight.allies) };
 }
 
-/** Burning ignores shields. */
-function burnEnemy(fight: Fight, damage: number, source: string): Fight {
+/** Burning and curses ignore shields. */
+function hurtPastShield(fight: Fight, damage: number, source: string): Fight {
   const { shield } = fight.enemy;
   const burned = hitEnemy(
     { ...fight, enemy: { ...fight.enemy, shield: 0 } },
@@ -434,7 +523,7 @@ function burnEnemy(fight: Fight, damage: number, source: string): Fight {
 function enemyBurns(fight: Fight): Fight {
   const { burns } = fight.enemy;
   if (burns.length === 0 || fight.outcome !== "fighting") return fight;
-  const burned = burnEnemy(fight, total(burns), "Burning");
+  const burned = hurtPastShield(fight, total(burns), "Burning");
   return { ...burned, enemy: { ...burned.enemy, burns: passTurn(burns) } };
 }
 
@@ -476,20 +565,41 @@ function enemyActs(fight: Fight): Fight {
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
   if (health === 0) return say({ ...acted, outcome: "lost" }, "You fall.");
-  return move.damage > 0 ? trigger(acted, "hit") : acted;
+  if (move.damage === 0) return acted;
+  const answered = trigger(suffersCurse(acted, move.damage), "hit");
+  return fight.shield > shield ? trigger(answered, "block") : answered;
 }
 
-/** Allies attack, burning hurts, the enemy acts, and a new turn begins. */
+/** A cursed attack also hits the enemy itself, and its shield doesn't help. */
+function suffersCurse(fight: Fight, damage: number): Fight {
+  const { enemy } = fight;
+  if (enemy.curses === 0) return fight;
+  return hurtPastShield(
+    { ...fight, enemy: { ...enemy, curses: enemy.curses - 1 } },
+    damage,
+    "The curse",
+  );
+}
+
+/** Seeds bloom, allies attack, burning hurts, the enemy acts, and a new turn begins. */
 export function endTurn(fight: Fight): Fight {
   if (fight.outcome !== "fighting") {
     throw new RangeError("The fight is over");
   }
-  const after = enemyActs(enemyBurns(alliesAttack({ ...fight, log: [] })));
+  const ended: Fight = {
+    ...fight,
+    momentum: fight.attacked ? fight.momentum : 0,
+    log: [],
+  };
+  const bloomed = trigger(ended, "bloom", ({ turns }) => turns === 1);
+  const after = enemyActs(enemyBurns(alliesAttack(bloomed)));
   if (after.outcome !== "fighting") return after;
   const cooldowns = after.cooldowns.map((turns) => Math.max(0, turns - 1));
   return {
     ...after,
-    shield: 0,
+    shield: after.keepsShield ? after.shield : 0,
+    keepsShield: false,
+    attacked: false,
     energy: ENERGY_PER_TURN,
     waiting: after.waiting
       .map((waiting) =>

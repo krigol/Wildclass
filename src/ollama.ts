@@ -35,14 +35,16 @@ function costRange({ idea }: Direction): { minCost: number; maxCost: number } {
  * this order, so it decides what the skill does before it names and describes it.
  */
 function skillSchema(direction: Direction) {
-  const { shapes, effects, triggers, drawbacks } = direction;
+  const { shapes, effects, triggers, drawbacks, idea } = direction;
   const { minCost, maxCost } = costRange(direction);
   return {
     type: "object",
     properties: {
       shape: { enum: shapes },
       cost: { type: "integer", minimum: minCost, maximum: maxCost },
-      drawback: { enum: ["none", ...drawbacks] },
+      drawback: {
+        enum: idea?.drawback ? [idea.drawback] : ["none", ...drawbacks],
+      },
       effects: {
         type: "array",
         minItems: 1,
@@ -86,12 +88,15 @@ const EFFECT_MEANINGS: Readonly<Partial<Record<EffectType, string>>> = {
   weaken: "the enemy hits less hard",
   empower: "the hero's next attack hits harder",
   summon: "an ally fights for a few turns",
+  drain: "hurts the enemy and heals the hero",
 };
 
 const TRIGGER_MEANINGS: Readonly<Record<Trigger, string>> = {
   hit: "each time the enemy attacks the hero",
   skill: "each time the hero uses another skill of these types",
   thaw: "when the frozen enemy thaws",
+  block: "each time the hero's shield blocks an attack",
+  bloom: "two turns later",
 };
 
 const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
@@ -136,9 +141,11 @@ export function buildPrompt({
     minCost === maxCost
       ? `- cost: ${minCost}.`
       : `- cost: ${minCost} to ${maxCost}. Higher cost means a stronger skill.`,
-    `- drawback: none${drawbacks.length > 0 ? `, ${meanings(drawbacks, DRAWBACK_MEANINGS)}` : ""}.`,
+    idea?.drawback
+      ? `- drawback: ${meanings([idea.drawback], DRAWBACK_MEANINGS)}.`
+      : `- drawback: none, ${meanings(drawbacks, DRAWBACK_MEANINGS)}.`,
     `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
-    `- when, for each effect: now${triggers.length > 0 ? `, ${meanings(triggers, TRIGGER_MEANINGS)}` : ""}.`,
+    `- when, for each effect: now, ${meanings(triggers, TRIGGER_MEANINGS)}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
     `- flavour: one short sentence that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",

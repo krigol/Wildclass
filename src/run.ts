@@ -118,7 +118,8 @@ export async function levelUpChoices(
         idea: pickIdea(
           {
             mix: types.twist,
-            known,
+            known: hero.skills,
+            offered: strengthen.skill,
             // The rare types should change how the skill works, not only its colour.
             focus: types.twist.filter(
               (type) => !types.strengthen.includes(type),

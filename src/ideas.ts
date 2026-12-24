@@ -1,5 +1,11 @@
 import type { Random, TypeMix } from "./levelUp";
-import type { EffectPlan, EffectType, Skill, SpellClass } from "./skill";
+import type {
+  Drawback,
+  EffectPlan,
+  EffectType,
+  Skill,
+  SpellClass,
+} from "./skill";
 
 /**
  * What a skill is about. Code picks one for each designed skill, so two choices
@@ -17,6 +23,8 @@ export interface Idea {
   readonly maxCost: number;
   /** An effect the hero must already have, or the idea would do nothing. */
   readonly needs?: EffectType;
+  /** A price that is always part of the idea. */
+  readonly drawback?: Drawback;
 }
 
 export const IDEAS: readonly Idea[] = [
@@ -122,6 +130,141 @@ export const IDEAS: readonly Idea[] = [
     maxCost: 2,
   },
   {
+    id: "momentum",
+    types: ["physical"],
+    pitch:
+      "makes every later attack hit harder, for as long as the hero keeps attacking",
+    effects: [{ type: "damage" }, { type: "momentum" }],
+    minCost: 1,
+    maxCost: 3,
+  },
+  {
+    id: "counterstance",
+    types: ["physical"],
+    pitch:
+      "raises a guard, and each attack it blocks makes the hero's next attack stronger",
+    effects: [{ type: "shield" }, { type: "empower", when: "block" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "riposte",
+    types: ["physical"],
+    pitch: "for a short time, strikes back each time the enemy attacks",
+    effects: [{ type: "damage", when: "hit" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "finisher",
+    types: ["physical"],
+    pitch: "hits twice as hard once the enemy has lost half of its health",
+    effects: [{ type: "damage", boost: "finish" }],
+    minCost: 1,
+    maxCost: 3,
+  },
+  {
+    id: "seed",
+    types: ["nature"],
+    pitch: "plants a seed that bursts out of the ground two turns later",
+    effects: [{ type: "damage", when: "bloom" }],
+    minCost: 1,
+    maxCost: 3,
+  },
+  {
+    id: "sapling",
+    types: ["nature"],
+    pitch: "raises an ally that grows stronger every turn it lives",
+    effects: [{ type: "summon", boost: "grow" }],
+    minCost: 2,
+    maxCost: 3,
+  },
+  {
+    id: "pack",
+    types: ["nature"],
+    pitch: "attacks together with every ally the hero has",
+    effects: [{ type: "damage", boost: "pack" }],
+    minCost: 1,
+    maxCost: 2,
+    needs: "summon",
+  },
+  {
+    id: "regrowth",
+    types: ["nature"],
+    pitch: "for a short time, every other skill the hero uses also heals",
+    effects: [{ type: "heal", when: "skill" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "leech",
+    types: ["shadow"],
+    pitch: "tears life out of the enemy and gives it to the hero",
+    effects: [{ type: "drain" }],
+    minCost: 1,
+    maxCost: 3,
+  },
+  {
+    id: "blood-pact",
+    types: ["shadow"],
+    pitch:
+      "costs the hero blood, and hits twice as hard if the hero is badly hurt",
+    effects: [{ type: "damage", boost: "wounded" }],
+    minCost: 1,
+    maxCost: 3,
+    drawback: "health",
+  },
+  {
+    id: "mirror-curse",
+    types: ["shadow"],
+    pitch: "curses the enemy, so its own attacks hurt it too",
+    effects: [{ type: "curse" }],
+    minCost: 2,
+    maxCost: 3,
+  },
+  {
+    id: "feast",
+    types: ["shadow"],
+    pitch:
+      "for a short time, every other skill the hero uses also drains the enemy's life",
+    effects: [{ type: "drain", when: "skill" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "overflow",
+    types: ["holy"],
+    pitch: "heals the hero, and healing that isn't needed becomes a shield",
+    effects: [{ type: "heal", boost: "overflow" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "judgement",
+    types: ["holy"],
+    pitch: "turns the hero's whole shield into one powerful strike",
+    effects: [{ type: "damage", boost: "spend" }],
+    minCost: 1,
+    maxCost: 2, // Leaves energy to raise a shield in the same turn.
+  },
+  {
+    id: "bastion",
+    types: ["holy"],
+    pitch: "raises a shield that doesn't fade when the turn ends",
+    effects: [{ type: "shield" }, { type: "keep" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
+    id: "blessing",
+    types: ["holy"],
+    pitch:
+      "for a short time, every other skill the hero uses makes the next attack stronger",
+    effects: [{ type: "empower", when: "skill" }],
+    minCost: 1,
+    maxCost: 2,
+  },
+  {
     id: "thermal-shock",
     types: ["fire", "frost"],
     pitch:
@@ -135,15 +278,17 @@ export const IDEAS: readonly Idea[] = [
 
 interface IdeaRequest {
   readonly mix: TypeMix;
-  /** The hero's skills and the other choices, so nothing is offered twice. */
+  /** The hero's skills. */
   readonly known: readonly Skill[];
+  /** The other choice. It isn't offered twice, and the hero may not take it. */
+  readonly offered?: Skill;
   /** Types that the idea should come from, if possible. */
   readonly focus?: readonly SpellClass[];
 }
 
 /** Returns nothing for types that have no ideas yet. */
 export function pickIdea(
-  { mix, known, focus = [] }: IdeaRequest,
+  { mix, known, offered, focus = [] }: IdeaRequest,
   random: Random,
 ): Idea | undefined {
   const fitting = IDEAS.filter(
@@ -155,7 +300,8 @@ export function pickIdea(
         )),
   );
   const fresh = fitting.filter(
-    ({ id }) => !known.some((skill) => skill.idea === id),
+    ({ id }) =>
+      offered?.idea !== id && !known.some((skill) => skill.idea === id),
   );
   const focused = fresh.filter(({ types }) =>
     types.some((type) => focus.includes(type)),

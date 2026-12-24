@@ -11,8 +11,8 @@ export interface Concept {
  */
 export const CONCEPTS: Readonly<Record<SpellClass, Concept>> = {
   physical: {
-    title: "Guard, then hit hard",
-    text: "Block and weaken attacks while you build up one heavy blow.",
+    title: "Build momentum",
+    text: "Hit harder for as long as you keep attacking, and turn blocked attacks into counterattacks.",
   },
   fire: {
     title: "Pile it on, set it off",
@@ -27,15 +27,15 @@ export const CONCEPTS: Readonly<Record<SpellClass, Concept>> = {
     text: "Gain energy, repeat skills and hit harder the more you use in one turn.",
   },
   nature: {
-    title: "Outlast with allies",
-    text: "Summon allies to fight for you while you heal and shield yourself.",
+    title: "Plant and grow",
+    text: "Plant seeds that bloom turns later, and raise allies that grow stronger while they live.",
   },
   shadow: {
-    title: "Wither and feed",
-    text: "Weaken the enemy's attacks, heal yourself and summon help.",
+    title: "Bargain in blood",
+    text: "Pay health for big hits, drain it back, and curse the enemy so its own attacks hurt it.",
   },
   holy: {
-    title: "Protect and empower",
-    text: "Heal and shield yourself, then add power to your next attack.",
+    title: "Turn shield into strikes",
+    text: "Heal past full health to gain shield, keep it between turns, then spend it as damage.",
   },
 };

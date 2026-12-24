@@ -17,21 +17,23 @@ export interface Direction {
   readonly effects: readonly EffectType[];
   readonly triggers: readonly Trigger[];
   readonly drawbacks: readonly Drawback[];
-  /** What the skill is about. Types without ideas yet get none. */
+  /** What the skill is about. */
   readonly idea?: Idea;
 }
 
 interface TypeRules {
   readonly shapes: readonly Shape[];
   readonly effects: readonly EffectType[];
-  readonly triggers?: readonly Trigger[];
-  readonly drawbacks?: readonly Drawback[];
+  readonly triggers: readonly Trigger[];
+  readonly drawbacks: readonly Drawback[];
 }
 
 const TYPE_RULES: Readonly<Record<SpellClass, TypeRules>> = {
   physical: {
     shapes: ["slash", "burst", "shield"],
     effects: ["damage", "shield", "weaken", "empower"],
+    triggers: ["hit", "block"],
+    drawbacks: ["once"],
   },
   fire: {
     shapes: ["bolt", "beam", "burst", "rain", "slash"],
@@ -54,14 +56,20 @@ const TYPE_RULES: Readonly<Record<SpellClass, TypeRules>> = {
   nature: {
     shapes: ["bolt", "burst", "rain", "shield"],
     effects: ["damage", "heal", "shield", "summon"],
+    triggers: ["bloom", "skill"],
+    drawbacks: ["once"],
   },
   shadow: {
     shapes: ["bolt", "beam", "burst", "rain"],
-    effects: ["damage", "weaken", "heal", "summon"],
+    effects: ["damage", "weaken", "drain"],
+    triggers: ["hit", "skill"],
+    drawbacks: ["health", "once"],
   },
   holy: {
     shapes: ["bolt", "beam", "burst", "rain", "shield"],
     effects: ["damage", "heal", "shield", "empower"],
+    triggers: ["hit", "skill"],
+    drawbacks: ["once"],
   },
 };
 
@@ -90,8 +98,8 @@ export function directionFor(
         shape !== differentFrom?.shape,
     ),
     effects: [...effects],
-    triggers: [...new Set(rules.flatMap((rule) => rule.triggers ?? []))],
-    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks ?? []))],
+    triggers: [...new Set(rules.flatMap((rule) => rule.triggers))],
+    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))],
     ...(idea ? { idea } : {}),
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { budgetFor, effectsAt, powerOf } from "./balance";
 import { type Direction, directionFor } from "./direction";
-import type { Idea } from "./ideas";
+import { IDEAS, type Idea } from "./ideas";
 import {
   buildSkill,
   DRAWBACKS,
@@ -226,7 +226,7 @@ describe("triggers and drawbacks", () => {
 
   it("rejects a trigger or drawback the types don't have", () => {
     const physical = directionFor(["physical"]);
-    const effects = [{ type: "damage", weight: 1, when: "hit" }];
+    const effects = [{ type: "damage", weight: 1, when: "thaw" }];
     const swing = { ...proposal, shape: "slash" };
     expect(() => buildSkill({ ...swing, effects }, physical)).toThrow(
       InvalidSkillError,
@@ -236,11 +236,22 @@ describe("triggers and drawbacks", () => {
         {
           ...swing,
           effects: [{ type: "damage", weight: 1 }],
-          drawback: "once",
+          drawback: "health",
         },
         physical,
       ),
     ).toThrow(InvalidSkillError);
+  });
+
+  it("always charges the price that belongs to an idea", () => {
+    const idea = IDEAS.find(({ id }) => id === "blood-pact");
+    const shadow = directionFor(["shadow"], { idea });
+    const effects = [{ type: "weaken", weight: 1 }];
+    const skill = buildSkill(
+      { ...proposal, shape: "bolt", effects, drawback: "none" },
+      shadow,
+    );
+    expect(skill.drawback).toBe("health");
   });
 
   it("makes a skill with a drawback stronger", () => {

@@ -303,3 +303,139 @@ describe("drawbacks", () => {
     expect(canUse(used, FIRST)).toBe(false);
   });
 });
+
+describe("momentum and counterattacks", () => {
+  it("adds momentum to later attacks until a turn without one", () => {
+    const rush = skill(["momentum", 3], ["damage", 10]);
+    const once = useSkill(fightWith([rush]), FIRST);
+    expect(once.enemy.health).toBe(90);
+    const next = useSkill(endTurn(once), FIRST);
+    expect(next.enemy.health).toBe(77);
+    expect(endTurn(next).momentum).toBe(6);
+    expect(endTurns(next, 2).momentum).toBe(0);
+  });
+
+  it("stores a counterattack only when the shield blocks something", () => {
+    const stance = special([{ type: "empower", amount: 7, when: "block" }]);
+    const fight = useSkill(fightWith([stance, skill(["shield", 4])]), 0);
+    expect(endTurn(fight).empower).toBe(0);
+    expect(endTurn(useSkill(fight, 1)).empower).toBe(7);
+  });
+
+  it("doubles a finisher only below half health", () => {
+    const finisher = special([{ type: "damage", amount: 10, boost: "finish" }]);
+    const fight = fightWith([finisher]);
+    const at = (health: number) =>
+      useSkill({ ...fight, enemy: { ...fight.enemy, health } }, FIRST).enemy
+        .health;
+    expect(at(50)).toBe(40);
+    expect(at(49)).toBe(29);
+  });
+});
+
+describe("seeds and growing allies", () => {
+  const seed = special([{ type: "damage", amount: 20, when: "bloom" }]);
+
+  it("blooms once, at the end of the turn after next", () => {
+    const planted = useSkill(fightWith([seed]), FIRST);
+    expect(endTurns(planted, 2).enemy.health).toBe(100);
+    expect(endTurns(planted, 3).enemy.health).toBe(80);
+    expect(endTurns(planted, 5).enemy.health).toBe(80);
+  });
+
+  it("keeps a planted seed when another one is planted", () => {
+    const first = endTurn(useSkill(fightWith([seed]), FIRST));
+    const both = useSkill(first, FIRST);
+    expect(endTurns(both, 2).enemy.health).toBe(80);
+    expect(endTurns(both, 3).enemy.health).toBe(60);
+  });
+
+  it("can win the fight before the enemy acts", () => {
+    const planted = useSkill(fightWith([seed]), FIRST);
+    const { enemy } = planted;
+    const won = endTurns({ ...planted, enemy: { ...enemy, health: 20 } }, 3);
+    expect(won).toMatchObject({ outcome: "won", health: 40 });
+  });
+
+  it("makes a growing ally stronger each turn", () => {
+    const sapling = special([{ type: "summon", amount: 3, boost: "grow" }]);
+    const fight = useSkill(fightWith([sapling]), FIRST);
+    expect(endTurns(fight, 4).enemy.health).toBe(100 - 6 - 9 - 12);
+  });
+
+  it("hits once more for each ally", () => {
+    const pack = special([{ type: "damage", amount: 5, boost: "pack" }]);
+    const fight = fightWith([pack, skill(["summon", 2])]);
+    expect(useSkill(fight, 0).enemy.health).toBe(95);
+    const joined = useSkill(useSkill(fight, 1), 1);
+    expect(useSkill(joined, 0).enemy.health).toBe(85);
+  });
+});
+
+describe("bargains", () => {
+  it("heals by the health the enemy loses, not by what it blocks", () => {
+    const start = { ...fightWith([skill(["drain", 10])]), health: 20 };
+    const shielded = { ...start, enemy: { ...start.enemy, shield: 4 } };
+    expect(useSkill(shielded, FIRST)).toMatchObject({
+      health: 26,
+      enemy: { health: 94, shield: 0 },
+    });
+  });
+
+  it("still heals with the killing blow", () => {
+    const start = { ...fightWith([skill(["drain", 10])]), health: 20 };
+    const won = useSkill(
+      { ...start, enemy: { ...start.enemy, health: 5 } },
+      FIRST,
+    );
+    expect(won).toMatchObject({ outcome: "won", health: 25 });
+    expect(won.log.at(-1)).toBe("Dummy falls.");
+  });
+
+  it("doubles damage while the hero is below half health", () => {
+    const pact = special([{ type: "damage", amount: 10, boost: "wounded" }]);
+    const fight = fightWith([pact]);
+    expect(useSkill({ ...fight, health: 30 }, FIRST).enemy.health).toBe(90);
+    expect(useSkill({ ...fight, health: 29 }, FIRST).enemy.health).toBe(80);
+  });
+
+  it("turns the next attack against the enemy, past its shield", () => {
+    const cursed = useSkill(fightWith([skill(["curse", 1])]), FIRST);
+    const once = endTurn({ ...cursed, enemy: { ...cursed.enemy, shield: 5 } });
+    expect(once).toMatchObject({ health: 50, enemy: { health: 90 } });
+    expect(endTurn(once).enemy.health).toBe(90);
+  });
+
+  it("waits with a curse while the enemy is frozen", () => {
+    const both = skill(["curse", 1], ["freeze", 1]);
+    const frozen = endTurn(useSkill(fightWith([both]), FIRST));
+    expect(frozen.enemy).toMatchObject({ health: 100, curses: 1 });
+  });
+});
+
+describe("turning healing and shields into strikes", () => {
+  it("turns healing above full health into shield", () => {
+    const light = special([{ type: "heal", amount: 8, boost: "overflow" }]);
+    const fight = { ...fightWith([light]), health: 55 };
+    expect(useSkill(fight, FIRST)).toMatchObject({ health: 60, shield: 3 });
+  });
+
+  it("keeps a shield for one more turn", () => {
+    const fight = fightWith([skill(["shield", 14], ["keep", 1])]);
+    const held = endTurn(useSkill(fight, FIRST));
+    expect(held.shield).toBe(4);
+    expect(endTurn(held).shield).toBe(0);
+  });
+
+  it("spends the shield it had, but not the one it gives", () => {
+    const judgement = special([
+      { type: "shield", amount: 3 },
+      { type: "damage", amount: 5, boost: "spend" },
+    ]);
+    const fight = { ...fightWith([judgement]), shield: 10 };
+    expect(useSkill(fight, FIRST)).toMatchObject({
+      shield: 3,
+      enemy: { health: 75 },
+    });
+  });
+});

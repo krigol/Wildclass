@@ -44,7 +44,7 @@ const PARTS: Readonly<
   shadow: {
     first: ["Midnight", "Hollow"],
     last: ["Curse", "Embrace"],
-    effects: ["weaken", "summon"],
+    effects: ["weaken", "drain"],
   },
   holy: {
     first: ["Radiant", "Oathbound"],
