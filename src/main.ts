@@ -1,5 +1,5 @@
 import "./style.css";
-import { BASE_POWER } from "./balance";
+import { BASE_POWER, mixDamage } from "./balance";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { capitalise } from "./describe";
@@ -92,7 +92,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack: 1 energy for ${BASE_POWER} damage.`,
+      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack: 1 energy for ${BASE_POWER} damage. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
