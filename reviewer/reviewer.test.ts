@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reviewWithBackups } from "./backups.ts";
 import { numberPatch } from "./diff.ts";
 import { geminiModel } from "./gemini.ts";
 import { buildPrompt, MAX_PROMPT_LENGTH } from "./prompt.ts";
-import { type Finding, parseReview, toGitHubReview } from "./review.ts";
+import {
+  type Finding,
+  parseReview,
+  type ReviewModel,
+  toGitHubReview,
+} from "./review.ts";
 
 const patch = [
   "@@ -1,3 +1,3 @@",
@@ -133,30 +139,66 @@ describe("geminiModel", () => {
 
   it("returns the answer without the model's thoughts", async () => {
     fakeFetch.mockResolvedValueOnce(answer('{"summary":"Fine."}'));
-    expect(await geminiModel("key").review("code")).toEqual({
+    expect(await geminiModel("gemini-test", "key").review("code")).toEqual({
       summary: "Fine.",
     });
-  });
-
-  it("explains when the free limit is used up, without retrying", async () => {
-    fakeFetch.mockResolvedValueOnce(new Response("quota", { status: 429 }));
-    await expect(geminiModel("key").review("code")).rejects.toThrow(
-      "free limit is used up",
+    expect(fakeFetch.mock.calls[0]?.[0]).toContain(
+      "/models/gemini-test:generateContent",
     );
-    expect(fakeFetch).toHaveBeenCalledTimes(1);
   });
 
-  it("tries again when Google is busy", async () => {
-    fakeFetch
-      .mockResolvedValueOnce(new Response("", { status: 503 }))
-      .mockResolvedValueOnce(answer("{}"));
-    expect(await geminiModel("key", [0]).review("code")).toEqual({});
+  it("explains when the free limit is used up", async () => {
+    fakeFetch.mockResolvedValueOnce(new Response("quota", { status: 429 }));
+    await expect(
+      geminiModel("gemini-test", "key").review("code"),
+    ).rejects.toThrow("free limit is used up");
   });
 
   it("rejects an answer that was cut off", async () => {
     fakeFetch.mockResolvedValueOnce(answer("{}", "MAX_TOKENS"));
-    await expect(geminiModel("key").review("code")).rejects.toThrow(
-      "MAX_TOKENS",
+    await expect(
+      geminiModel("gemini-test", "key").review("code"),
+    ).rejects.toThrow("MAX_TOKENS");
+  });
+});
+
+describe("reviewWithBackups", () => {
+  const clean = { summary: "Fine.", findings: [] };
+  const fakeModel = (name: string) => ({
+    name,
+    review: vi.fn<ReviewModel["review"]>(),
+  });
+  vi.spyOn(console, "log").mockImplementation(() => {});
+
+  it("does not use a backup when the first model answers", async () => {
+    const [first, backup] = [fakeModel("first"), fakeModel("backup")];
+    first.review.mockResolvedValue(clean);
+    expect(await reviewWithBackups([first, backup], "code", 0)).toEqual({
+      review: clean,
+      modelName: "first",
+    });
+    expect(backup.review).not.toHaveBeenCalled();
+  });
+
+  it("moves on after one failure or malformed answer", async () => {
+    const models = ["busy", "confused", "backup"].map(fakeModel);
+    const [busy, confused, backup] = models;
+    busy?.review.mockRejectedValue(new Error("503"));
+    confused?.review.mockResolvedValue({});
+    backup?.review.mockResolvedValue(clean);
+    const { modelName } = await reviewWithBackups(models, "code", 0);
+    expect(modelName).toBe("backup");
+    expect(busy?.review).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries every model twice, then says why each one failed", async () => {
+    const models = ["one", "two"].map(fakeModel);
+    for (const { name, review } of models) {
+      review.mockRejectedValue(new Error(`${name} is busy`));
+    }
+    await expect(reviewWithBackups(models, "code", 0)).rejects.toThrow(
+      /one is busy.*two is busy/,
     );
+    for (const { review } of models) expect(review).toHaveBeenCalledTimes(2);
   });
 });
