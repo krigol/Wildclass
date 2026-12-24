@@ -62,7 +62,8 @@ export const MAX_COST = 3;
 export const MAX_EFFECTS = 3;
 export const MAX_WEIGHT = 3;
 export const MAX_NAME_LENGTH = 32;
-export const MAX_FLAVOUR_LENGTH = 140;
+/** Far above the one short sentence we ask for, because a limit cuts it off. */
+export const MAX_FLAVOUR_LENGTH = 240;
 
 export type SpellClass = (typeof SPELL_CLASSES)[number];
 export type Shape = (typeof SHAPES)[number];
@@ -138,6 +139,26 @@ function text(value: unknown, maxLength: number, field: string): string {
     throw new InvalidSkillError(`${field} is empty or too long`);
   }
   return clean;
+}
+
+const NOT_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+const COMPLETE = /[.!?…]["'”’)]*$/;
+
+/**
+ * Reads the flavour and makes it end as a whole sentence. A model that reaches the
+ * length limit stops in the middle, sometimes with a letter from another language.
+ */
+export function readFlavour(value: unknown): string {
+  const flavour = text(value, MAX_FLAVOUR_LENGTH, "Flavour");
+  const foreign = flavour.search(NOT_LATIN);
+  const clean = (foreign < 0 ? flavour : flavour.slice(0, foreign)).trim();
+  if (clean === "") throw new InvalidSkillError("Flavour isn't in English");
+  if (COMPLETE.test(clean)) return clean;
+  // text() may have shortened it by tidying spaces, so this looks at the original.
+  const isCut = foreign >= 0 || String(value).length >= MAX_FLAVOUR_LENGTH;
+  if (!isCut) return `${clean}.`;
+  const [whole] = clean.match(/^.*[.!?;,]/) ?? [];
+  return whole ? whole.replace(/[;,]$/, ".") : `${clean}…`;
 }
 
 /** How many effects the model may add to the ones the idea brings. */
@@ -244,7 +265,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
-    flavour: text(proposal.flavour, MAX_FLAVOUR_LENGTH, "Flavour"),
+    flavour: readFlavour(proposal.flavour),
     types: direction.types,
     // Code sets this shape, so "summon" always means that something is summoned.
     shape: summons ? "summon" : shape,
