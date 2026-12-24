@@ -11,7 +11,7 @@ const work = {
 const skills: TimedSkill[] = [
   { name: "Blood Root", level: 2, ms: 2000, used: true, work },
   { name: "Night Bloom", level: 2, ms: 3000, used: true },
-  { name: "Iron Pyre", level: 3, ms: 1000, used: false },
+  { name: "Twist", level: 3, ms: 1000, used: false },
 ];
 
 it("reports the wait for each skill and for each level-up", () => {
@@ -20,7 +20,7 @@ it("reports the wait for each skill and for each level-up", () => {
     "Each level-up: 3.0 s on average, 5.0 s at most.",
     "Level 2, Blood Root: 2.0 s (loading 0.1 s, reading 0.4 s for 600 tokens, writing 1.5 s for 120 tokens)",
     "Level 2, Night Bloom: 3.0 s",
-    "Level 3, Iron Pyre: 1.0 s, not usable",
+    "Level 3, Twist: 1.0 s, but the answer wasn't usable",
   ]);
 });
 

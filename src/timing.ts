@@ -16,6 +16,7 @@ export interface SkillTiming {
 
 /** One skill the model was asked for. */
 export interface TimedSkill extends SkillTiming {
+  /** The skill's name, or which choice it was for if the answer wasn't usable. */
   readonly name: string;
   /** The level the hero reached with this level-up. */
   readonly level: number;
@@ -57,7 +58,7 @@ export function timingReport(skills: readonly TimedSkill[]): string[] {
     `Each level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
     ...skills.map(
       (skill) =>
-        `Level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : ", not usable"}`,
+        `Level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : ", but the answer wasn't usable"}`,
     ),
   ];
 }

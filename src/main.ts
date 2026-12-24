@@ -130,12 +130,13 @@ async function showLevelUp(run: Run, defeated: string): Promise<void> {
     Math.random,
   );
   const level = run.hero.level + 1;
-  for (const { made } of choices) {
+  for (const { kind, made } of choices) {
     const { skill, source, timing } = made;
     if (timing) {
       timedSkills.push({
         ...timing,
-        name: skill.name,
+        // The hand-made skill's name would hide that the AI's answer failed.
+        name: source === "ai" ? skill.name : CHOICE_TITLES[kind],
         level,
         used: source === "ai",
       });
@@ -212,19 +213,26 @@ function showEnd({ hero }: Run, fight: Fight): void {
   );
 }
 
+async function copyText(text: string): Promise<boolean> {
+  try {
+    // Without HTTPS there is no clipboard, so this throws.
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Shows how long the AI took in this run, for testing. */
 function timingPanel(): HTMLElement[] {
   const report = timingReport(timedSkills);
   if (report.length === 0) return [];
   const copy = button("Copy the report", () => {
-    navigator.clipboard.writeText(report.join("\n")).then(
-      () => {
-        copy.textContent = "Copied";
-      },
-      () => {
-        copy.textContent = "Copying failed, so select the text instead";
-      },
-    );
+    void copyText(report.join("\n")).then((copied) => {
+      copy.textContent = copied
+        ? "Copied"
+        : "Copying failed, so select the text instead";
+    });
   });
   return [
     create(
