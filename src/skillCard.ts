@@ -1,6 +1,8 @@
+import { BASE_SKILLS } from "./baseSkills";
+import { CONCEPTS } from "./concepts";
 import { capitalise, describeSkill } from "./describe";
 import { create } from "./dom";
-import type { Skill } from "./skill";
+import type { Skill, SpellClass } from "./skill";
 
 function describeCooldown({ cooldown, drawback }: Skill): string {
   if (drawback === "once") return "once per fight";
@@ -32,5 +34,22 @@ export function skillCard(
   );
   if (main) card.dataset.class = main;
   if (accent) card.dataset.accent = accent;
+  return card;
+}
+
+/** Shows how a type plays, for choosing between types. */
+export function typeCard(type: SpellClass, ...extra: Node[]): HTMLElement {
+  const { title, text } = CONCEPTS[type];
+  const card = create(
+    "article",
+    "skill",
+    create("h3", "", capitalise(type)),
+    create("p", "kind", title),
+    create("p", "", text),
+    create("p", "flavour", `Starts with ${BASE_SKILLS[type].name}.`),
+    ...extra,
+  );
+  card.dataset.class = type;
+  card.dataset.accent = type;
   return card;
 }
