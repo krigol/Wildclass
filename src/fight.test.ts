@@ -382,6 +382,16 @@ describe("bargains", () => {
     });
   });
 
+  it("still heals with the killing blow", () => {
+    const start = { ...fightWith([skill(["drain", 10])]), health: 20 };
+    const won = useSkill(
+      { ...start, enemy: { ...start.enemy, health: 5 } },
+      FIRST,
+    );
+    expect(won).toMatchObject({ outcome: "won", health: 25 });
+    expect(won.log.at(-1)).toBe("Dummy falls.");
+  });
+
   it("doubles damage while the hero is below half health", () => {
     const pact = special([{ type: "damage", amount: 10, boost: "wounded" }]);
     const fight = fightWith([pact]);

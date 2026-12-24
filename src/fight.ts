@@ -336,8 +336,9 @@ function applyEffect(
       );
     }
     case "drain": {
-      const drained = attack(fight, amount, source);
-      return heal(drained, enemy.health - drained.enemy.health, source);
+      const lost = enemy.health - attack(fight, amount, source).enemy.health;
+      // Heals first, so the log still ends with the enemy's fall.
+      return attack(heal(fight, lost, source), amount, source);
     }
     case "momentum":
       return say(

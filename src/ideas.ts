@@ -217,7 +217,7 @@ export const IDEAS: readonly Idea[] = [
   {
     id: "mirror-curse",
     types: ["shadow"],
-    pitch: "curses the enemy, so its next attack also hurts itself",
+    pitch: "curses the enemy, so its own attacks hurt it too",
     effects: [{ type: "curse" }],
     minCost: 2,
     maxCost: 3,
