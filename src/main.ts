@@ -3,7 +3,7 @@ import { type Fighter, takeDamage } from "./combat";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { byId } from "./dom";
 import { ollamaModel, warmUp } from "./ollama";
-import { describeEffect } from "./skill";
+import { describeEffect, type Skill } from "./skill";
 import { type MadeSkill, makeSkill } from "./skillMaker";
 import {
   ACTIONS,
@@ -60,6 +60,15 @@ function paragraph(text: string, className: string): HTMLParagraphElement {
   return element;
 }
 
+function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+function describeKind({ spellClass, accent, shape, cost }: Skill): string {
+  const second = accent === spellClass ? "" : ` with ${capitalise(accent)}`;
+  return `Type: ${capitalise(spellClass)}${second} · Shape: ${capitalise(shape)} · Cost: ${cost} energy`;
+}
+
 function showSkill(made: MadeSkill, seconds: number): void {
   const { skill, source, problem } = made;
   const card = document.createElement("article");
@@ -77,10 +86,7 @@ function showSkill(made: MadeSkill, seconds: number): void {
   }
   card.append(
     title,
-    paragraph(
-      `${skill.spellClass} ${skill.shape} · ${skill.cost} energy`,
-      "kind",
-    ),
+    paragraph(describeKind(skill), "kind"),
     effects,
     paragraph(skill.flavour, "flavour"),
   );

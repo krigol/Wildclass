@@ -12,7 +12,7 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 
 1. `src/style.ts` counts how the player fights.
 2. `src/ollama.ts` asks a model running on the player's own computer, through [Ollama](https://ollama.com), for a skill.
-3. `src/skill.ts` checks the answer and sets all the numbers from a power budget. The AI never sets them.
+3. `src/direction.ts` decides which type, shapes and effects fit that style, and `src/skill.ts` checks the answer and sets all the numbers. The AI never sets them.
 4. `src/skillMaker.ts` uses a hand-made skill when there is no model or the answer is bad.
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.

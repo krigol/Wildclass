@@ -1,5 +1,6 @@
+import { directionFor } from "./direction";
 import { buildSkill, InvalidSkillError, type Skill } from "./skill";
-import { type Action, favouriteAction, type Style } from "./style";
+import { type Action, favouriteAction, NEW_STYLE, type Style } from "./style";
 
 export interface SkillRequest {
   readonly style: Style;
@@ -19,24 +20,24 @@ export interface MadeSkill {
   readonly problem?: string;
 }
 
+function handmade(action: Action, proposal: unknown): Skill {
+  return buildSkill(proposal, directionFor({ ...NEW_STYLE, [action]: 1 }));
+}
+
 const HANDMADE: Readonly<Record<Action, Skill>> = {
-  strike: buildSkill({
-    name: "Ember Cleave",
-    flavour: "Your blade leaves a bright wound that keeps burning.",
-    spellClass: "fire",
-    accent: "holy",
+  strike: handmade("strike", {
+    name: "Iron Reprisal",
+    flavour: "You turn the weight of the last blow into the next one.",
     shape: "slash",
     cost: 2,
     effects: [
       { type: "damage", weight: 2 },
-      { type: "burn", weight: 1 },
+      { type: "empower", weight: 1 },
     ],
   }),
-  frost: buildSkill({
+  frost: handmade("frost", {
     name: "Winter's Grip",
     flavour: "Pale shards close around the enemy like a fist.",
-    spellClass: "frost",
-    accent: "storm",
     shape: "burst",
     cost: 2,
     effects: [
@@ -44,16 +45,14 @@ const HANDMADE: Readonly<Record<Action, Skill>> = {
       { type: "damage", weight: 1 },
     ],
   }),
-  guard: buildSkill({
-    name: "Dawnward",
-    flavour: "Warm light settles over you before the blow lands.",
-    spellClass: "holy",
-    accent: "nature",
+  guard: handmade("guard", {
+    name: "Shieldwall Stance",
+    flavour: "You plant your feet and dare the enemy to come closer.",
     shape: "shield",
     cost: 2,
     effects: [
       { type: "shield", weight: 2 },
-      { type: "heal", weight: 1 },
+      { type: "weaken", weight: 1 },
     ],
   }),
 };
@@ -66,7 +65,11 @@ export async function makeSkill(
   const skill = HANDMADE[favouriteAction(request.style)];
   if (!model) return { skill, source: "handmade" };
   try {
-    return { skill: buildSkill(await model.propose(request)), source: "ai" };
+    const proposal = await model.propose(request);
+    return {
+      skill: buildSkill(proposal, directionFor(request.style)),
+      source: "ai",
+    };
   } catch (error) {
     const problem =
       error instanceof InvalidSkillError

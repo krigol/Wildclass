@@ -58,7 +58,6 @@ code {
   color: #14172a;
 }
 .kind {
-  text-transform: capitalize;
   font-weight: 600;
 }
 .flavour {
@@ -66,6 +65,9 @@ code {
 }
 .problem {
   color: #ffd2a8;
+}
+[data-class="physical"] {
+  --main: #d9dee8;
 }
 [data-class="fire"] {
   --main: #ff9a4d;
@@ -84,6 +86,9 @@ code {
 }
 [data-class="holy"] {
   --main: #ffe39a;
+}
+[data-accent="physical"] {
+  --accent: #c9713d;
 }
 [data-accent="fire"] {
   --accent: #ffcf33;
