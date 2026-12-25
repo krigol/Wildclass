@@ -252,6 +252,11 @@ describe("triggers and drawbacks", () => {
       "Light strengthens the blade.",
       "Ash weakens the foe.",
       "Embers damage the foe.",
+      "Blazing fire makes the enemy's attacks stronger.",
+      "Cold steel makes the hero's attacks weaker.",
+      "The enemy hits harder.",
+      "The enemy's next heavy attack burns.",
+      "The following blow burns.",
     ]) {
       expect(build(rule)).toMatch(/^For a short time/);
     }

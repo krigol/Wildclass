@@ -181,7 +181,7 @@ const PROMISES: readonly {
  * model mixes up who gets stronger, even if the skill has the right effect.
  */
 const RULES =
-  /\b(empower|strengthen|weaken|damage|next (attack|strike|blow|hit|turn)s?\b)/i;
+  /\b(empower|strengthen|weaken|damage|stronger|weaker|harder|(next|following) (\S+ ){0,2}(attack|strike|blow|hit|turn)s?\b)/i;
 
 /** Small models sometimes promise something that the skill doesn't do. */
 function honestFlavour(
