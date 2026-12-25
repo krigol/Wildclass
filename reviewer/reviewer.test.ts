@@ -169,8 +169,9 @@ describe("openRouterModel", () => {
   afterEach(() => fakeFetch.mockReset());
   const review = () => openRouterModel("maker/test:free", "key").review("code");
 
-  it("asks the named model and reads JSON inside a code block", async () => {
-    const content = '```json\n{"summary":"Fine."}\n```';
+  it("asks the named model and finds the JSON after other text", async () => {
+    const content =
+      'The `{ ...a }` and {"b":1} are fine.\n```json\n{"summary":"Fine."}\n```';
     fakeFetch.mockResolvedValueOnce(
       Response.json({
         choices: [{ finish_reason: "stop", message: { content } }],
@@ -183,6 +184,10 @@ describe("openRouterModel", () => {
 
   it.each([
     [{ error: { message: "provider down" } }, "provider down"],
+    [
+      { choices: [{ finish_reason: "stop", message: { content: "{ no" } }] },
+      "no JSON",
+    ],
     [{ choices: [{ finish_reason: "length" }] }, "length"],
     [{}, "no answer"],
   ])("rejects an unfinished answer: %j", async (body, reason) => {
