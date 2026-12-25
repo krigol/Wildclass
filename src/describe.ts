@@ -1,4 +1,5 @@
 import {
+  allyDamage,
   BLOOM_TURNS,
   BURN_TURNS,
   COMBO_DAMAGE,
@@ -23,7 +24,7 @@ const BOOST_TEXT: Readonly<Record<Boost, string>> = {
   wounded: ", doubled if you are below half health",
   pack: ", and again for each ally you have",
   spend: ` plus ${SPEND_BONUS * 100}% of your shield, which is used up`,
-  grow: " and grows stronger each turn",
+  grow: ", growing stronger each turn",
   overflow: ", and healing above full health becomes shield",
 };
 
@@ -42,7 +43,10 @@ function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
   }
 }
 
-function describeResult({ type, amount, boost }: Effect): string {
+function describeResult(
+  { type, amount, boost }: Effect,
+  level: number,
+): string {
   const turns = amount === 1 ? "turn" : "turns";
   const extra = boost ? BOOST_TEXT[boost] : "";
   switch (type) {
@@ -61,7 +65,7 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "empower":
       return `add ${amount} damage to your next attack`;
     case "summon":
-      return `summon an ally that attacks for ${amount} ${turns}${extra}`;
+      return `summon an ally that deals ${allyDamage(level)} damage a turn, for ${amount} ${turns}${extra}`;
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
@@ -84,16 +88,17 @@ function describeResult({ type, amount, boost }: Effect): string {
 export function describeEffect(
   effect: Effect,
   types: readonly SpellClass[],
+  level: number,
 ): string {
   const trigger = effect.when ? describeTrigger(effect.when, types) : "";
-  return capitalise(trigger + describeResult(effect));
+  return capitalise(trigger + describeResult(effect, level));
 }
 
 /** Everything the skill does at this level, one line each. */
 export function describeSkill(skill: Skill, level: number): string[] {
   const { drawback, types } = skill;
   const lines = effectsAt(skill, level).map((effect) =>
-    describeEffect(effect, types),
+    describeEffect(effect, types, level),
   );
   if (drawback === "health") {
     lines.unshift(`Lose ${drawbackHealth(skill, level)} health`);

@@ -1,5 +1,6 @@
 import {
   ALLY_GROWTH,
+  allyDamage,
   BLOOM_TURNS,
   BURN_TURNS,
   COMBO_DAMAGE,
@@ -19,7 +20,6 @@ import type { EnemyKind, EnemyMove } from "./enemies";
 import type { Effect, Skill, Trigger } from "./skill";
 
 export const ENERGY_PER_TURN = 3;
-const ALLY_DAMAGE = 6;
 /** From this turn on, the enemy hits harder every turn, so no fight lasts forever. */
 export const RAGE_TURN = 10;
 const RAGE_DAMAGE = 3;
@@ -418,7 +418,7 @@ function applyEffect(
       );
     case "summon": {
       const ally = {
-        amount: scaled(ALLY_DAMAGE, fight.level),
+        amount: allyDamage(fight.level),
         turns: amount,
         growth: effect.boost === "grow" ? scaled(ALLY_GROWTH, fight.level) : 0,
       };

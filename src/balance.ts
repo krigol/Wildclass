@@ -32,6 +32,7 @@ export const WEAKEN_TURNS = 2;
 export const TRIGGER_TURNS = 2;
 /** A seed blooms at the end of the turn after next. */
 export const BLOOM_TURNS = 3;
+const ALLY_DAMAGE = 6;
 /** How much stronger a growing ally gets each turn. */
 export const ALLY_GROWTH = 3;
 export const SPEND_BONUS = 2;
@@ -130,6 +131,11 @@ export function cooldownFor(cost: number): number {
 /** Strength grows with the hero's level, so an early skill stays useful. */
 export function scaled(amount: number, level: number): number {
   return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
+}
+
+/** What an ally deals in its first attack. */
+export function allyDamage(level: number): number {
+  return scaled(ALLY_DAMAGE, level);
 }
 
 export function mixDamage(level: number): number {
