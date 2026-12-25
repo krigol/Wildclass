@@ -8,6 +8,7 @@ import {
   ollamaModel,
   warmUp,
 } from "./ollama";
+import type { SpellClass } from "./skill";
 import type { SkillRequest } from "./skillMaker";
 
 const request: SkillRequest = {
@@ -124,6 +125,15 @@ it("builds the request around the idea", async () => {
   await ollamaModel.propose({ ...request, direction });
   const { format } = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
   expect(format.properties.effects.maxItems).toBe(2);
+});
+
+it("mentions healing only when the skill can heal", () => {
+  const promptFor = (type: SpellClass) =>
+    buildPrompt({ ...request, direction: directionFor([type]) });
+  expect(promptFor("physical")).not.toMatch(/heals|healing/);
+  expect(promptFor("storm")).not.toMatch(/heals|healing/);
+  expect(promptFor("holy")).toContain("shields and healing help the hero");
+  expect(promptFor("shadow")).toContain("healing helps the hero");
 });
 
 it("tells the model how strong the skill should feel", () => {

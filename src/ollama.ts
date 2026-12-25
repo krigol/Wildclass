@@ -115,6 +115,22 @@ function meanings<T extends string>(
     .join(", ");
 }
 
+/** Healing is only mentioned if the skill can heal, or a small model writes about it. */
+function whatHelps({ effects, idea }: Direction): string {
+  const possible = [
+    ...effects,
+    ...(idea?.effects ?? []).map((effect) => effect.type),
+  ];
+  const shields = possible.includes("shield");
+  const heals = possible.includes("heal") || possible.includes("drain");
+  if (shields && heals) {
+    return "Attacks land on the enemy, and shields and healing help the hero.";
+  }
+  if (shields) return "Attacks land on the enemy, and shields help the hero.";
+  if (heals) return "Attacks land on the enemy, and healing helps the hero.";
+  return "Attacks land on the enemy.";
+}
+
 export function buildPrompt({
   goal,
   direction,
@@ -147,7 +163,7 @@ export function buildPrompt({
     `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
     `- when, for each effect: now, ${meanings(triggers, TRIGGER_MEANINGS)}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. Attacks land on the enemy, and shields and healing help the hero. Leave out any detail that does nothing. Do not mention numbers or rules.`,
+    `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. ${whatHelps(direction)} Leave out any detail that does nothing. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
   );
   if (avoidNames.length > 0) {

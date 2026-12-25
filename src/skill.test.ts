@@ -204,6 +204,22 @@ describe("triggers and drawbacks", () => {
     buildSkill({ ...proposal, effects: [{ weight: 1, ...effect }] }, anything)
       .effects[0];
 
+  it("replaces a flavour that promises healing the skill doesn't do", () => {
+    const flavour = "Each blow shatters the enemy, then lightning heals.";
+    const idea = IDEAS.find(({ id }) => id === "riposte");
+    const build = (type: string, direction: Direction) =>
+      buildSkill(
+        { ...proposal, flavour, effects: [{ type, weight: 3 }] },
+        direction,
+      ).flavour;
+    expect(build("weaken", { ...anything, idea })).toBe(
+      "For a short time, strikes back each time the enemy attacks.",
+    );
+    expect(build("heal", { ...anything, idea })).toBe(flavour);
+    expect(build("drain", { ...anything, idea })).toBe(flavour);
+    expect(() => build("weaken", anything)).toThrow(InvalidSkillError);
+  });
+
   it("keeps a trigger that makes sense", () => {
     expect(withEffect({ type: "burn", when: "hit" })?.when).toBe("hit");
     expect(withEffect({ type: "burn", when: "now" })?.when).toBeUndefined();
