@@ -273,6 +273,15 @@ describe("boosts and combos", () => {
     expect(useSkill(endTurn(third), 1).enemy.health).toBe(84);
   });
 
+  it("repeats Lightning Bolt with the damage it just dealt", () => {
+    // The same type as Lightning Bolt, so mixing types adds nothing.
+    const echo: Skill = { ...skill(["echo", 1]), types: ["storm"] };
+    const fight = fightWith([BASE_SKILLS.storm, echo]);
+    const used = useSkill(fight, 0);
+    const dealt = 100 - used.enemy.health;
+    expect(useSkill(used, 1).enemy.health).toBe(100 - 2 * dealt);
+  });
+
   it("repeats the last skill, but never another echo", () => {
     const echo = skill(["echo", 1]);
     const fight = fightWith([skill(["damage", 10]), echo]);
