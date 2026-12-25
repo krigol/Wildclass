@@ -1,7 +1,10 @@
 /** A move the player can see coming. */
 export interface EnemyMove {
   readonly name: string;
+  /** For each hit. */
   readonly damage: number;
+  /** How often the attack hits. Once, if left out. */
+  readonly hits?: number;
   readonly shield: number;
 }
 
@@ -37,7 +40,7 @@ export const ENEMIES: readonly EnemyKind[] = [
     health: 115,
     moves: [
       { name: "Hex", damage: 12, shield: 0 },
-      { name: "Bog lash", damage: 18, shield: 0 },
+      { name: "Bog lash", damage: 6, hits: 3, shield: 0 },
       { name: "Mist veil", damage: 6, shield: 14 },
     ],
   },

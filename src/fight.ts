@@ -164,10 +164,9 @@ export function nextMove(fight: Fight): EnemyMove {
   const move = plannedMove(fight);
   if (move.damage === 0) return move;
   const rage = Math.max(0, turn - RAGE_TURN + 1) * RAGE_DAMAGE;
-  return {
-    ...move,
-    damage: Math.max(0, move.damage + rage - total(enemy.weakens)),
-  };
+  // Rage is split between the hits, but weaken counts for each of them.
+  const angrier = move.damage + Math.ceil(rage / (move.hits ?? 1));
+  return { ...move, damage: Math.max(0, angrier - total(enemy.weakens)) };
 }
 
 function total(effects: readonly Lasting[]): number {
@@ -578,30 +577,44 @@ function enemyActs(fight: Fight): Fight {
     );
   }
   const move = nextMove(fight);
+  const acted: Fight = {
+    ...fight,
+    movesMade: fight.movesMade + 1,
+    enemy: { ...enemy, weakens, shield: move.shield, resistsFreeze: false },
+  };
+  const gained = move.shield > 0 ? `${move.shield} shield` : "";
+  // An attack that was weakened to nothing is still an attack.
+  if (plannedMove(fight).damage === 0) {
+    return say(acted, `${name} uses ${move.name}: ${gained || "no effect"}.`);
+  }
+  let state = acted;
+  for (let left = move.hits ?? 1; left > 0; left--) {
+    state = enemyHits(state, move, left === 1 ? gained : "");
+    if (state.outcome !== "fighting") return state;
+  }
+  return suffersCurse(state, move.damage * (move.hits ?? 1));
+}
+
+/** One hit of an attack, and everything the hero has waiting for it. */
+function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
+  const { name } = fight.enemy.kind;
   const { health, shield } = hit(fight, move.damage);
+  const blocked = fight.shield - shield;
   const parts = [
     ...(move.damage > 0
       ? [
-          `${move.damage} damage, ${fight.shield - shield} blocked, ${fight.health - health} health lost`,
+          `${move.damage} damage, ${blocked} blocked, ${fight.health - health} health lost`,
         ]
       : []),
-    ...(move.shield > 0 ? [`${move.shield} shield`] : []),
+    ...(gained ? [gained] : []),
   ];
-  const acted = say(
-    {
-      ...fight,
-      health,
-      shield,
-      movesMade: fight.movesMade + 1,
-      enemy: { ...enemy, weakens, shield: move.shield, resistsFreeze: false },
-    },
+  const struck = say(
+    { ...fight, health, shield },
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
-  if (health === 0) return say({ ...acted, outcome: "lost" }, "You fall.");
-  // An attack that was weakened to nothing is still an attack.
-  if (plannedMove(fight).damage === 0) return acted;
-  const answered = trigger(suffersCurse(acted, move.damage), "hit");
-  return fight.shield > shield ? trigger(answered, "block") : answered;
+  if (health === 0) return say({ ...struck, outcome: "lost" }, "You fall.");
+  const answered = trigger(struck, "hit");
+  return blocked > 0 ? trigger(answered, "block") : answered;
 }
 
 /** A cursed attack also hits the enemy itself, and its shield doesn't help. */
