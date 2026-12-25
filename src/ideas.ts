@@ -1,3 +1,4 @@
+import { ENERGY_PER_TURN } from "./fight";
 import type { Random, TypeMix } from "./levelUp";
 import type {
   Drawback,
@@ -286,18 +287,34 @@ interface IdeaRequest {
   readonly focus?: readonly SpellClass[];
 }
 
+/**
+ * Whether a skill sets up an idea that needs this effect. Burns and allies stay for
+ * a few turns, but a freeze ends with the enemy's turn. The hero needs energy for
+ * both skills in one turn, unless the freeze waits for the enemy's attack.
+ */
+function setsUp(
+  { cost, effects }: Skill,
+  needs: EffectType,
+  nextCost: number,
+): boolean {
+  return effects.some(({ type, when }) => {
+    if (type !== needs) return false;
+    if (type !== "freeze") return true;
+    return when === undefined
+      ? cost + nextCost <= ENERGY_PER_TURN
+      : when === "hit" || when === "block";
+  });
+}
+
 /** Returns nothing for types that have no ideas yet. */
 export function pickIdea(
   { mix, known, offered, focus = [] }: IdeaRequest,
   random: Random,
 ): Idea | undefined {
   const fitting = IDEAS.filter(
-    ({ types, needs }) =>
+    ({ types, needs, minCost }) =>
       types.every((type) => mix.includes(type)) &&
-      (!needs ||
-        known.some(({ effects }) =>
-          effects.some(({ type }) => type === needs),
-        )),
+      (!needs || known.some((skill) => setsUp(skill, needs, minCost))),
   );
   const fresh = fitting.filter(
     ({ id }) =>

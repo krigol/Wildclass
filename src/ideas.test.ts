@@ -4,7 +4,7 @@ import { directionFor } from "./direction";
 import { handmadeSkill } from "./handmade";
 import { IDEAS, pickIdea } from "./ideas";
 import type { TypeMix } from "./levelUp";
-import { type Skill, SPELL_CLASSES } from "./skill";
+import { type Skill, SPELL_CLASSES, type Trigger } from "./skill";
 
 const first = () => 0;
 const knowing = (...ids: string[]): Skill[] =>
@@ -53,6 +53,25 @@ describe("pickIdea", () => {
     expect(pickIdea(offer, first)?.id).not.toBe("shatter");
     const known = [...others, freezing];
     expect(pickIdea({ mix, known }, first)?.id).toBe("shatter");
+  });
+
+  it("offers a combo only when there is energy left for it", () => {
+    const others = knowing(...idsOf("frost").filter((id) => id !== "shatter"));
+    const offered = (cost: number, when?: Trigger) => {
+      const freezing: Skill = {
+        ...BASE_SKILLS.frost,
+        cost,
+        effects: [{ type: "freeze", amount: 1, ...(when ? { when } : {}) }],
+      };
+      const known = [...others, freezing];
+      return pickIdea({ mix: ["frost"], known }, first)?.id;
+    };
+    expect(offered(2)).toBe("shatter");
+    expect(offered(3)).not.toBe("shatter");
+    // Freezes during the enemy's turn, so the hero's next turn is free.
+    expect(offered(3, "hit")).toBe("shatter");
+    // Freezes just before the enemy's turn, and that turn ends the freeze.
+    expect(offered(1, "bloom")).not.toBe("shatter");
   });
 });
 
