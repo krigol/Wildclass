@@ -29,4 +29,10 @@ Players set up the AI from the game's "Set up AI" page. For local development, i
 - To review a pull request again after pushing fixes, re-run its "Independent review" check. To review an older or merged one, run the "Independent review" workflow by hand with its number.
 - Pull requests from forks are only reviewed by hand, because GitHub doesn't give them the key.
 
-`.claude/agents/critical-reviewer.md` is a second, deeper reviewer for big changes. In Claude Code, ask for a review with the critical-reviewer agent. It starts without any context, and unlike Gemini it runs the code to prove what it reports. It uses the normal limits of a Claude subscription, so keep usage credits off and save it for big pull requests.
+### Claude's review
+
+A Claude scheduled task also reviews every new pull request by the owner, following `.claude/review-task.md` and the brief in `.claude/agents/critical-reviewer.md`. It starts without any context, and unlike Gemini it runs the code to prove what it reports. Gemini is the second opinion, so a pull request can go ahead without it.
+
+- The task is set up at [claude.ai/code/routines](https://claude.ai/code/routines), and its reviews appear under the owner's GitHub name.
+- It uses the normal limits of the owner's Claude subscription. Keep usage credits off, so that reaching a limit skips the review instead of costing money.
+- To review a pull request that has no Claude review yet, choose **Run now** on the task. It takes the oldest open one.
