@@ -35,6 +35,14 @@ describe("pickIdea", () => {
     expect(pickIdea({ mix: ["fire"], known: all }, first)).toBeDefined();
   });
 
+  it("doesn't repeat the idea offered next to it, even if all are known", () => {
+    const [id = "", ...rest] = idsOf("fire");
+    const known = knowing(id, ...rest);
+    const [offered] = knowing(id);
+    const idea = pickIdea({ mix: ["fire"], known, offered }, first);
+    expect(rest).toContain(idea?.id);
+  });
+
   it("prefers the types in focus", () => {
     const mix: TypeMix = ["fire", "storm"];
     const idea = pickIdea({ mix, known: [], focus: ["storm"] }, first);
