@@ -4,6 +4,7 @@ import { env } from "node:process";
 import { reviewWithBackups } from "./backups.ts";
 import { GEMINI_MODELS, geminiModel } from "./gemini.ts";
 import { pullRequest } from "./github.ts";
+import { OPENROUTER_MODELS, openRouterModel } from "./openrouter.ts";
 import { buildPrompt, type SourceFile } from "./prompt.ts";
 import { toGitHubReview } from "./review.ts";
 
@@ -40,8 +41,13 @@ try {
   const changed = (await pull.changedFiles()).map((file) =>
     file.filename === GENERATED ? { ...file, patch: undefined } : file,
   );
+  const openRouterKey = env.OPENROUTER_API_KEY ?? ""; // Optional.
+  const backups = openRouterKey ? OPENROUTER_MODELS : [];
   const { review, modelName } = await reviewWithBackups(
-    GEMINI_MODELS.map((name) => geminiModel(name, apiKey)),
+    [
+      ...GEMINI_MODELS.map((name) => geminiModel(name, apiKey)),
+      ...backups.map((name) => openRouterModel(name, openRouterKey)),
+    ],
     buildPrompt(changed, readRepository()),
   );
   const commit = git("rev-parse", "HEAD").trim();
