@@ -51,7 +51,8 @@ describe("energy and cooldowns", () => {
   it("lets a base skill repeat until the energy is gone", () => {
     let fight = fightWith([BASE_SKILLS.physical]);
     for (let use = 0; use < 3; use++) fight = useSkill(fight, FIRST);
-    expect(fight.enemy.health).toBe(82);
+    // 4 damage, and each later one gets 2 more from the one before.
+    expect(fight.enemy.health).toBe(84);
     expect(canUse(fight, FIRST)).toBe(false);
     expect(() => useSkill(fight, FIRST)).toThrow(RangeError);
     expect(endTurn(fight).energy).toBe(3);
@@ -320,6 +321,7 @@ describe("drawbacks", () => {
   it("costs health, but never the last point", () => {
     const pact = special([{ type: "damage", amount: 1 }], {
       cost: 2,
+      cooldown: 1,
       drawback: "health",
     });
     const fight = fightWith([pact]);
@@ -470,8 +472,26 @@ describe("turning healing and shields into strikes", () => {
   });
 });
 
+describe("base skills", () => {
+  it("makes Lightning Bolt stronger with each skill used before it", () => {
+    let fight = fightWith([BASE_SKILLS.storm]);
+    for (let use = 0; use < 3; use++) fight = useSkill(fight, FIRST);
+    expect(fight.enemy.health).toBe(100 - 5 - 6 - 7);
+    expect(useSkill(endTurn(fight), FIRST).enemy.health).toBe(82 - 5);
+  });
+
+  it("makes Shadow Bolt take a little health and give it back", () => {
+    const fight = { ...fightWith([BASE_SKILLS.shadow]), health: 50 };
+    const used = useSkill(fight, FIRST);
+    expect(used).toMatchObject({ health: 50, enemy: { health: 94 } });
+    expect(used.log[0]).toBe("Shadow Bolt costs you 2 health.");
+  });
+});
+
 describe("mixing types", () => {
-  const { fire, frost } = BASE_SKILLS;
+  const plain: Effect[] = [{ type: "damage", amount: 6 }];
+  const fire: Skill = { ...BASE_SKILLS.fire, effects: plain };
+  const frost: Skill = { ...BASE_SKILLS.frost, effects: plain };
   const both: Skill = { ...fire, name: "Both", types: ["fire", "frost"] };
 
   it("adds damage when a skill brings a type the last one didn't have", () => {

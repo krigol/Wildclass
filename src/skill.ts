@@ -45,11 +45,12 @@ export const EFFECTS = [
 ] as const;
 /** When an effect happens, if not at once. */
 export const TRIGGERS = ["thaw", "hit", "skill", "block", "bloom"] as const;
-/** What can make an effect stronger. Only ideas use these. */
+/** What can make an effect stronger. Only ideas and base skills use these. */
 export const BOOSTS = [
   "burning",
   "frozen",
   "chain",
+  "combo",
   "finish",
   "wounded",
   "pack",

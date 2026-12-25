@@ -40,13 +40,15 @@ export function skillCard(
 /** Shows how a type plays, for choosing between types. */
 export function typeCard(type: SpellClass, ...extra: Node[]): HTMLElement {
   const { title, text } = CONCEPTS[type];
+  const base = BASE_SKILLS[type];
+  const effects = describeSkill(base, 1).join(". ");
   const card = create(
     "article",
     "skill",
     create("h3", "", capitalise(type)),
     create("p", "kind", title),
     create("p", "", text),
-    create("p", "flavour", `Starts with ${BASE_SKILLS[type].name}.`),
+    create("p", "flavour", `Starts with ${base.name}: ${effects}.`),
     ...extra,
   );
   card.dataset.class = type;

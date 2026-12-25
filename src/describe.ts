@@ -1,6 +1,7 @@
 import {
   BLOOM_TURNS,
   BURN_TURNS,
+  COMBO_DAMAGE,
   drawbackHealth,
   effectsAt,
   SPEND_BONUS,
@@ -17,6 +18,7 @@ const BOOST_TEXT: Readonly<Record<Boost, string>> = {
   burning: ", doubled if the enemy is already burning",
   frozen: ", tripled if the enemy is already frozen",
   chain: " for each skill you used this turn, counting this one",
+  combo: `, plus ${COMBO_DAMAGE} for each skill you already used this turn`,
   finish: ", doubled if the enemy is below half health",
   wounded: ", doubled if you are below half health",
   pack: ", and again for each ally you have",
@@ -89,12 +91,12 @@ export function describeEffect(
 
 /** Everything the skill does at this level, one line each. */
 export function describeSkill(skill: Skill, level: number): string[] {
-  const { cost, drawback, types } = skill;
+  const { drawback, types } = skill;
   const lines = effectsAt(skill, level).map((effect) =>
     describeEffect(effect, types),
   );
   if (drawback === "health") {
-    lines.unshift(`Lose ${drawbackHealth(cost, level)} health`);
+    lines.unshift(`Lose ${drawbackHealth(skill, level)} health`);
   }
   return lines;
 }
