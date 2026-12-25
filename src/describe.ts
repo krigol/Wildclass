@@ -63,7 +63,7 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
-      return "repeat the last skill you used this turn, for free";
+      return "repeat the last skill you used this turn, for free, except effects that wait";
     case "energy":
       return `gain ${amount} energy`;
     case "drain":

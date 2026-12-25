@@ -281,6 +281,14 @@ describe("boosts and combos", () => {
     expect(useSkill(repeated, 1).enemy.health).toBe(70);
   });
 
+  it("says so when the last skill only has waiting effects", () => {
+    const trap = special([{ type: "damage", amount: 5, when: "hit" }]);
+    const fight = fightWith([trap, skill(["echo", 1])]);
+    const repeated = useSkill(useSkill(fight, 0), 1);
+    expect(repeated.log.at(-1)).toContain("has nothing to repeat");
+    expect(repeated.waiting).toHaveLength(1);
+  });
+
   it("gives energy back for this turn", () => {
     const fight = useSkill(fightWith([skill(["energy", 1])]), FIRST);
     expect(fight.energy).toBe(4);

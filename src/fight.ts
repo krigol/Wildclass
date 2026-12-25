@@ -259,6 +259,9 @@ function echo(fight: Fight, source: string): Fight {
   const repeated = effectsAt(skill, fight.level).filter(
     (effect) => effect.when === undefined,
   );
+  if (repeated.length === 0) {
+    return say(fight, `${source}: ${skill.name} has nothing to repeat.`);
+  }
   return applyAll(fight, repeated, `${source} repeats ${skill.name}`);
 }
 
