@@ -462,9 +462,10 @@ describe("turning healing and shields into strikes", () => {
   });
 
   it("keeps a shield for one more turn", () => {
-    const fight = fightWith([skill(["shield", 14], ["keep", 1])]);
+    // More than two attacks can break, so only the rule can take the rest away.
+    const fight = fightWith([skill(["shield", 34], ["keep", 1])]);
     const held = endTurn(useSkill(fight, FIRST));
-    expect(held.shield).toBe(4);
+    expect(held.shield).toBe(24);
     expect(endTurn(held).shield).toBe(0);
   });
 
