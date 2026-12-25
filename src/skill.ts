@@ -162,18 +162,33 @@ export function readFlavour(value: unknown): string {
   return whole ? whole.replace(/[;,]$/, ".") : `${clean}…`;
 }
 
-const HEALS: readonly EffectType[] = ["heal", "drain"];
-const MENTIONS_HEALING = /\b(heal(?!th)|mend|restor|regenerat)/i;
+/** Words that promise something, and the effects that keep the promise. */
+const PROMISES: readonly {
+  readonly words: RegExp;
+  readonly keptBy: readonly EffectType[];
+}[] = [
+  {
+    words: /\b(heal(?!th)|mend|restor|regenerat)/i,
+    keptBy: ["heal", "drain"],
+  },
+  // "Frozen" and "freezing" are fine, because they often only describe the cold.
+  { words: /\b(stun(?!t)|paraly[sz]|freezes?\b)/i, keptBy: ["freeze"] },
+];
 
-/** Small models sometimes promise healing that the skill doesn't do. */
+/** Small models sometimes promise something that the skill doesn't do. */
 function honestFlavour(
   flavour: string,
   effects: readonly Effect[],
   idea?: Idea,
 ): string {
-  if (!MENTIONS_HEALING.test(flavour)) return flavour;
-  if (effects.some(({ type }) => HEALS.includes(type))) return flavour;
-  if (!idea) throw new InvalidSkillError("Flavour promises healing");
+  const isHonest = PROMISES.every(
+    ({ words, keptBy }) =>
+      !words.test(flavour) || effects.some(({ type }) => keptBy.includes(type)),
+  );
+  if (isHonest) return flavour;
+  if (!idea) {
+    throw new InvalidSkillError("Flavour promises what the skill doesn't do");
+  }
   return `${idea.pitch.charAt(0).toUpperCase()}${idea.pitch.slice(1)}.`;
 }
 

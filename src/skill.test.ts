@@ -220,6 +220,23 @@ describe("triggers and drawbacks", () => {
     expect(() => build("weaken", anything)).toThrow(InvalidSkillError);
   });
 
+  it("replaces a flavour that promises a stun the skill doesn't do", () => {
+    const flavour = "Steel meets lightning to stun foes.";
+    const idea = IDEAS.find(({ id }) => id === "riposte");
+    const effects = [{ type: "weaken", weight: 3 }];
+    const build = (text: string) =>
+      buildSkill({ ...proposal, flavour: text, effects }, { ...anything, idea })
+        .flavour;
+    expect(build(flavour)).toMatch(/^For a short time, strikes back/);
+    expect(build("The cold freezes them.")).toMatch(/^For a short time/);
+    expect(build("A frozen wind howls.")).toBe("A frozen wind howls.");
+    expect(build("Stunted roots claw.")).toBe("Stunted roots claw.");
+    // The usual proposal freezes the enemy.
+    expect(buildSkill({ ...proposal, flavour }, anything).flavour).toBe(
+      flavour,
+    );
+  });
+
   it("keeps a flavour that mentions health but promises no healing", () => {
     const flavour = "Trade your health for lightning.";
     expect(buildSkill({ ...proposal, flavour }, anything).flavour).toBe(
