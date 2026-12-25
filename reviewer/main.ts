@@ -43,11 +43,16 @@ try {
   );
   const openRouterKey = env.OPENROUTER_API_KEY ?? ""; // Optional.
   const backups = openRouterKey ? OPENROUTER_MODELS : [];
+  const onlyModel = env.ONLY_MODEL; // Optional, to test one model by hand.
+  const models = [
+    ...GEMINI_MODELS.map((name) => geminiModel(name, apiKey)),
+    ...backups.map((name) => openRouterModel(name, openRouterKey)),
+  ].filter(({ name }) => !onlyModel || name === onlyModel);
+  if (models.length === 0) {
+    throw new Error(`${onlyModel} is not available to this reviewer.`);
+  }
   const { review, modelName } = await reviewWithBackups(
-    [
-      ...GEMINI_MODELS.map((name) => geminiModel(name, apiKey)),
-      ...backups.map((name) => openRouterModel(name, openRouterKey)),
-    ],
+    models,
     buildPrompt(changed, readRepository()),
   );
   const commit = git("rev-parse", "HEAD").trim();

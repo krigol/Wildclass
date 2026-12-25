@@ -8,6 +8,8 @@ on:
       number:
         description: Number of the pull request to review
         required: true
+      model:
+        description: Use only this model, such as z-ai/glm-5.3:free (optional)
 
 env:
   PR_NUMBER: ${{ inputs.number || github.event.number }}
@@ -46,4 +48,5 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ONLY_MODEL: ${{ inputs.model }}
           GITHUB_TOKEN: ${{ github.token }}
