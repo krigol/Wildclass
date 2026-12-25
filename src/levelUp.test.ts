@@ -54,7 +54,15 @@ describe("Twist", () => {
     expect(choose(used).twist).toEqual(["frost", "fire", "holy"]);
   });
 
-  it("keeps the mix when nothing is rarely used", () => {
+  it("leads with another type of the mix when nothing is rarely used", () => {
+    const used = { physical: 8, storm: 7 };
+    expect(choose(used).strengthen).toEqual(["physical", "storm"]);
+    expect(choose(used).twist).toEqual(["storm", "physical"]);
+    expect(choose({ ...used, holy: 6 }).twist).toEqual([
+      "storm",
+      "holy",
+      "physical",
+    ]);
     expect(choose({ frost: 8 }).twist).toEqual(["frost"]);
   });
 });

@@ -12,7 +12,10 @@ export type TypeMix = readonly [SpellClass, ...SpellClass[]];
 export interface LevelUpTypes {
   /** The most used types. */
   readonly strengthen: TypeMix;
-  /** The same mix with rarely used types, or the mix again if there are none. */
+  /**
+   * The same mix with rarely used types. If there are none, the mix with its
+   * second type first.
+   */
   readonly twist: TypeMix;
   /** A type the hero has no skill for, if any is left. */
   readonly somethingNew: SpellClass | undefined;
@@ -67,12 +70,16 @@ export function levelUpTypes(
       random,
     ),
   );
+  const twist =
+    rare.length > 0
+      ? // The limit still applies, so rare types can replace the weakest of the mix.
+        [...mix.slice(0, MAX_TYPES - rare.length), ...rare]
+      : [...mix.slice(1), ...mix.slice(0, 1)];
   const known = new Set(skills.flatMap((skill) => skill.types));
   const unknown = SPELL_CLASSES.filter((type) => !known.has(type));
   return {
     strengthen: asMix(mix),
-    // The limit still applies, so rare types can replace the weakest of the mix.
-    twist: asMix([...mix.slice(0, MAX_TYPES - rare.length), ...rare]),
+    twist: asMix(twist),
     somethingNew: pickSome(unknown, 1, random)[0],
   };
 }
