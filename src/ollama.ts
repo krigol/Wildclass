@@ -86,7 +86,7 @@ const THEMES: Readonly<Record<SpellClass, string>> = {
 
 const EFFECT_MEANINGS: Readonly<Partial<Record<EffectType, string>>> = {
   burn: "hurts the enemy over several turns",
-  freeze: "the enemy misses a turn",
+  freeze: "the enemy skips its next move",
   weaken: "the enemy hits less hard",
   empower: "the hero's next attack hits harder",
   summon: "an ally fights for a few turns",

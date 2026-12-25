@@ -105,6 +105,22 @@ describe("effects", () => {
     expect(endTurn(useSkill(resisted, FIRST)).health).toBe(50);
   });
 
+  it("makes a frozen enemy skip the move it planned", () => {
+    const slam: EnemyKind = {
+      name: "Dummy",
+      health: 100,
+      moves: [
+        { name: "Slam", damage: 40, shield: 0 },
+        { name: "Poke", damage: 10, shield: 0 },
+      ],
+    };
+    const frozen = useSkill(fightWith([skill(["freeze", 1])], slam), FIRST);
+    const thawed = endTurn(frozen);
+    expect(thawed.log).toContain("Dummy is frozen and skips Slam.");
+    expect(nextMove(thawed).name).toBe("Poke");
+    expect(endTurn(thawed).health).toBe(50);
+  });
+
   it("weakens the enemy for two turns", () => {
     const weakened = useSkill(fightWith([skill(["weaken", 4])]), FIRST);
     expect(nextMove(weakened).damage).toBe(6);
