@@ -27,7 +27,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     # Keep the standard runner: larger runners are billed even on public repositories.
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v7
         with:
