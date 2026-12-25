@@ -55,7 +55,7 @@ function describeResult(
     case "burn":
       return `burn for ${amount} damage a turn, for ${BURN_TURNS} turns`;
     case "freeze":
-      return `freeze the enemy, so it misses ${amount} ${turns}`;
+      return "freeze the enemy, so it skips its next move";
     case "shield":
       return `gain ${amount} shield until your next turn`;
     case "heal":

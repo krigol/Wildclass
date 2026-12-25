@@ -89,6 +89,7 @@ export interface Fight {
   /** Turns until each skill is ready again, in the same order as skills. */
   readonly cooldowns: readonly number[];
   readonly enemy: Enemy;
+  /** Moves used or skipped, so it says which one is next. */
   readonly movesMade: number;
   readonly turn: number;
   /** Every turn so far. The last one is still being played. */
@@ -572,9 +573,11 @@ function enemyActs(fight: Fight): Fight {
       say(
         {
           ...fight,
+          // The planned move is lost, so a freeze can cancel a big hit.
+          movesMade: fight.movesMade + 1,
           enemy: { ...enemy, weakens, frozen: false, resistsFreeze: true },
         },
-        `${name} is frozen and misses its turn.`,
+        `${name} is frozen and skips ${plannedMove(fight).name}.`,
       ),
       "thaw",
     );

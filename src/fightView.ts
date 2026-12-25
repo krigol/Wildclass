@@ -33,8 +33,8 @@ function statusLine(statuses: readonly (string | false)[]): HTMLElement {
 }
 
 function describePlan(fight: Fight): string {
-  if (fight.enemy.frozen) return "Frozen: it will miss its next turn.";
   const { name, damage, hits = 1, shield } = nextMove(fight);
+  if (fight.enemy.frozen) return `Frozen: it will skip ${name}.`;
   const times = hits > 1 ? `, ${hits} times` : "";
   const parts = [
     ...(damage > 0 ? [`${damage} damage${times}`] : []),
