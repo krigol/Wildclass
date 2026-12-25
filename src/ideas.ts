@@ -316,13 +316,16 @@ export function pickIdea(
       types.every((type) => mix.includes(type)) &&
       (!needs || known.some((skill) => setsUp(skill, needs, minCost))),
   );
-  const fresh = fitting.filter(
-    ({ id }) =>
-      offered?.idea !== id && !known.some((skill) => skill.idea === id),
+  const others = fitting.filter(({ id }) => offered?.idea !== id);
+  const fresh = others.filter(
+    ({ id }) => !known.some((skill) => skill.idea === id),
   );
   const focused = fresh.filter(({ types }) =>
     types.some((type) => focus.includes(type)),
   );
-  const pool = [focused, fresh, fitting].find((ideas) => ideas.length > 0);
+  // A known idea may come back, but two choices never share one if they can differ.
+  const pool = [focused, fresh, others, fitting].find(
+    (ideas) => ideas.length > 0,
+  );
   return pool?.[Math.floor(random() * pool.length)];
 }
