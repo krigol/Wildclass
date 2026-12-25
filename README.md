@@ -28,3 +28,5 @@ Players set up the AI from the game's "Set up AI" page. For local development, i
 - When every model fails, the reviewer goes round again after 1 minute and after 20 more minutes.
 - To review a pull request again after pushing fixes, re-run its "Independent review" check. To review an older or merged one, run the "Independent review" workflow by hand with its number.
 - Pull requests from forks are only reviewed by hand, because GitHub doesn't give them the key.
+
+`.claude/agents/critical-reviewer.md` is a second, deeper reviewer for big changes. In Claude Code, ask for a review with the critical-reviewer agent. It starts without any context, and unlike Gemini it runs the code to prove what it reports. It uses the normal limits of a Claude subscription, so keep usage credits off and save it for big pull requests.
