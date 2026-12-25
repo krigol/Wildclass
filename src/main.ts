@@ -21,6 +21,7 @@ import {
 } from "./run";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
+import { stayAwake } from "./stayAwake";
 import { inSeconds, type TimedSkill, timingReport } from "./timing";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
@@ -40,6 +41,7 @@ const screen = byId("screen", HTMLElement);
 const log = byId("log", HTMLElement);
 
 let aiReady = false;
+const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
 
@@ -101,6 +103,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
 
 function showFight(run: Run, fight: Fight = nextFight(run)): void {
   showLog(fight.log);
+  if (aiReady) wakeAi();
   if (fight.outcome !== "fighting") {
     const finished = finishFight(run, fight);
     if (fight.outcome === "won" && !isLastFight(run)) {
