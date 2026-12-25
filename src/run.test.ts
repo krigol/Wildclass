@@ -95,6 +95,19 @@ describe("level-up choices", () => {
     expect(typesOf(twist)).toEqual(["frost"]);
   });
 
+  it("gives each choice an idea from another type when both have the same types", async () => {
+    const both = afterTurns([strike, frostBolt], [strike, frostBolt]);
+    for (let roll = 0; roll < 1; roll += 0.05) {
+      const choices = await levelUpChoices(both, null, () => roll);
+      const skills = choices.slice(0, 2).map(({ made }) => made.skill);
+      const ideas = skills.map(
+        ({ idea }) => IDEAS.find(({ id }) => id === idea)?.types,
+      );
+      expect(ideas).toEqual(skills.map(({ types }) => [types[0]]));
+      expect(skills[0]?.types[0]).not.toBe(skills[1]?.types[0]);
+    }
+  });
+
   it("offers a hero with expensive skills cheap ones", async () => {
     const heavy: Skill = { ...strike, cost: 3, cooldown: 2 };
     const { hero, usage } = onlyStrikes;

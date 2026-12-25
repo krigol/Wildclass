@@ -100,8 +100,15 @@ export async function levelUpChoices(
       .filter((skill) => skill.types.every((type) => mix.includes(type)))
       .map((skill) => skill.name);
 
+  // Without rare types, each choice takes its idea from the type it leads with.
+  // Two ideas from the same type would leave no twist.
+  const sameMix = isSameMix(types.twist, types.strengthen);
   const strengthenIdea = pickIdea(
-    { mix: types.strengthen, known: hero.skills },
+    {
+      mix: types.strengthen,
+      known: hero.skills,
+      focus: sameMix ? [types.strengthen[0]] : [],
+    },
     random,
   );
   const strengthen = await makeSkill(
@@ -116,14 +123,15 @@ export async function levelUpChoices(
     model,
   );
   const known = [...hero.skills, strengthen.skill];
-  const sameMix = isSameMix(types.twist, types.strengthen);
   const twistIdea = pickIdea(
     {
       mix: types.twist,
       known: hero.skills,
       offered: strengthen.skill,
       // The rare types should change how the skill works, not only its colour.
-      focus: types.twist.filter((type) => !types.strengthen.includes(type)),
+      focus: sameMix
+        ? [types.twist[0]]
+        : types.twist.filter((type) => !types.strengthen.includes(type)),
     },
     random,
   );
