@@ -1,6 +1,8 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { BASE_SKILLS } from "./baseSkills";
 import { directionFor } from "./direction";
 import { IDEAS } from "./ideas";
+import type { TypeMix } from "./levelUp";
 import { type Skill, SPELL_CLASSES } from "./skill";
 
 it("keeps a physical fighter free of magic effects", () => {
@@ -45,6 +47,27 @@ it("refuses a cost that no skill or the idea can't have", () => {
   expect(() => directionFor(["frost"], { idea: shatter, cost: 2 })).toThrow(
     RangeError,
   );
+});
+
+describe("health as a price", () => {
+  const plain = BASE_SKILLS.storm;
+  const costly: Skill = { ...plain, drawback: "health" };
+  const healing: Skill = {
+    ...plain,
+    effects: [{ type: "heal", amount: 5 }],
+  };
+  const pricesFor = (types: TypeMix, known: Skill[]) =>
+    directionFor(types, { known }).drawbacks;
+
+  it("is allowed once for a hero who can't heal", () => {
+    expect(pricesFor(["storm", "physical"], [plain])).toContain("health");
+    expect(pricesFor(["storm", "physical"], [costly])).toEqual(["once"]);
+  });
+
+  it("stays allowed with healing, or with shadow in the mix", () => {
+    expect(pricesFor(["storm"], [costly, healing])).toContain("health");
+    expect(pricesFor(["storm", "shadow"], [costly])).toContain("health");
+  });
 });
 
 it("always leaves something to design", () => {

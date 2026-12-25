@@ -115,6 +115,7 @@ export async function levelUpChoices(
     {
       goal: "strengthen",
       direction: directionFor(types.strengthen, {
+        known: hero.skills,
         idea: strengthenIdea,
         cost: pickCost({ idea: strengthenIdea, skills: hero.skills }, random),
       }),
@@ -139,6 +140,7 @@ export async function levelUpChoices(
     {
       goal: "twist",
       direction: directionFor(types.twist, {
+        known: hero.skills,
         idea: twistIdea,
         cost: pickCost({ idea: twistIdea, skills: known }, random),
         differentFrom: sameMix ? strengthen.skill : undefined,

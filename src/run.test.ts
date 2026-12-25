@@ -133,6 +133,29 @@ describe("level-up choices", () => {
     expect(sameStart).toBeGreaterThan(0);
   });
 
+  it("doesn't offer another health price to a hero who can't heal", async () => {
+    const requests: SkillRequest[] = [];
+    const model: SkillModel = {
+      propose: async (request) => {
+        requests.push(request);
+        return { answer: null };
+      },
+    };
+    const bolt: Skill = { ...BASE_SKILLS.storm, drawback: "health" };
+    const run = startRun(["physical", "storm"]);
+    const fight = nextFight(run);
+    const { hero, usage } = finishFight(run, {
+      ...fight,
+      turns: [{ ready: fight.skills, used: [strike, bolt] }],
+    });
+    const costly = { ...hero, skills: [strike, bolt] };
+    await levelUpChoices({ hero: costly, usage }, model, () => 0);
+    expect(requests.map(({ direction }) => direction.drawbacks)).toEqual([
+      ["once"],
+      ["once"],
+    ]);
+  });
+
   it("asks the model only for Strengthen and Twist", async () => {
     const requests: SkillRequest[] = [];
     const model: SkillModel = {
