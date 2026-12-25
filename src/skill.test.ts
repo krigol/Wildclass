@@ -246,7 +246,15 @@ describe("triggers and drawbacks", () => {
     const wrong =
       "The hero shatters their shield with blazing fire to empower the enemy's next attack.";
     expect(build(wrong)).toMatch(/^For a short time, strikes back/);
-    expect(build("Your next strike burns.")).toMatch(/^For a short time/);
+    for (const rule of [
+      "Your next strike burns.",
+      "Fire empowers the hero.",
+      "Light strengthens the blade.",
+      "Ash weakens the foe.",
+      "Embers damage the foe.",
+    ]) {
+      expect(build(rule)).toMatch(/^For a short time/);
+    }
     const scene = "The hero's shield bursts into blazing splinters.";
     expect(build(scene)).toBe(scene);
   });
