@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { describeSkill } from "./describe";
+import type { EnemyKind } from "./enemies";
+import { endTurn, startFight, useSkill } from "./fight";
 import type { Effect, Skill } from "./skill";
 
 const skill: Skill = {
@@ -36,4 +38,26 @@ it("explains curses, seeds and spent shields in plain words", () => {
     "In 2 turns, when your turn ends: deal 9 damage",
     "Deal 5 damage plus 200% of your shield, which is used up",
   ]);
+});
+
+it("says how hard an ally hits at the hero's level", () => {
+  const effects: Effect[] = [{ type: "summon", amount: 4, boost: "grow" }];
+  const { drawback: _, ...rest } = skill;
+  const summoner = { ...rest, effects };
+  for (const [level, damage] of [
+    [1, 6],
+    [5, 10],
+  ] as const) {
+    expect(describeSkill(summoner, level)).toEqual([
+      `Summon an ally that deals ${damage} damage a turn, for 4 turns, growing stronger each turn`,
+    ]);
+    const hero = { level, health: 1, skills: [{ ...summoner, cost: 0 }] };
+    const dummy: EnemyKind = {
+      name: "Dummy",
+      health: 100,
+      moves: [{ name: "Wait", damage: 0, shield: 0 }],
+    };
+    const { enemy } = endTurn(useSkill(startFight(hero, dummy), 0));
+    expect(enemy.health).toBe(100 - damage);
+  }
 });
