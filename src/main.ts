@@ -45,17 +45,30 @@ const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
 
-/** Replaces the screen, and keeps the keyboard focus on the same control. */
+/**
+ * Replaces the screen, and keeps the keyboard focus on the same control. If that
+ * control is gone, the focus moves to the new screen's heading.
+ */
 function show(...content: HTMLElement[]): void {
   const focused = document.activeElement;
+  const hadFocus = screen.contains(focused);
   const key = focused instanceof HTMLElement ? focused.dataset.key : undefined;
   screen.replaceChildren(...content);
-  if (!key) return;
-  const same = screen.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
+  if (!hadFocus) return;
+  const same = key
+    ? screen.querySelector<HTMLButtonElement>(`[data-key="${key}"]`)
+    : null;
   const next = same?.disabled
     ? screen.querySelector<HTMLButtonElement>('[data-key="end-turn"]')
     : same;
-  next?.focus();
+  if (next) {
+    next.focus();
+    return;
+  }
+  const heading = screen.querySelector("h2");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus();
 }
 
 function showLog(lines: readonly string[]): void {
