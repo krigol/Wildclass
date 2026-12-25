@@ -8,8 +8,6 @@ on:
       number:
         description: Number of the pull request to review
         required: true
-      model:
-        description: Use only this model, such as z-ai/glm-5.3:free (optional)
 
 env:
   PR_NUMBER: ${{ inputs.number || github.event.number }}
@@ -27,7 +25,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository)
     # Keep the standard runner: larger runners are billed even on public repositories.
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,6 +46,4 @@ jobs:
         working-directory: pull-request
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          ONLY_MODEL: ${{ inputs.model }}
           GITHUB_TOKEN: ${{ github.token }}

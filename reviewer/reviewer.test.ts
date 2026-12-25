@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reviewWithBackups } from "./backups.ts";
 import { numberPatch } from "./diff.ts";
 import { geminiModel } from "./gemini.ts";
-import { openRouterModel } from "./openrouter.ts";
 import { buildPrompt, MAX_PROMPT_LENGTH } from "./prompt.ts";
 import {
   type Finding,
@@ -160,39 +159,6 @@ describe("geminiModel", () => {
     await expect(
       geminiModel("gemini-test", "key").review("code"),
     ).rejects.toThrow("MAX_TOKENS");
-  });
-});
-
-describe("openRouterModel", () => {
-  const fakeFetch = vi.fn<typeof fetch>();
-  beforeEach(() => vi.stubGlobal("fetch", fakeFetch));
-  afterEach(() => fakeFetch.mockReset());
-  const review = () => openRouterModel("maker/test:free", "key").review("code");
-
-  it("asks the named model and finds the JSON after other text", async () => {
-    const content =
-      'The `{ ...a }` and {"b":1} are fine.\n```json\n{"summary":"Fine."}\n```';
-    fakeFetch.mockResolvedValueOnce(
-      Response.json({
-        choices: [{ finish_reason: "stop", message: { content } }],
-      }),
-    );
-    expect(await review()).toEqual({ summary: "Fine." });
-    const sent = String(fakeFetch.mock.calls[0]?.[1]?.body);
-    expect(JSON.parse(sent)).toMatchObject({ model: "maker/test:free" });
-  });
-
-  it.each([
-    [{ error: { message: "provider down" } }, "provider down"],
-    [
-      { choices: [{ finish_reason: "stop", message: { content: "{ no" } }] },
-      "no JSON",
-    ],
-    [{ choices: [{ finish_reason: "length" }] }, "length"],
-    [{}, "no answer"],
-  ])("rejects an unfinished answer: %j", async (body, reason) => {
-    fakeFetch.mockResolvedValueOnce(Response.json(body));
-    await expect(review()).rejects.toThrow(reason);
   });
 });
 
