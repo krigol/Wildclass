@@ -528,6 +528,33 @@ describe("an attack with several hits", () => {
     expect(lost).toMatchObject({ outcome: "lost", enemy: { health: 100 } });
   });
 
+  it("gets weaker right after a counterattack weakens it", () => {
+    const chill = special([{ type: "weaken", amount: 2, when: "hit" }]);
+    const fight = fightWith([chill, skill(["curse", 1])], flurry);
+    const { health, enemy } = endTurn(useSkill(useSkill(fight, 0), 1));
+    expect(health).toBe(60 - 5 - 3 - 1);
+    expect(enemy.health).toBe(100 - 9);
+  });
+
+  it("finishes the attack when a counterattack freezes it, then misses a turn", () => {
+    const ice = special([{ type: "freeze", amount: 1, when: "hit" }]);
+    const struck = endTurn(useSkill(fightWith([ice], flurry), FIRST));
+    expect(struck).toMatchObject({ health: 60 - 15, enemy: { frozen: true } });
+    expect(struck.log.filter((line) => line.includes("resists"))).toEqual([]);
+    expect(endTurn(struck).health).toBe(60 - 15);
+  });
+
+  it("reports its shield with the first hit, when it gets it", () => {
+    const guarded: EnemyKind = {
+      ...flurry,
+      moves: [{ name: "Flurry", damage: 5, hits: 2, shield: 6 }],
+    };
+    expect(endTurn(fightWith([], guarded)).log).toEqual([
+      "Dummy uses Flurry: 5 damage, 0 blocked, 5 health lost, 6 shield.",
+      "Dummy uses Flurry: 5 damage, 0 blocked, 5 health lost.",
+    ]);
+  });
+
   it("splits its rage between the hits", () => {
     const fight = { ...fightWith([], flurry), turn: RAGE_TURN + 1 };
     expect(nextMove(fight).damage).toBe(5 + 2);

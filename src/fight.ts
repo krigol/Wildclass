@@ -387,7 +387,10 @@ function applyEffect(
       );
     }
     case "freeze":
-      if (enemy.frozen || enemy.resistsFreeze) {
+      if (enemy.frozen) {
+        return say(fight, `${source}: the enemy is already frozen.`);
+      }
+      if (enemy.resistsFreeze) {
         return say(fight, `${source}: the enemy resists the freeze.`);
       }
       return say(
@@ -588,11 +591,16 @@ function enemyActs(fight: Fight): Fight {
     return say(acted, `${name} uses ${move.name}: ${gained || "no effect"}.`);
   }
   let state = acted;
-  for (let left = move.hits ?? 1; left > 0; left--) {
-    state = enemyHits(state, move, left === 1 ? gained : "");
+  let dealt = 0;
+  for (let hits = 0; hits < (move.hits ?? 1); hits++) {
+    // A counterattack can weaken the enemy, which counts from the next hit on.
+    const weaker = total(state.enemy.weakens) - total(weakens);
+    const damage = Math.max(0, move.damage - weaker);
+    state = enemyHits(state, { ...move, damage }, hits === 0 ? gained : "");
     if (state.outcome !== "fighting") return state;
+    dealt += damage;
   }
-  return suffersCurse(state, move.damage * (move.hits ?? 1));
+  return suffersCurse(state, dealt);
 }
 
 /** One hit of an attack, and everything the hero has waiting for it. */
