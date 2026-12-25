@@ -190,7 +190,7 @@ function isUseful(
   }
 }
 
-/** Reads the model's own effects. A trigger that makes no sense is left out. */
+/** Reads the model's own effects. */
 function readEffects(value: unknown, direction: Direction): WeightedEffect[] {
   const most = effectsToAdd(direction);
   if (!Array.isArray(value) || value.length === 0 || value.length > most) {
@@ -207,7 +207,15 @@ function readEffects(value: unknown, direction: Direction): WeightedEffect[] {
         : { when: pick(when, direction.triggers, "trigger") }),
     };
   });
-  const all = [...(direction.idea?.effects ?? []), ...wanted];
+  return withoutUselessTriggers(wanted, direction);
+}
+
+/** The effect then works at once, unless the skill already does that. */
+function withoutUselessTriggers(
+  wanted: readonly WeightedEffect[],
+  { idea }: Direction,
+): WeightedEffect[] {
+  const all = [...(idea?.effects ?? []), ...wanted];
   return wanted.flatMap((effect) => {
     if (isUseful(effect, all)) return [effect];
     const { type, weight } = effect;
@@ -233,6 +241,21 @@ function withIdea(
   ];
 }
 
+function balanced(
+  direction: Direction,
+  added: readonly WeightedEffect[],
+  budget: number,
+): Effect[] {
+  const effects = balance(withIdea(direction, added), budget);
+  const freezes = ({ type }: EffectPlan) => type === "freeze";
+  if (effects.some(freezes) || !effects.some(({ when }) => when === "thaw")) {
+    return effects;
+  }
+  // The freeze was too expensive, so nothing would thaw.
+  const others = added.filter((effect) => !freezes(effect));
+  return balanced(direction, withoutUselessTriggers(others, direction), budget);
+}
+
 /**
  * Turns an untrusted proposal into a balanced skill that follows the direction,
  * or throws InvalidSkillError.
@@ -254,10 +277,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
       ? undefined
       : pick(price, direction.drawbacks, "drawback"));
   const shape = pick(proposal.shape, direction.shapes, "shape");
-  const effects = balance(
-    withIdea(direction, added),
-    budgetFor(cost, drawback),
-  );
+  const effects = balanced(direction, added, budgetFor(cost, drawback));
   const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),

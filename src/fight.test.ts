@@ -281,6 +281,34 @@ describe("boosts and combos", () => {
     expect(useSkill(repeated, 1).enemy.health).toBe(70);
   });
 
+  it("never lets a waiting skill boost its own damage", () => {
+    const blessing = special([
+      { type: "empower", amount: 4, when: "skill" },
+      { type: "damage", amount: 5, when: "skill" },
+    ]);
+    const fight = fightWith([blessing, skill(["shield", 1])]);
+    const answered = useSkill(useSkill(fight, 0), 1);
+    expect(answered).toMatchObject({ empower: 4, enemy: { health: 95 } });
+  });
+
+  it("counts an attack that was weakened to nothing, but keeps the curse", () => {
+    const thorns = special([{ type: "damage", amount: 5, when: "hit" }]);
+    const fight = fightWith([thorns, skill(["weaken", 10], ["curse", 1])]);
+    const attacked = endTurn(useSkill(useSkill(fight, 0), 1));
+    expect(attacked).toMatchObject({
+      health: 60,
+      enemy: { health: 95, curses: 1 },
+    });
+  });
+
+  it("says so when the last skill only has waiting effects", () => {
+    const trap = special([{ type: "damage", amount: 5, when: "hit" }]);
+    const fight = fightWith([trap, skill(["echo", 1])]);
+    const repeated = useSkill(useSkill(fight, 0), 1);
+    expect(repeated.log.at(-1)).toContain("has nothing to repeat");
+    expect(repeated.waiting).toHaveLength(1);
+  });
+
   it("gives energy back for this turn", () => {
     const fight = useSkill(fightWith([skill(["energy", 1])]), FIRST);
     expect(fight.energy).toBe(4);
