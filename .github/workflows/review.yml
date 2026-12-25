@@ -3,6 +3,14 @@ name: Independent review
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the pull request to review
+        required: true
+
+env:
+  PR_NUMBER: ${{ inputs.number || github.event.number }}
 
 permissions:
   contents: read
@@ -12,8 +20,9 @@ jobs:
   review:
     # GitHub gives no secrets to pull requests from forks, so they can't be reviewed.
     if: >-
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     # Keep the standard runner: larger runners are billed even on public repositories.
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -21,13 +30,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           # The branch's newest commit, so that re-running this job reviews later fixes.
-          ref: refs/pull/${{ github.event.number }}/head
+          ref: refs/pull/${{ env.PR_NUMBER }}/head
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          # Always the newest reviewer. The pull request's own code is only read, never run.
+          ref: ${{ github.event.repository.default_branch }}
+          path: .reviewer
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node reviewer/main.ts
+      - run: node .reviewer/reviewer/main.ts
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.number }}
