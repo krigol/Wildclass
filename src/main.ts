@@ -103,7 +103,6 @@ function showStart(picked: readonly SpellClass[] = []): void {
 
 function showFight(run: Run, fight: Fight = nextFight(run)): void {
   showLog(fight.log);
-  if (aiReady) wakeAi();
   if (fight.outcome !== "fighting") {
     const finished = finishFight(run, fight);
     if (fight.outcome === "won" && !isLastFight(run)) {
@@ -113,6 +112,7 @@ function showFight(run: Run, fight: Fight = nextFight(run)): void {
     }
     return;
   }
+  if (aiReady) wakeAi();
   show(
     ...fightView(fight, {
       onUse: (index) => showFight(run, useSkill(fight, index)),
