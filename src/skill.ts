@@ -5,6 +5,7 @@ import {
   type WeightedEffect,
 } from "./balance";
 import type { Direction } from "./direction";
+import type { Idea } from "./ideas";
 
 /** Everything a skill may contain. AI picks from these lists, and code sets the class and the numbers. */
 export const SPELL_CLASSES = [
@@ -161,6 +162,21 @@ export function readFlavour(value: unknown): string {
   return whole ? whole.replace(/[;,]$/, ".") : `${clean}…`;
 }
 
+const HEALS: readonly EffectType[] = ["heal", "drain"];
+const MENTIONS_HEALING = /\b(heal(?!th)|mend|restor|regenerat)/i;
+
+/** Small models sometimes promise healing that the skill doesn't do. */
+function honestFlavour(
+  flavour: string,
+  effects: readonly Effect[],
+  idea?: Idea,
+): string {
+  if (!MENTIONS_HEALING.test(flavour)) return flavour;
+  if (effects.some(({ type }) => HEALS.includes(type))) return flavour;
+  if (!idea) throw new InvalidSkillError("Flavour promises healing");
+  return `${idea.pitch.charAt(0).toUpperCase()}${idea.pitch.slice(1)}.`;
+}
+
 /** How many effects the model may add to the ones the idea brings. */
 export function effectsToAdd({ idea }: Direction): number {
   return MAX_EFFECTS - (idea?.effects.length ?? 0);
@@ -281,7 +297,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
-    flavour: readFlavour(proposal.flavour),
+    flavour: honestFlavour(readFlavour(proposal.flavour), effects, idea),
     types: direction.types,
     // Code sets this shape, so "summon" always means that something is summoned.
     shape: summons ? "summon" : shape,
