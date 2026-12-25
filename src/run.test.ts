@@ -95,6 +95,31 @@ describe("level-up choices", () => {
     expect(typesOf(twist)).toEqual(["frost"]);
   });
 
+  it("offers a hero with expensive skills cheap ones", async () => {
+    const heavy: Skill = { ...strike, cost: 3, cooldown: 2 };
+    const { hero, usage } = onlyStrikes;
+    const run = {
+      hero: { ...hero, skills: [...hero.skills, heavy, { ...heavy, cost: 2 }] },
+      usage,
+    };
+    const [strengthen] = await levelUpChoices(run, null, () => 0.99);
+    expect(strengthen?.made.skill.cost).toBe(1);
+  });
+
+  it("gives Strengthen and Twist different costs when the idea allows it", async () => {
+    let sameStart = 0;
+    for (let roll = 0; roll < 1; roll += 0.05) {
+      const choices = await levelUpChoices(mostlyStrikes, null, () => roll);
+      const [strengthen, twist] = choices.map(({ made }) => made.skill);
+      const idea = IDEAS.find(({ id }) => id === twist?.idea);
+      if (!idea || idea.minCost === idea.maxCost) continue;
+      expect(twist?.cost).not.toBe(strengthen?.cost);
+      if (idea.minCost === strengthen?.cost) sameStart++;
+    }
+    // Otherwise the costs could differ by chance.
+    expect(sameStart).toBeGreaterThan(0);
+  });
+
   it("asks the model only for Strengthen and Twist", async () => {
     const requests: SkillRequest[] = [];
     const model: SkillModel = {

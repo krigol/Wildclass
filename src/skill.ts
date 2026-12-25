@@ -246,11 +246,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   if (new Set(kinds).size !== kinds.length) {
     throw new InvalidSkillError("Effects must not repeat");
   }
-  const { idea } = direction;
-  const cost = Math.min(
-    idea?.maxCost ?? MAX_COST,
-    Math.max(idea?.minCost ?? 1, wholeNumber(proposal.cost, MAX_COST, "Cost")),
-  );
+  const { cost, idea } = direction;
   const { drawback: price = "none" } = proposal;
   const drawback =
     idea?.drawback ??

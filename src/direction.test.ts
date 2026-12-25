@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { directionFor } from "./direction";
+import { IDEAS } from "./ideas";
 import { type Skill, SPELL_CLASSES } from "./skill";
 
 it("keeps a physical fighter free of magic effects", () => {
@@ -34,6 +35,16 @@ it("leaves out the shape and special effects of a skill to differ from", () => {
   });
   expect(shapes).not.toContain("slash");
   expect(effects).toEqual(["damage", "shield", "weaken"]);
+});
+
+it("refuses a cost that no skill or the idea can't have", () => {
+  const shatter = IDEAS.find(({ id }) => id === "shatter");
+  for (const cost of [0, 1.5, 4]) {
+    expect(() => directionFor(["frost"], { cost })).toThrow(RangeError);
+  }
+  expect(() => directionFor(["frost"], { idea: shatter, cost: 2 })).toThrow(
+    RangeError,
+  );
 });
 
 it("always leaves something to design", () => {

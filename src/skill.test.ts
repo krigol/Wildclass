@@ -14,6 +14,7 @@ import {
 } from "./skill";
 
 const anything: Direction = {
+  cost: 2,
   types: ["frost", "storm"],
   shapes: SHAPES,
   effects: EFFECTS,
@@ -24,7 +25,6 @@ const proposal = {
   name: "Glacier Step",
   flavour: "Ice blooms where you stand.",
   shape: "burst",
-  cost: 2,
   effects: [
     { type: "freeze", weight: 1 },
     { type: "damage", weight: 1 },
@@ -39,10 +39,14 @@ describe("buildSkill", () => {
     ]);
   });
 
+  it("ignores a cost the model tries to set itself", () => {
+    expect(buildSkill({ ...proposal, cost: 3 }, anything).cost).toBe(2);
+  });
+
   it("ignores numbers the model tries to set itself", () => {
     const effects = [{ type: "damage", weight: 1, amount: 9999 }];
     expect(
-      buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
+      buildSkill({ ...proposal, effects }, { ...anything, cost: 1 }).effects,
     ).toEqual([{ type: "damage", amount: 8 }]);
   });
 
@@ -55,13 +59,12 @@ describe("buildSkill", () => {
             const { effects } = buildSkill(
               {
                 ...proposal,
-                cost,
                 effects: [
                   { type: first, weight },
                   { type: second, weight: 1 },
                 ],
               },
-              anything,
+              { ...anything, cost },
             );
             expect(powerOf(effects)).toBeLessThanOrEqual(budgetFor(cost));
             expect(powerOf(effects)).toBeGreaterThan(budgetFor(cost) - 3);
@@ -79,14 +82,14 @@ describe("buildSkill", () => {
       { type: "freeze", weight: 1 },
     ];
     expect(
-      buildSkill({ ...proposal, cost: 1, effects }, anything).effects,
+      buildSkill({ ...proposal, effects }, { ...anything, cost: 1 }).effects,
     ).toEqual([{ type: "damage", amount: 8 }]);
   });
 
   it("adds damage to a lone freeze, so an expensive one is worth its cost", () => {
     const effects = [{ type: "freeze", weight: 1 }];
     expect(
-      buildSkill({ ...proposal, cost: 3, effects }, anything).effects,
+      buildSkill({ ...proposal, effects }, { ...anything, cost: 3 }).effects,
     ).toEqual([
       { type: "freeze", amount: 1 },
       { type: "damage", amount: 15 },
@@ -103,7 +106,7 @@ describe("buildSkill", () => {
     [2, 1],
     [3, 2],
   ])("gives a %i-energy skill a cooldown of %i", (cost, cooldown) => {
-    expect(buildSkill({ ...proposal, cost }, anything).cooldown).toBe(cooldown);
+    expect(buildSkill(proposal, { ...anything, cost }).cooldown).toBe(cooldown);
   });
 
   it("sets the summon shape itself when something is summoned", () => {
@@ -116,7 +119,10 @@ describe("buildSkill", () => {
       { type: "damage", weight: 3 },
       { type: "summon", weight: 1 },
     ];
-    const skill = buildSkill({ ...proposal, cost: 1, effects }, anything);
+    const skill = buildSkill(
+      { ...proposal, effects },
+      { ...anything, cost: 1 },
+    );
     expect(skill.effects.map((effect) => effect.type)).toEqual(["damage"]);
     expect(skill.shape).toBe("burst");
   });
@@ -140,7 +146,6 @@ describe("buildSkill", () => {
       "a repeated effect",
       { ...proposal, effects: [proposal.effects[0], proposal.effects[0]] },
     ],
-    ["a cost out of range", { ...proposal, cost: 99 }],
     ["an empty name", { ...proposal, name: "  " }],
     ["a very long name", { ...proposal, name: "x".repeat(500) }],
   ])("rejects %s", (_, bad) => {
@@ -178,12 +183,6 @@ describe("skills built on an idea", () => {
       { type: "damage", when: "thaw" },
       { type: "weaken" },
     ]);
-  });
-
-  it("keeps the cost where the idea works", () => {
-    const effects = [{ type: "weaken", weight: 1 }];
-    expect(build(effects, { cost: 1 }).cost).toBe(2);
-    expect(build(effects, { cost: 3 }).cost).toBe(2);
   });
 
   it("leaves out an added effect that repeats the idea", () => {

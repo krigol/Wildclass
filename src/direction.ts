@@ -3,6 +3,7 @@ import type { TypeMix } from "./levelUp";
 import {
   type Drawback,
   type EffectType,
+  MAX_COST,
   SHAPES,
   type Shape,
   type Skill,
@@ -17,6 +18,8 @@ export interface Direction {
   readonly effects: readonly EffectType[];
   readonly triggers: readonly Trigger[];
   readonly drawbacks: readonly Drawback[];
+  /** Energy to use the skill. */
+  readonly cost: number;
   /** What the skill is about. */
   readonly idea?: Idea;
 }
@@ -74,6 +77,8 @@ const TYPE_RULES: Readonly<Record<SpellClass, TypeRules>> = {
 };
 
 interface DirectionOptions {
+  /** Without one, the skill is as cheap as its idea allows. */
+  readonly cost?: number;
   readonly idea?: Idea | undefined;
   /** That skill's shape and special effects are left out. */
   readonly differentFrom?: Skill | undefined;
@@ -82,8 +87,12 @@ interface DirectionOptions {
 /** Allows what any of the types can do. The strongest type sets the shapes. */
 export function directionFor(
   types: TypeMix,
-  { idea, differentFrom }: DirectionOptions = {},
+  { idea, cost = idea?.minCost ?? 1, differentFrom }: DirectionOptions = {},
 ): Direction {
+  const { minCost = 1, maxCost = MAX_COST } = idea ?? {};
+  if (!Number.isInteger(cost) || cost < minCost || cost > maxCost) {
+    throw new RangeError(`The skill can't cost ${cost} energy`);
+  }
   const rules = types.map((type) => TYPE_RULES[type]);
   const effects = new Set(rules.flatMap((rule) => rule.effects));
   for (const { type } of differentFrom?.effects ?? []) {
@@ -100,6 +109,7 @@ export function directionFor(
     effects: [...effects],
     triggers: [...new Set(rules.flatMap((rule) => rule.triggers))],
     drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))],
+    cost,
     ...(idea ? { idea } : {}),
   };
 }

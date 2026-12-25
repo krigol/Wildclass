@@ -13,7 +13,6 @@ const proposal = {
   name: "Braced Bulwark",
   flavour: "Your shield meets the blow halfway.",
   shape: "shield",
-  cost: 1,
   effects: [{ type: "shield", weight: 1 }],
 };
 const answering = (answer: unknown): SkillModel => ({
@@ -56,6 +55,17 @@ describe("makeSkill", () => {
     expect(made.timing).toBeDefined();
   });
 
+  it("has a working hand-made skill at every cost without an idea", async () => {
+    for (const type of SPELL_CLASSES) {
+      for (const cost of [1, 2, 3]) {
+        const direction = directionFor([type], { cost });
+        const { skill } = await makeSkill({ ...request, direction }, null);
+        expect(skill.cost).toBe(cost);
+        expect(skill.effects.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("has different hand-made skills for every mix of types", async () => {
     const mixes = SPELL_CLASSES.flatMap((one) =>
       SPELL_CLASSES.flatMap((two) =>
@@ -63,12 +73,12 @@ describe("makeSkill", () => {
       ),
     ) as unknown as TypeMix[];
     for (const types of mixes) {
-      const direction = directionFor(types);
+      const direction = directionFor(types, { cost: 2 });
       const { skill } = await makeSkill({ ...request, direction }, null);
       const { skill: next } = await makeSkill(
         {
           goal: "twist",
-          direction: directionFor(types, { differentFrom: skill }),
+          direction: directionFor(types, { cost: 2, differentFrom: skill }),
           avoidNames: [skill.name],
         },
         null,
