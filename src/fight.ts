@@ -641,11 +641,7 @@ export function endTurn(fight: Fight): Fight {
   if (fight.outcome !== "fighting") {
     throw new RangeError("The fight is over");
   }
-  const ended: Fight = {
-    ...fight,
-    momentum: fight.attacked ? fight.momentum : 0,
-    log: [],
-  };
+  const ended: Fight = { ...fight, log: [] };
   const bloomed = trigger(ended, "bloom", ({ turns }) => turns === 1);
   const after = enemyActs(enemyBurns(alliesAttack(bloomed)));
   if (after.outcome !== "fighting") return after;
@@ -655,6 +651,8 @@ export function endTurn(fight: Fight): Fight {
     shield: after.keepsShield ? after.shield : 0,
     keepsShield: false,
     attacked: false,
+    // Seeds and counterattacks count too, so this looks at the whole turn.
+    momentum: after.attacked ? after.momentum : 0,
     energy: ENERGY_PER_TURN,
     waiting: after.waiting
       .map((waiting) =>
