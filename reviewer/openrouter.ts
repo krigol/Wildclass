@@ -9,6 +9,7 @@ export const OPENROUTER_MODELS = [
 const TIMEOUT_MS = 10 * 60_000; // Free models can think slowly.
 
 interface OpenRouterAnswer {
+  model?: string;
   error?: { message?: string };
   choices?: {
     finish_reason?: string;
@@ -62,7 +63,9 @@ export function openRouterModel(name: string, apiKey: string): ReviewModel {
         );
       }
       // OpenRouter can also report a failure inside a successful response.
-      const { error, choices } = (await response.json()) as OpenRouterAnswer;
+      const { model, error, choices } =
+        (await response.json()) as OpenRouterAnswer;
+      console.log(`${name} was answered by ${model}`);
       const answer = choices?.[0];
       if (error || answer?.finish_reason !== "stop") {
         throw new Error(
