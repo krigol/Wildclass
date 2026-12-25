@@ -17,7 +17,7 @@ import type { Skill } from "./skill";
 import type { SkillModel, SkillRequest } from "./skillMaker";
 
 const start = startRun(["physical", "frost"]);
-const { physical: strike, frost: frostBolt } = BASE_SKILLS;
+const { physical: strike, frost: iceSpike } = BASE_SKILLS;
 
 /** The run after a fight in which each turn used these skills. */
 function afterTurns(...turns: Skill[][]): Run {
@@ -32,7 +32,7 @@ function afterTurns(...turns: Skill[][]): Run {
 const onlyStrikes = afterTurns([strike], [strike], [strike], [strike]);
 const mostlyStrikes = afterTurns(
   [strike],
-  [strike, frostBolt],
+  [strike, iceSpike],
   [strike],
   [strike],
 );
@@ -48,7 +48,7 @@ describe("a run", () => {
     const { hero } = levelUp(onlyStrikes, BASE_SKILLS.holy);
     expect(hero.level).toBe(2);
     expect(hero.health).toBe(20 + (maxHealth(2) - 20) / 2);
-    expect(hero.skills).toEqual([strike, frostBolt, BASE_SKILLS.holy]);
+    expect(hero.skills).toEqual([strike, iceSpike, BASE_SKILLS.holy]);
   });
 
   it("has one fight against each enemy, and ends after the last", () => {
@@ -96,7 +96,7 @@ describe("level-up choices", () => {
   });
 
   it("gives each choice an idea from another type when both have the same types", async () => {
-    const both = afterTurns([strike, frostBolt], [strike, frostBolt]);
+    const both = afterTurns([strike, iceSpike], [strike, iceSpike]);
     for (let roll = 0; roll < 1; roll += 0.05) {
       const choices = await levelUpChoices(both, null, () => roll);
       const skills = choices.slice(0, 2).map(({ made }) => made.skill);

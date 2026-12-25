@@ -93,7 +93,7 @@ export async function levelUpChoices(
   random: Random,
 ): Promise<Choice[]> {
   const types = levelUpTypes(usage, hero.skills, random);
-  // Only names from the same types. "Frost Bolt" could lead a small model to
+  // Only names from the same types. "Ice Spike" could lead a small model to
   // add frost to a fire skill, even when told to avoid the name.
   const namesWithin = (mix: TypeMix, skills: readonly Skill[]) =>
     skills
