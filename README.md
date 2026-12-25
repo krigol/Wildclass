@@ -27,4 +27,4 @@ Players set up the AI from the game's "Set up AI" page. For local development, i
 - When a model is overloaded or its free daily limit is used up, the next one in `GEMINI_MODELS` takes over. Each has its own limit of about 20 requests a day.
 - When every Gemini model is overloaded, free models on [OpenRouter](https://openrouter.ai) take over if the repository secret `OPENROUTER_API_KEY` exists. Never add credit to that account, so that it stays free.
 - To review a pull request again after pushing fixes, re-run its "Independent review" check. To review an older or merged one, run the "Independent review" workflow by hand with its number.
-- Pull requests from forks are skipped, because GitHub doesn't give them the key.
+- Pull requests from forks are only reviewed by hand, because GitHub doesn't give them the key.
