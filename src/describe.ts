@@ -57,7 +57,7 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "heal":
       return `heal ${amount} health${extra}`;
     case "weaken":
-      return `reduce enemy damage by ${amount} for ${WEAKEN_TURNS} turns`;
+      return `each enemy hit deals ${amount} less damage for ${WEAKEN_TURNS} turns`;
     case "empower":
       return `add ${amount} damage to your next attack`;
     case "summon":
