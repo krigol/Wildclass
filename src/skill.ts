@@ -172,7 +172,7 @@ const PROMISES: readonly {
     keptBy: ["heal", "drain"],
   },
   // "Frozen" and "freezing" are fine, because they often only describe the cold.
-  { words: /\b(stun|paraly[sz]|freezes?\b)/i, keptBy: ["freeze"] },
+  { words: /\b(stun(?!t)|paraly[sz]|freezes?\b)/i, keptBy: ["freeze"] },
 ];
 
 /** Small models sometimes promise something that the skill doesn't do. */
