@@ -220,6 +220,13 @@ describe("triggers and drawbacks", () => {
     expect(() => build("weaken", anything)).toThrow(InvalidSkillError);
   });
 
+  it("keeps a flavour that mentions health but promises no healing", () => {
+    const flavour = "Trade your health for lightning.";
+    expect(buildSkill({ ...proposal, flavour }, anything).flavour).toBe(
+      flavour,
+    );
+  });
+
   it("keeps a trigger that makes sense", () => {
     expect(withEffect({ type: "burn", when: "hit" })?.when).toBe("hit");
     expect(withEffect({ type: "burn", when: "now" })?.when).toBeUndefined();

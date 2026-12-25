@@ -163,7 +163,7 @@ export function readFlavour(value: unknown): string {
 }
 
 const HEALS: readonly EffectType[] = ["heal", "drain"];
-const MENTIONS_HEALING = /\b(heal|mend|restor|regenerat)/i;
+const MENTIONS_HEALING = /\b(heal(?!th)|mend|restor|regenerat)/i;
 
 /** Small models sometimes promise healing that the skill doesn't do. */
 function honestFlavour(
