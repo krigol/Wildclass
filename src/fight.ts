@@ -2,6 +2,7 @@ import {
   ALLY_GROWTH,
   BLOOM_TURNS,
   BURN_TURNS,
+  COMBO_DAMAGE,
   DETONATE_BONUS,
   DOUBLED,
   drawbackHealth,
@@ -224,6 +225,11 @@ function boosted({ amount, boost }: Effect, before: Fight): number[] {
       return [before.enemy.frozen ? amount * FROZEN_BONUS : amount];
     case "chain":
       return usedThisTurn(before).map(() => amount);
+    case "combo": {
+      // The skill itself is already recorded as used.
+      const others = Math.max(0, usedThisTurn(before).length - 1);
+      return [amount + others * COMBO_DAMAGE];
+    }
     case "finish": {
       const { health, kind } = before.enemy;
       return [health * 2 < kind.health ? amount * DOUBLED : amount];
@@ -452,7 +458,7 @@ export function useSkill(fight: Fight, index: number): Fight {
   const { drawback } = skill;
   const price =
     drawback === "health"
-      ? Math.min(fight.health - 1, drawbackHealth(skill.cost, fight.level))
+      ? Math.min(fight.health - 1, drawbackHealth(skill, fight.level))
       : 0;
   const paid: Fight = {
     ...fight,

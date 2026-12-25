@@ -81,6 +81,7 @@ const BOOST_PRICES: Readonly<Record<Boost, number>> = {
   burning: 1.4,
   frozen: 1.4,
   chain: 2,
+  combo: 1.2,
   finish: 1.2,
   wounded: 1.4,
   pack: 1.4,
@@ -97,6 +98,10 @@ const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
 /** An effect worth less than this many points only clutters the skill. */
 const SMALLEST_EFFECT = 3;
 const DRAWBACK_HEALTH_PER_ENERGY = 4;
+/** Lower, because a base skill can be used several times a turn. */
+const BASE_DRAWBACK_HEALTH = 2;
+/** Extra damage for each skill already used this turn. The same at every level. */
+export const COMBO_DAMAGE = 1;
 
 /** These count turns or happen once, so they stay the same at every level. */
 const FIXED_EFFECTS: readonly EffectType[] = [
@@ -131,8 +136,14 @@ export function mixDamage(level: number): number {
   return scaled(MIX_DAMAGE, level);
 }
 
-export function drawbackHealth(cost: number, level: number): number {
-  return scaled(DRAWBACK_HEALTH_PER_ENERGY * cost, level);
+/** What a skill with the health drawback costs. Base skills have no cooldown. */
+export function drawbackHealth(
+  { cost, cooldown }: Pick<Skill, "cost" | "cooldown">,
+  level: number,
+): number {
+  const perEnergy =
+    cooldown === 0 ? BASE_DRAWBACK_HEALTH : DRAWBACK_HEALTH_PER_ENERGY;
+  return scaled(perEnergy * cost, level);
 }
 
 export function effectsAt(skill: Skill, level: number): readonly Effect[] {

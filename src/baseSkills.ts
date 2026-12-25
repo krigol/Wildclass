@@ -1,5 +1,38 @@
 import { BASE_POWER } from "./balance";
-import type { Skill, SpellClass } from "./skill";
+import type { Effect, Skill, SpellClass } from "./skill";
+
+/**
+ * Every base skill deals damage and adds a small hint of what its type is about.
+ * Each is worth about BASE_POWER. The hints stay small, because a base skill can be
+ * used several times a turn.
+ */
+const EFFECTS: Readonly<Record<SpellClass, readonly Effect[]>> = {
+  physical: [
+    { type: "damage", amount: 4 },
+    { type: "empower", amount: 2 },
+  ],
+  fire: [
+    { type: "damage", amount: 4 },
+    { type: "burn", amount: 1 },
+  ],
+  frost: [
+    { type: "damage", amount: 4 },
+    { type: "weaken", amount: 1 },
+  ],
+  storm: [{ type: "damage", amount: 5, boost: "combo" }],
+  nature: [
+    { type: "damage", amount: 4 },
+    { type: "heal", amount: 3, when: "bloom" },
+  ],
+  shadow: [
+    { type: "damage", amount: 6 },
+    { type: "heal", amount: 2 },
+  ],
+  holy: [
+    { type: "damage", amount: 4 },
+    { type: "shield", amount: 2 },
+  ],
+};
 
 function baseSkill(
   type: SpellClass,
@@ -14,11 +47,12 @@ function baseSkill(
     shape,
     cost: 1,
     cooldown: 0,
-    effects: [{ type: "damage", amount: BASE_POWER }],
+    ...(type === "shadow" ? { drawback: "health" as const } : {}),
+    effects: EFFECTS[type],
   };
 }
 
-/** One plain skill for each type. All are equally strong. */
+/** One simple skill for each type. All are about equally strong. */
 export const BASE_SKILLS: Readonly<Record<SpellClass, Skill>> = {
   physical: baseSkill("physical", "Strike", "slash", "A clean, heavy swing."),
   fire: baseSkill("fire", "Firebolt", "bolt", "A spark that wants to grow."),

@@ -1,5 +1,5 @@
 import "./style.css";
-import { BASE_POWER, mixDamage } from "./balance";
+import { mixDamage } from "./balance";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { capitalise } from "./describe";
@@ -32,7 +32,7 @@ const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
 const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Built on what you use most.",
   twist: "Your style, taken somewhere unexpected.",
-  new: "A plain skill of a type you don't have yet.",
+  new: "A simple skill of a type you don't have yet.",
 };
 
 const connectButton = byId("connect", HTMLButtonElement);
@@ -94,7 +94,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack: 1 energy for ${BASE_POWER} damage. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
+      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
