@@ -176,19 +176,29 @@ const PROMISES: readonly {
   { words: /\b(stun(?!t)|paraly[sz]|freezes?\b)/i, keptBy: ["freeze"] },
 ];
 
+/**
+ * Words that explain rules. The card already lists those correctly, and a small
+ * model mixes up who gets stronger, even if the skill has the right effect.
+ */
+const RULES =
+  /\b(empower|strengthen|weaken|damage|next (attack|strike|blow|hit|turn)s?\b)/i;
+
 /** Small models sometimes promise something that the skill doesn't do. */
 function honestFlavour(
   flavour: string,
   effects: readonly Effect[],
   idea?: Idea,
 ): string {
-  const isHonest = PROMISES.every(
-    ({ words, keptBy }) =>
-      !words.test(flavour) || effects.some(({ type }) => keptBy.includes(type)),
-  );
+  const isHonest =
+    !RULES.test(flavour) &&
+    PROMISES.every(
+      ({ words, keptBy }) =>
+        !words.test(flavour) ||
+        effects.some(({ type }) => keptBy.includes(type)),
+    );
   if (isHonest) return flavour;
   if (!idea) {
-    throw new InvalidSkillError("Flavour promises what the skill doesn't do");
+    throw new InvalidSkillError("Flavour isn't true to the skill");
   }
   return `${idea.pitch.charAt(0).toUpperCase()}${idea.pitch.slice(1)}.`;
 }

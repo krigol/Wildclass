@@ -163,7 +163,7 @@ export function buildPrompt({
     `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
     `- when, for each effect: now, ${meanings(triggers, TRIGGER_MEANINGS)}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes a single, clear action and how it causes ${idea ? "the core idea" : "the effects you chose"}. ${whatHelps(direction)} Leave out any detail that does nothing. Do not mention numbers or rules.`,
+    `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes only what the player sees when the hero uses the skill: one clear movement and what the magic or weapon looks like. ${whatHelps(direction)} Never say what the skill changes in the fight, such as making anyone stronger or weaker. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
   );
   if (avoidNames.length > 0) {

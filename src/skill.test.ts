@@ -237,6 +237,20 @@ describe("triggers and drawbacks", () => {
     );
   });
 
+  it("replaces a flavour that explains rules, even if the effect is there", () => {
+    const idea = IDEAS.find(({ id }) => id === "riposte");
+    const effects = [{ type: "empower", weight: 3 }];
+    const build = (flavour: string) =>
+      buildSkill({ ...proposal, flavour, effects }, { ...anything, idea })
+        .flavour;
+    const wrong =
+      "The hero shatters their shield with blazing fire to empower the enemy's next attack.";
+    expect(build(wrong)).toMatch(/^For a short time, strikes back/);
+    expect(build("Your next strike burns.")).toMatch(/^For a short time/);
+    const scene = "The hero's shield bursts into blazing splinters.";
+    expect(build(scene)).toBe(scene);
+  });
+
   it("keeps a flavour that mentions health but promises no healing", () => {
     const flavour = "Trade your health for lightning.";
     expect(buildSkill({ ...proposal, flavour }, anything).flavour).toBe(
