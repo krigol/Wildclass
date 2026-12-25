@@ -497,6 +497,79 @@ describe("base skills", () => {
   });
 });
 
+describe("an attack with several hits", () => {
+  const flurry: EnemyKind = {
+    name: "Dummy",
+    health: 100,
+    moves: [{ name: "Flurry", damage: 5, hits: 3, shield: 0 }],
+  };
+
+  it("is weakened on every hit", () => {
+    const fight = fightWith([skill(["weaken", 2])], flurry);
+    expect(endTurn(fight).health).toBe(60 - 15);
+    expect(endTurn(useSkill(fight, FIRST)).health).toBe(60 - 9);
+  });
+
+  it("uses up the shield hit by hit", () => {
+    const fight = fightWith([skill(["shield", 7])], flurry);
+    const { health, log } = endTurn(useSkill(fight, FIRST));
+    expect(health).toBe(60 - 8);
+    expect(log).toEqual([
+      "Dummy uses Flurry: 5 damage, 5 blocked, 0 health lost.",
+      "Dummy uses Flurry: 5 damage, 2 blocked, 3 health lost.",
+      "Dummy uses Flurry: 5 damage, 0 blocked, 5 health lost.",
+    ]);
+  });
+
+  it("sets off counterattacks on every hit, but a curse only once", () => {
+    const thorns = special([{ type: "damage", amount: 4, when: "hit" }]);
+    const fight = fightWith([thorns, skill(["curse", 2])], flurry);
+    const { enemy } = endTurn(useSkill(useSkill(fight, 0), 1));
+    expect(enemy).toMatchObject({ health: 100 - 12 - 15, curses: 1 });
+  });
+
+  it("stops as soon as someone falls", () => {
+    const thorns = special([{ type: "damage", amount: 4, when: "hit" }]);
+    const start = useSkill(fightWith([thorns], flurry), FIRST);
+    const won = endTurn({ ...start, enemy: { ...start.enemy, health: 4 } });
+    expect(won).toMatchObject({ outcome: "won", health: 55 });
+    const lost = endTurn({ ...start, health: 5 });
+    expect(lost).toMatchObject({ outcome: "lost", enemy: { health: 100 } });
+  });
+
+  it("gets weaker right after a counterattack weakens it", () => {
+    const chill = special([{ type: "weaken", amount: 2, when: "hit" }]);
+    const fight = fightWith([chill, skill(["curse", 1])], flurry);
+    const { health, enemy } = endTurn(useSkill(useSkill(fight, 0), 1));
+    expect(health).toBe(60 - 5 - 3 - 1);
+    expect(enemy.health).toBe(100 - 9);
+  });
+
+  it("finishes the attack when a counterattack freezes it, then misses a turn", () => {
+    const ice = special([{ type: "freeze", amount: 1, when: "hit" }]);
+    const struck = endTurn(useSkill(fightWith([ice], flurry), FIRST));
+    expect(struck).toMatchObject({ health: 60 - 15, enemy: { frozen: true } });
+    expect(struck.log.filter((line) => line.includes("resists"))).toEqual([]);
+    expect(endTurn(struck).health).toBe(60 - 15);
+  });
+
+  it("reports its shield with the first hit, when it gets it", () => {
+    const guarded: EnemyKind = {
+      ...flurry,
+      moves: [{ name: "Flurry", damage: 5, hits: 2, shield: 6 }],
+    };
+    expect(endTurn(fightWith([], guarded)).log).toEqual([
+      "Dummy uses Flurry: 5 damage, 0 blocked, 5 health lost, 6 shield.",
+      "Dummy uses Flurry: 5 damage, 0 blocked, 5 health lost.",
+    ]);
+  });
+
+  it("splits its rage between the hits", () => {
+    const fight = { ...fightWith([], flurry), turn: RAGE_TURN + 1 };
+    expect(nextMove(fight).damage).toBe(5 + 2);
+  });
+});
+
 describe("mixing types", () => {
   const plain: Effect[] = [{ type: "damage", amount: 6 }];
   const fire: Skill = { ...BASE_SKILLS.fire, effects: plain };

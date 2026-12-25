@@ -32,11 +32,11 @@ function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
     case "thaw":
       return "When the enemy next thaws: ";
     case "hit":
-      return `For ${TRIGGER_TURNS} turns, each time the enemy attacks: `;
+      return `For ${TRIGGER_TURNS} turns, each time the enemy hits: `;
     case "skill":
       return `For ${TRIGGER_TURNS} turns, each time you use another ${types.map(capitalise).join(" or ")} skill: `;
     case "block":
-      return `For ${TRIGGER_TURNS} turns, each time your shield blocks an attack: `;
+      return `For ${TRIGGER_TURNS} turns, each time your shield blocks a hit: `;
     case "bloom":
       return `In ${BLOOM_TURNS - 1} turns, when your turn ends: `;
   }
@@ -57,7 +57,7 @@ function describeResult({ type, amount, boost }: Effect): string {
     case "heal":
       return `heal ${amount} health${extra}`;
     case "weaken":
-      return `reduce enemy damage by ${amount} for ${WEAKEN_TURNS} turns`;
+      return `each enemy hit deals ${amount} less damage for ${WEAKEN_TURNS} turns`;
     case "empower":
       return `add ${amount} damage to your next attack`;
     case "summon":
