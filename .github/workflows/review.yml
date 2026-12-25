@@ -3,6 +3,14 @@ name: Independent review
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the pull request to review
+        required: true
+
+env:
+  PR_NUMBER: ${{ inputs.number || github.event.number }}
 
 permissions:
   contents: read
@@ -10,24 +18,32 @@ permissions:
 
 jobs:
   review:
-    # GitHub gives no secrets to pull requests from forks, so they can't be reviewed.
+    # GitHub gives no secrets to pull requests from forks, so only a run by hand can review them.
     if: >-
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     # Keep the standard runner: larger runners are billed even on public repositories.
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
+          # The reviewer comes from main, or from the branch picked for a run by hand.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
           # The branch's newest commit, so that re-running this job reviews later fixes.
-          ref: refs/pull/${{ github.event.number }}/head
+          # It gets its own folder, because its code is only read and never run.
+          ref: refs/pull/${{ env.PR_NUMBER }}/head
+          path: pull-request
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node reviewer/main.ts
+      - run: node ../reviewer/main.ts
+        working-directory: pull-request
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.number }}

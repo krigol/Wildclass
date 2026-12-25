@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { env } from "node:process";
 import { reviewWithBackups } from "./backups.ts";
 import { GEMINI_MODELS, geminiModel } from "./gemini.ts";
@@ -20,11 +20,15 @@ function git(...args: string[]): string {
 }
 
 function readRepository(): SourceFile[] {
-  return git("ls-files", "-z", "--", ".", `:!${GENERATED}`)
-    .split("\0")
-    .filter(Boolean)
-    .map((path) => ({ path, text: readFileSync(path, "utf8") }))
-    .filter(({ text }) => !text.includes("\0")); // Skips binary files.
+  return (
+    git("ls-files", "-z", "--", ".", `:!${GENERATED}`)
+      .split("\0")
+      .filter(Boolean)
+      // A link could point outside the repository, at something secret.
+      .filter((path) => lstatSync(path).isFile())
+      .map((path) => ({ path, text: readFileSync(path, "utf8") }))
+      .filter(({ text }) => !text.includes("\0"))
+  ); // Skips binary files.
 }
 
 try {
