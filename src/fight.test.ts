@@ -356,6 +356,21 @@ describe("momentum and counterattacks", () => {
     expect(endTurns(next, 2).momentum).toBe(0);
   });
 
+  it("keeps momentum when a counterattack is the only attack", () => {
+    const riposte = special([{ type: "damage", amount: 10, when: "hit" }]);
+    const fight = { ...fightWith([riposte]), momentum: 5 };
+    const next = endTurn(useSkill(fight, FIRST));
+    expect(next).toMatchObject({ momentum: 5, enemy: { health: 100 - 15 } });
+  });
+
+  it("keeps momentum when a blooming seed is the only attack", () => {
+    const seed = special([{ type: "damage", amount: 10, when: "bloom" }]);
+    const planted = endTurns(useSkill(fightWith([seed]), FIRST), 2);
+    const next = endTurn({ ...planted, momentum: 5 });
+    expect(next).toMatchObject({ momentum: 5, enemy: { health: 100 - 15 } });
+    expect(endTurn(next).momentum).toBe(0);
+  });
+
   it("stores a counterattack only when the shield blocks something", () => {
     const stance = special([{ type: "empower", amount: 7, when: "block" }]);
     const fight = useSkill(fightWith([stance, skill(["shield", 4])]), 0);
