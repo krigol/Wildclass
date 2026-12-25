@@ -4,7 +4,7 @@ import { REVIEW_SCHEMA, type ReviewModel } from "./review.ts";
 export const OPENROUTER_MODELS = [
   "z-ai/glm-5.3:free",
   "prime-intellect/intellect-4:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "openrouter/free", // Picks any free model, for when the ones above are gone.
 ];
 const TIMEOUT_MS = 10 * 60_000; // Free models can think slowly.
 
