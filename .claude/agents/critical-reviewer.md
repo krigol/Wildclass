@@ -1,4 +1,5 @@
 ---
+
 name: critical-reviewer
 description: Reviews one code change with no context about it and assumes it was poorly written. Use it for an independent review of a pull request. Give it only the folder and the two commits to compare, never the reason for the change.
 tools: Read, Grep, Glob, Bash
