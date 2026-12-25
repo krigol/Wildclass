@@ -505,11 +505,11 @@ describe("base skills", () => {
     expect(useSkill(endTurn(fight), FIRST).enemy.health).toBe(82 - 5);
   });
 
-  it("makes Shadow Bolt take a little health and give it back", () => {
+  it("makes Shadow Pact take a little health and give it back", () => {
     const fight = { ...fightWith([BASE_SKILLS.shadow]), health: 50 };
     const used = useSkill(fight, FIRST);
     expect(used).toMatchObject({ health: 50, enemy: { health: 94 } });
-    expect(used.log[0]).toBe("Shadow Bolt costs you 2 health.");
+    expect(used.log[0]).toBe("Shadow Pact costs you 2 health.");
   });
 });
 
@@ -616,7 +616,7 @@ describe("mixing types", () => {
       { ...fight, enemy: { ...fight.enemy, health: 6 }, log: [] },
       1,
     );
-    expect(won.log).toEqual(["Frost Bolt: 6 damage.", "Dummy falls."]);
+    expect(won.log).toEqual(["Ice Spike: 6 damage.", "Dummy falls."]);
   });
 
   it("looks past Guard, and starts over each turn", () => {

@@ -55,8 +55,8 @@ function baseSkill(
 /** One simple skill for each type. All are about equally strong. */
 export const BASE_SKILLS: Readonly<Record<SpellClass, Skill>> = {
   physical: baseSkill("physical", "Strike", "slash", "A clean, heavy swing."),
-  fire: baseSkill("fire", "Firebolt", "bolt", "A spark that wants to grow."),
-  frost: baseSkill("frost", "Frost Bolt", "bolt", "A shard of winter, thrown."),
+  fire: baseSkill("fire", "Ignite", "bolt", "A spark that wants to grow."),
+  frost: baseSkill("frost", "Ice Spike", "bolt", "A shard of winter, thrown."),
   storm: baseSkill(
     "storm",
     "Lightning Bolt",
@@ -66,9 +66,9 @@ export const BASE_SKILLS: Readonly<Record<SpellClass, Skill>> = {
   nature: baseSkill("nature", "Thorn Lash", "slash", "A whip of living briar."),
   shadow: baseSkill(
     "shadow",
-    "Shadow Bolt",
+    "Shadow Pact",
     "bolt",
-    "A thrown piece of night.",
+    "A small bargain with the dark.",
   ),
   holy: baseSkill("holy", "Holy Smite", "beam", "Light falls like a hammer."),
 };
