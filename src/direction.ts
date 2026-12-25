@@ -76,7 +76,26 @@ const TYPE_RULES: Readonly<Record<SpellClass, TypeRules>> = {
   },
 };
 
+/**
+ * A hero who can't heal gets only one skill that costs health, because the prices
+ * add up faster than they seem to. Shadow is about that trade, so it is exempt.
+ */
+export function mayCostHealth(
+  types: TypeMix,
+  skills: readonly Skill[],
+): boolean {
+  return (
+    types.includes("shadow") ||
+    !skills.some(({ drawback }) => drawback === "health") ||
+    skills.some(({ effects }) =>
+      effects.some(({ type }) => type === "heal" || type === "drain"),
+    )
+  );
+}
+
 interface DirectionOptions {
+  /** The hero's skills. */
+  readonly known?: readonly Skill[];
   /** Without one, the skill is as cheap as its idea allows. */
   readonly cost?: number;
   readonly idea?: Idea | undefined;
@@ -87,7 +106,12 @@ interface DirectionOptions {
 /** Allows what any of the types can do. The strongest type sets the shapes. */
 export function directionFor(
   types: TypeMix,
-  { idea, cost = idea?.minCost ?? 1, differentFrom }: DirectionOptions = {},
+  {
+    known = [],
+    idea,
+    cost = idea?.minCost ?? 1,
+    differentFrom,
+  }: DirectionOptions = {},
 ): Direction {
   const { minCost = 1, maxCost = MAX_COST } = idea ?? {};
   if (!Number.isInteger(cost) || cost < minCost || cost > maxCost) {
@@ -108,7 +132,9 @@ export function directionFor(
     ),
     effects: [...effects],
     triggers: [...new Set(rules.flatMap((rule) => rule.triggers))],
-    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))],
+    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))].filter(
+      (drawback) => drawback !== "health" || mayCostHealth(types, known),
+    ),
     cost,
     ...(idea ? { idea } : {}),
   };
