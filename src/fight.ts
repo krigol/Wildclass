@@ -151,10 +151,16 @@ export function canUse(fight: Fight, index: number): boolean {
   );
 }
 
-/** What the enemy will do next, with rage and weaken already counted. */
-export function nextMove({ enemy, movesMade, turn }: Fight): EnemyMove {
+/** The next move as the enemy knows it, before rage and weaken. */
+function plannedMove({ enemy, movesMade }: Fight): EnemyMove {
   const { moves } = enemy.kind;
-  const move = moves[movesMade % moves.length] ?? moves[0];
+  return moves[movesMade % moves.length] ?? moves[0];
+}
+
+/** What the enemy will do next, with rage and weaken already counted. */
+export function nextMove(fight: Fight): EnemyMove {
+  const { enemy, turn } = fight;
+  const move = plannedMove(fight);
   if (move.damage === 0) return move;
   const rage = Math.max(0, turn - RAGE_TURN + 1) * RAGE_DAMAGE;
   return {
@@ -467,7 +473,7 @@ export function useSkill(fight: Fight, index: number): Fight {
     ...paid.waiting.filter(
       (other) => other.skill !== skill || other.when === "bloom",
     ),
-    ...effects.flatMap((effect) =>
+    ...inOrder(effects).flatMap((effect) =>
       effect.when === undefined
         ? []
         : [
@@ -586,7 +592,8 @@ function enemyActs(fight: Fight): Fight {
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
   if (health === 0) return say({ ...acted, outcome: "lost" }, "You fall.");
-  if (move.damage === 0) return acted;
+  // An attack that was weakened to nothing is still an attack.
+  if (plannedMove(fight).damage === 0) return acted;
   const answered = trigger(suffersCurse(acted, move.damage), "hit");
   return fight.shield > shield ? trigger(answered, "block") : answered;
 }
@@ -594,7 +601,7 @@ function enemyActs(fight: Fight): Fight {
 /** A cursed attack also hits the enemy itself, and its shield doesn't help. */
 function suffersCurse(fight: Fight, damage: number): Fight {
   const { enemy } = fight;
-  if (enemy.curses === 0) return fight;
+  if (enemy.curses === 0 || damage === 0) return fight;
   return hurtPastShield(
     { ...fight, enemy: { ...enemy, curses: enemy.curses - 1 } },
     damage,

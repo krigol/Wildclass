@@ -225,6 +225,17 @@ describe("triggers and drawbacks", () => {
     ]);
   });
 
+  it("never waits for a thaw when the skill can't afford to freeze", () => {
+    const effects = [
+      { type: "freeze", weight: 1 },
+      { type: "damage", weight: 3, when: "thaw" },
+    ];
+    const direction = { ...anything, cost: 3 };
+    expect(buildSkill({ ...proposal, effects }, direction).effects).toEqual([
+      { type: "damage", amount: 23 },
+    ]);
+  });
+
   it("rejects a trigger or drawback the types don't have", () => {
     const physical = directionFor(["physical"]);
     const effects = [{ type: "damage", weight: 1, when: "thaw" }];
