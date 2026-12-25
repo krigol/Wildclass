@@ -207,7 +207,7 @@ describe("reviewWithBackups", () => {
   it("does not use a backup when the first model answers", async () => {
     const [first, backup] = [fakeModel("first"), fakeModel("backup")];
     first.review.mockResolvedValue(clean);
-    expect(await reviewWithBackups([first, backup], "code", 0)).toEqual({
+    expect(await reviewWithBackups([first, backup], "code", [0])).toEqual({
       review: clean,
       modelName: "first",
     });
@@ -220,7 +220,7 @@ describe("reviewWithBackups", () => {
     busy?.review.mockRejectedValue(new Error("503"));
     confused?.review.mockResolvedValue({});
     backup?.review.mockResolvedValue(clean);
-    const { modelName } = await reviewWithBackups(models, "code", 0);
+    const { modelName } = await reviewWithBackups(models, "code", [0]);
     expect(modelName).toBe("backup");
     expect(busy?.review).toHaveBeenCalledTimes(1);
   });
@@ -230,7 +230,7 @@ describe("reviewWithBackups", () => {
     for (const { name, review } of models) {
       review.mockRejectedValue(new Error(`${name} is busy`));
     }
-    await expect(reviewWithBackups(models, "code", 0)).rejects.toThrow(
+    await expect(reviewWithBackups(models, "code", [0])).rejects.toThrow(
       /one is busy.*two is busy/,
     );
     for (const { review } of models) expect(review).toHaveBeenCalledTimes(2);
