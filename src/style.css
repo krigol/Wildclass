@@ -4,6 +4,8 @@
 }
 :root {
   color-scheme: dark;
+  /* Keeps the page still when the scroll bar comes and goes. */
+  scrollbar-gutter: stable;
   font:
     1.05rem / 1.5 system-ui,
     sans-serif;
