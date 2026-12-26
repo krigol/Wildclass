@@ -3,16 +3,19 @@ import { budgetFor, powerOf } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { describeSkill } from "./describe";
 import { endTurn, type Fight, startFight, useSkill } from "./fight";
+import { DRAWBACKS, SHAPES, type Skill, SPELL_CLASSES } from "./skill";
 import {
-  BOOSTS,
-  DRAWBACKS,
-  EFFECTS,
-  SHAPES,
-  type Skill,
-  SPELL_CLASSES,
-  TRIGGERS,
-} from "./skill";
-import { buildWish, grantWish, type WishRequest, wishPrompt } from "./wish";
+  buildWish,
+  grantWish,
+  WISH_SCHEMA,
+  type WishRequest,
+  wishPrompt,
+} from "./wish";
+
+const WORDS = WISH_SCHEMA.properties.effects.items.properties;
+const EFFECT_WORDS = WORDS.effect.enum;
+const WHEN_WORDS = WORDS.when.enum;
+const BOOST_WORDS = WORDS.boost.enum;
 
 const request: WishRequest = {
   wish: "wolves jump out when my ice breaks",
@@ -20,10 +23,10 @@ const request: WishRequest = {
   level: 2,
   lastFight: "2 Fight: Mire Witch, won in turn 5.",
 };
-const effect = (type: string, more: object = {}) => ({
-  type,
-  when: "now",
-  lasts: "short",
+const effect = (word: string, more: object = {}) => ({
+  effect: word,
+  when: "at_once",
+  lasts: "few_turns",
   boost: "none",
   weight: 2,
   ...more,
@@ -66,8 +69,8 @@ describe("wishPrompt", () => {
 describe("buildWish", () => {
   it("keeps every effect the wish needs", () => {
     const skill = build([
-      effect("freeze"),
-      effect("summon", { when: "thaw", weight: 3 }),
+      effect("freeze_enemy"),
+      effect("summon_ally", { when: "when_ice_breaks", weight: 3 }),
     ]);
     expect(skill.effects).toMatchObject([
       { type: "freeze" },
@@ -77,30 +80,45 @@ describe("buildWish", () => {
   });
 
   it("raises the cost of a wish that is too big for it", () => {
-    const skill = build([effect("freeze", { when: "turn" })], { cost: 1 });
+    const skill = build([effect("freeze_enemy", { when: "every_turn" })], {
+      cost: 1,
+    });
     expect(skill.cost).toBe(2);
   });
 
+  it("adds the ice that has to break, unless the hero can freeze", () => {
+    const wolves = [effect("summon_ally", { when: "when_ice_breaks" })];
+    const types = (skill: Skill) => skill.effects.map(({ type }) => type);
+    expect(types(build(wolves))).toEqual(["freeze", "summon"]);
+    const freezing = { ...request, skills: [build([effect("freeze_enemy")])] };
+    const answer = proposal(wolves, { name: "Second Pack" });
+    expect(types(buildWish(answer, freezing))).toEqual(["summon"]);
+  });
+
   it("brings the type that an effect belongs to", () => {
-    expect(build([effect("burn")]).types).toEqual(["frost", "nature", "fire"]);
-    expect(build([effect("heal")]).types).toEqual(["frost", "nature"]);
+    expect(build([effect("burn_enemy")]).types).toEqual([
+      "frost",
+      "nature",
+      "fire",
+    ]);
+    expect(build([effect("heal_hero")]).types).toEqual(["frost", "nature"]);
   });
 
   it.each([
     ["an unknown effect", proposal([effect("win")])],
     ["no effects", proposal([])],
-    ["an unknown type", proposal([effect("damage")], { types: ["time"] })],
-    ["a taken name", proposal([effect("damage")], { name: "ice spike" })],
+    ["an unknown type", proposal([effect("hurt_enemy")], { types: ["time"] })],
+    ["a taken name", proposal([effect("hurt_enemy")], { name: "ice spike" })],
     ["no object", "a skill"],
   ])("refuses %s", (_, answer) => {
     expect(() => buildWish(answer, request)).toThrow();
   });
 
   it("prices every single effect within its budget", () => {
-    for (const type of EFFECTS) {
-      for (const when of ["now", ...TRIGGERS]) {
-        for (const boost of ["none", ...BOOSTS]) {
-          for (const lasts of ["short", "fight"]) {
+    for (const type of EFFECT_WORDS) {
+      for (const when of WHEN_WORDS) {
+        for (const boost of BOOST_WORDS) {
+          for (const lasts of ["few_turns", "whole_fight"]) {
             const skill = build([effect(type, { when, boost, lasts })]);
             const { cost, drawback, effects } = skill;
             expect(powerOf(effects)).toBeLessThanOrEqual(
@@ -118,10 +136,10 @@ describe("buildWish", () => {
       list[seed % list.length] as T;
     for (let seed = 0; seed < 600; seed++) {
       const effects = [7, 31, 101].map((step) =>
-        effect(pickFrom(EFFECTS, seed * step), {
-          when: pickFrom(["now", ...TRIGGERS], seed + step),
-          boost: pickFrom(["none", ...BOOSTS], seed * 3 + step),
-          lasts: pickFrom(["short", "fight"], seed),
+        effect(pickFrom(EFFECT_WORDS, seed * step), {
+          when: pickFrom(WHEN_WORDS, seed + step),
+          boost: pickFrom(BOOST_WORDS, seed * 3 + step),
+          lasts: pickFrom(["few_turns", "whole_fight"], seed),
         }),
       );
       const skill = build(effects, {
@@ -154,8 +172,8 @@ describe("buildWish", () => {
 describe("wished rules in a fight", () => {
   it("calls an ally when the ice breaks", () => {
     const skill = build([
-      effect("freeze"),
-      effect("summon", { when: "thaw", weight: 3 }),
+      effect("freeze_enemy"),
+      effect("summon_ally", { when: "when_ice_breaks", weight: 3 }),
     ]);
     const fight = endTurn(useSkill(fightWith(skill), 0));
     expect(fight.allies).toHaveLength(1);
@@ -163,7 +181,12 @@ describe("wished rules in a fight", () => {
 
   it("answers every attack for the rest of the fight", () => {
     const skill = build(
-      [effect("shield", { when: "attack", lasts: "fight" })],
+      [
+        effect("shield_hero", {
+          when: "each_time_hero_attacks",
+          lasts: "whole_fight",
+        }),
+      ],
       { cost: 3 },
     );
     let fight = useSkill(fightWith(skill, BASE_SKILLS.physical), 0);
@@ -173,13 +196,16 @@ describe("wished rules in a fight", () => {
   });
 
   it("gives energy gained at the end of a turn to the next turn", () => {
-    const skill = build([effect("energy", { when: "turn" })]);
+    const skill = build([effect("give_energy", { when: "every_turn" })]);
     const fight = endTurn(useSkill(fightWith(skill), 0));
     expect(fight.energy).toBe(4);
   });
 
   it("grows with each use", () => {
-    const skill = build([effect("damage", { boost: "ramp" })], { cost: 1 });
+    const skill = build(
+      [effect("hurt_enemy", { boost: "more_each_time_it_is_used" })],
+      { cost: 1 },
+    );
     const first = useSkill(fightWith(skill), 0);
     const second = useSkill(endTurn(endTurn(first)), 0);
     const dealt = 500 - first.enemy.health;
@@ -188,8 +214,11 @@ describe("wished rules in a fight", () => {
 
   it("heals when the enemy burns", () => {
     const skill = build([
-      effect("burn"),
-      effect("heal", { when: "burn", lasts: "fight" }),
+      effect("burn_enemy"),
+      effect("heal_hero", {
+        when: "each_time_enemy_burns",
+        lasts: "whole_fight",
+      }),
     ]);
     const fight = endTurn(useSkill({ ...fightWith(skill), health: 20 }, 0));
     expect(fight.health).toBeGreaterThan(15);
@@ -199,7 +228,7 @@ describe("wished rules in a fight", () => {
 describe("grantWish", () => {
   it("returns the skill with the model's plan", async () => {
     const result = await grantWish(request, {
-      grant: async () => ({ answer: proposal([effect("damage")]) }),
+      grant: async () => ({ answer: proposal([effect("hurt_enemy")]) }),
     });
     expect(result).toMatchObject({
       plan: "Wolves leave the ice.",

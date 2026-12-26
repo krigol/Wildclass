@@ -6,12 +6,11 @@ import {
 } from "./balance";
 import { describeSkill } from "./describe";
 import {
-  BOOSTS,
   type Boost,
   DRAWBACKS,
   type Drawback,
-  EFFECTS,
   type Effect,
+  type EffectPlan,
   type EffectType,
   InvalidSkillError,
   isHonest,
@@ -24,10 +23,10 @@ import {
   pick,
   readFlavour,
   SHAPES,
+  type Shape,
   type Skill,
   SPELL_CLASSES,
   type SpellClass,
-  TRIGGERS,
   type Trigger,
   text,
   wholeNumber,
@@ -53,6 +52,78 @@ export const MAX_WISH_LENGTH = 200;
 const MAX_TYPES = 3;
 const MAX_PLAN_LENGTH = 200;
 
+const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
+  physical: "weapons, steel, strength",
+  fire: "flames, heat",
+  frost: "ice, cold",
+  storm: "lightning, wind, speed",
+  nature: "plants, beasts, growth",
+  shadow: "darkness, blood, curses",
+  holy: "light, blessings, protection",
+};
+
+/**
+ * The model reads and writes these words instead of the game's own, because a small
+ * model understands "each_time_ally_attacks" much better than "ally".
+ */
+type Word<T extends string> = readonly [value: T, meaning: string];
+type Words<T extends string> = Readonly<Record<string, Word<T>>>;
+
+const EFFECT_WORDS = {
+  hurt_enemy: ["damage", "hits the enemy"],
+  burn_enemy: ["burn", "hurts the enemy a little every turn: fire, poison"],
+  freeze_enemy: ["freeze", "the enemy skips its next move: ice, sleep, stun"],
+  weaken_enemy: ["weaken", "the enemy hits less hard"],
+  curse_enemy: ["curse", "the enemy's own attack hurts the enemy"],
+  break_enemy_armour: ["strip", "destroys the enemy's shield"],
+  double_the_burn: ["stoke", "makes the burn on the enemy twice as strong"],
+  explode_the_burn: ["detonate", "all burn on the enemy explodes at once"],
+  steal_life: ["drain", "hits the enemy and heals the hero by as much"],
+  heal_hero: ["heal", "gives the hero health"],
+  shield_hero: ["shield", "blocks damage: armour, hiding, protection"],
+  keep_shield: ["keep", "the hero's shield stays one more turn"],
+  summon_ally: [
+    "summon",
+    "a creature fights beside the hero: a wolf, skeleton, swarm, tree, pet",
+  ],
+  strengthen_next_attack: ["empower", "the next attack hits harder"],
+  strengthen_all_attacks: ["momentum", "all attacks hit harder from now on"],
+  repeat_last_skill: ["echo", "the skill used before this one happens again"],
+  ready_all_skills: ["refresh", "all other skills can be used again"],
+  give_energy: ["energy", "the hero can use more skills: speed, extra time"],
+} as const satisfies Words<EffectType>;
+
+const WHEN_WORDS = {
+  at_once: ["now", "when the skill is used"],
+  when_ice_breaks: ["thaw", "when a frozen enemy thaws"],
+  each_time_enemy_hits_hero: ["hit", "revenge, thorns, striking back"],
+  each_time_shield_blocks: ["block", "when the hero's shield stops a hit"],
+  each_time_hero_attacks: ["attack", "with every other attack of the hero"],
+  each_time_hero_uses_same_type: [
+    "skill",
+    "with every other skill that shares a type with this one",
+  ],
+  each_time_ally_attacks: ["ally", "when a summoned creature bites or hits"],
+  each_time_enemy_burns: ["burn", "when burn hurts the enemy"],
+  every_turn: ["turn", "at the end of every turn"],
+  two_turns_later: ["bloom", "once, after a delay"],
+} as const satisfies Words<Trigger | "now">;
+
+const BOOST_WORDS = {
+  none: ["none", "always the same"],
+  double_if_enemy_burns: ["burning", ""],
+  triple_if_enemy_frozen: ["frozen", ""],
+  double_if_enemy_nearly_dead: ["finish", ""],
+  double_if_hero_nearly_dead: ["wounded", ""],
+  more_the_less_health_hero_has: ["missing", ""],
+  more_each_time_it_is_used: ["ramp", "grows during the fight"],
+  more_for_each_ally: ["pack", ""],
+  more_for_each_skill_this_turn: ["chain", ""],
+  more_from_hero_shield: ["spend", "uses up the shield to hit harder"],
+  ally_grows_each_turn: ["grow", "only for summon_ally"],
+  extra_healing_becomes_shield: ["overflow", "only for heal_hero"],
+} as const satisfies Words<Boost | "none">;
+
 /** The order matters: the model plans first, and names the skill last. */
 export const WISH_SCHEMA = {
   type: "object",
@@ -73,13 +144,13 @@ export const WISH_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          when: { enum: ["now", ...TRIGGERS] },
-          lasts: { enum: ["short", "fight"] },
-          type: { enum: EFFECTS },
-          boost: { enum: ["none", ...BOOSTS] },
+          when: { enum: Object.keys(WHEN_WORDS) },
+          effect: { enum: Object.keys(EFFECT_WORDS) },
+          boost: { enum: Object.keys(BOOST_WORDS) },
+          lasts: { enum: ["few_turns", "whole_fight"] },
           weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
         },
-        required: ["when", "lasts", "type", "boost", "weight"],
+        required: ["when", "effect", "boost", "lasts", "weight"],
       },
     },
     shape: { enum: SHAPES },
@@ -98,76 +169,134 @@ export const WISH_SCHEMA = {
   ],
 } as const;
 
-const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
-  physical: "weapons, steel, strength",
-  fire: "flames, heat",
-  frost: "ice, cold",
-  storm: "lightning, wind, speed",
-  nature: "plants, beasts, growth",
-  shadow: "darkness, blood, curses",
-  holy: "light, blessings, protection",
-};
-
-const EFFECT_MEANINGS: Readonly<Record<EffectType, string>> = {
-  damage: "hits the enemy",
-  burn: "sets the enemy on fire, which hurts it every turn",
-  freeze: "the enemy skips its next move",
-  shield: "blocks damage until the hero's next turn",
-  heal: "gives the hero health",
-  weaken: "the enemy hits less hard",
-  empower: "the hero's next attack hits harder",
-  summon: "an ally fights for some turns: a wolf, a ghost, a tree, anything",
-  detonate: "all burn on the enemy explodes at once",
-  echo: "repeats the last skill the hero used this turn",
-  energy: "gives energy to use more skills",
-  drain: "hits the enemy and heals the hero by as much",
-  momentum: "all attacks hit harder while the hero keeps attacking",
-  curse: "the enemy's next attack also hurts the enemy",
-  keep: "the hero's shield stays one more turn",
-  strip: "destroys the enemy's shield",
-  stoke: "doubles the burn on the enemy",
-  refresh: "the hero's other skills are ready again",
-};
-
-const TRIGGER_MEANINGS: Readonly<Record<Trigger, string>> = {
-  thaw: "when the frozen enemy thaws, or its ice breaks",
-  hit: "each time the enemy hits the hero",
-  skill: "each time the hero uses another skill of the same types",
-  block: "each time the hero's shield blocks a hit",
-  bloom: "once, two turns later",
-  attack: "each time the hero attacks with another skill",
-  ally: "each time an ally attacks",
-  burn: "each time burning hurts the enemy",
-  turn: "at the end of every turn",
-};
-
-const BOOST_MEANINGS: Readonly<Record<Boost, string>> = {
-  burning: "double if the enemy is burning",
-  frozen: "triple if the enemy is frozen",
-  chain: "once for each skill used this turn",
-  combo: "a little more for each skill used this turn",
-  finish: "double if the enemy is below half health",
-  wounded: "double if the hero is below half health",
-  pack: "once more for each ally",
-  spend: "damage only: uses up the hero's shield to hit harder",
-  grow: "summon only: the ally grows stronger every turn",
-  overflow: "heal only: extra healing becomes shield",
-  ramp: "stronger each time the skill is used in this fight",
-  missing: "stronger the less health the hero has",
-};
+/** Turns the model's word into the game's own. */
+function fromWord<T extends string>(
+  words: Words<T>,
+  value: unknown,
+  field: string,
+): T {
+  return (words[pick(value, Object.keys(words), field)] as Word<T>)[0];
+}
 
 const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
   health: "the hero pays health for more power",
   once: "works once per fight, but much stronger",
 };
 
-function meanings<T extends string>(
+function meanings(
   title: string,
-  text: Readonly<Record<T, string>>,
+  words: Readonly<Record<string, Word<string> | string>>,
 ): string[] {
-  const entries = Object.entries<string>(text);
-  return [title, ...entries.map(([word, meaning]) => `- ${word}: ${meaning}`)];
+  const lines = Object.entries(words).map(([word, about]) => {
+    const meaning = typeof about === "string" ? about : about[1];
+    return meaning ? `- ${word}: ${meaning}` : `- ${word}`;
+  });
+  return [title, ...lines];
 }
+
+interface ExampleEffect {
+  readonly when: keyof typeof WHEN_WORDS;
+  readonly effect: keyof typeof EFFECT_WORDS;
+  readonly boost?: keyof typeof BOOST_WORDS;
+  readonly lasts?: "whole_fight";
+}
+
+/** Shows the model that a wish can need one effect or several, and how they join. */
+function example(
+  wish: string,
+  plan: string,
+  types: readonly SpellClass[],
+  effects: readonly ExampleEffect[],
+  [shape, name, flavour]: readonly [Shape, string, string],
+  { cost = 2, drawback = "none" }: { cost?: number; drawback?: string } = {},
+): string[] {
+  const answer = {
+    plan,
+    types,
+    cost,
+    drawback,
+    effects: effects.map(({ when, effect, boost = "none", lasts }) => ({
+      when,
+      effect,
+      boost,
+      lasts: lasts ?? "few_turns",
+      weight: 2,
+    })),
+    shape,
+    name,
+    flavour,
+  };
+  return [`Wish: ${JSON.stringify(wish)}`, JSON.stringify(answer), ""];
+}
+
+const WISH_EXAMPLES = [
+  ...example(
+    "my ghosts should steal life for me",
+    "Summon a ghost. Each time an ally attacks, steal life.",
+    ["shadow"],
+    [
+      { when: "at_once", effect: "summon_ally" },
+      { when: "each_time_ally_attacks", effect: "steal_life" },
+    ],
+    [
+      "summon",
+      "Choir of the Hungry",
+      "Pale hands reach out of the mist and come back glowing.",
+    ],
+  ),
+  ...example(
+    "thorns on my armour",
+    "Each time the enemy hits the hero, hurt the enemy, for the whole fight.",
+    ["nature", "physical"],
+    [
+      {
+        when: "each_time_enemy_hits_hero",
+        effect: "hurt_enemy",
+        lasts: "whole_fight",
+      },
+    ],
+    ["shield", "Bramble Mail", "Black thorns curl out between steel plates."],
+  ),
+  ...example(
+    "a punch that hurts more when I'm angry and wounded",
+    "Hurt the enemy, with more damage the less health the hero has.",
+    ["physical"],
+    [
+      {
+        when: "at_once",
+        effect: "hurt_enemy",
+        boost: "more_the_less_health_hero_has",
+      },
+    ],
+    ["slash", "Red Knuckles", "A bloodied fist swings out of the dust."],
+    { cost: 1 },
+  ),
+  ...example(
+    "cover him in snow until he sleeps, then wake him with a bang",
+    "Freeze the enemy. When the ice breaks, hurt the enemy.",
+    ["frost", "storm"],
+    [
+      { when: "at_once", effect: "freeze_enemy" },
+      { when: "when_ice_breaks", effect: "hurt_enemy" },
+    ],
+    ["rain", "Rude Awakening", "Soft snow piles up, then a thunderclap."],
+  ),
+  ...example(
+    "a deal with the devil: one huge heal, but only once",
+    "Heal the hero a lot, once per fight.",
+    ["shadow"],
+    [{ when: "at_once", effect: "heal_hero" }],
+    ["burst", "The Devil's Loan", "A smiling shadow signs in red."],
+    { cost: 3, drawback: "once" },
+  ),
+  ...example(
+    "a clock that gives me more time every turn",
+    "At the end of every turn, give energy for the next turn.",
+    ["storm"],
+    [{ when: "every_turn", effect: "give_energy" }],
+    ["burst", "Stolen Minutes", "Brass hands spin backwards in blue sparks."],
+  ),
+];
 
 /** The rules come first and never change, so Ollama can reuse its work on them. */
 export function wishPrompt({
@@ -183,42 +312,38 @@ export function wishPrompt({
   return [
     "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.",
     "",
-    ...meanings("Types, one to three:", TYPE_MEANINGS),
+    ...meanings("types, one to three:", TYPE_MEANINGS),
     "",
-    ...meanings("Effects, one to three:", EFFECT_MEANINGS),
+    ...meanings("effect:", EFFECT_WORDS),
     "",
-    "When each effect happens:",
-    "- now: at once, when the skill is used",
-    ...meanings("", TRIGGER_MEANINGS).slice(1),
+    ...meanings("when:", WHEN_WORDS),
     "",
-    ...meanings("Boost of each effect, or none:", BOOST_MEANINGS),
+    ...meanings("boost:", BOOST_WORDS),
     "",
-    ...meanings("Drawback, or none:", DRAWBACK_MEANINGS),
+    ...meanings("drawback, or none:", DRAWBACK_MEANINGS),
     "",
     "Answer with JSON:",
-    "- plan: one short sentence that says how the skill fulfils the wish with these rules.",
+    "- plan: first say in one short sentence what happens and when, using the words above. Every effect must come from the plan.",
     "- types: the types that fit the wish, the most important one first.",
     "- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.",
     "- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.",
-    "- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.",
-    "- shape: how it looks.",
+    "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. weight is 1 to 3 for its importance.",
+    "- shape: how it looks: bolt, beam, burst, rain, slash, shield or summon. summon is only for creatures.",
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
-    "- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.",
+    "- flavour: one short sentence, at most 15 words, on what the player sees. It shows the things the wish names. No numbers and no rules.",
     "",
-    'Example wish: "my ghosts should steal life for me"',
-    '{"plan":"Each time an ally attacks, the hero drains life.","types":["shadow"],"cost":2,"drawback":"none","effects":[{"when":"now","lasts":"short","type":"summon","boost":"none","weight":2},{"when":"ally","lasts":"short","type":"drain","boost":"none","weight":3}],"shape":"summon","name":"Choir of the Hungry","flavour":"Pale hands reach out of the mist and come back glowing."}',
-    "",
+    ...WISH_EXAMPLES,
     "The hero's skills:",
     ...known,
     ...(lastFight ? ["", `The last fight: ${lastFight}`] : []),
     "",
-    `The wish: ${JSON.stringify(wish)}`,
+    `Wish: ${JSON.stringify(wish)}`,
   ].join("\n");
 }
 
 /** Effects that belong to certain types. A wish for one brings the type with it. */
 const OWNERS: Readonly<Partial<Record<EffectType, readonly SpellClass[]>>> = {
-  burn: ["fire"],
+  burn: ["fire", "nature", "shadow"], // Poison burns too.
   detonate: ["fire"],
   stoke: ["fire"],
   freeze: ["frost"],
@@ -278,6 +403,9 @@ function allowedTrigger(
     return undefined;
   }
   if (type === "freeze" && when === "thaw") return undefined;
+  // It would wait for what it brings itself.
+  if (type === "summon" && when === "ally") return undefined;
+  if (type === "burn" && when === "burn") return undefined;
   // A shield gained after the enemy's hit would be gone before the next one.
   if (type === "shield" && ["hit", "block", "thaw", "burn"].includes(when)) {
     return "turn";
@@ -304,22 +432,21 @@ function readEffects(value: unknown): WeightedEffect[] {
   }
   const effects = value.map((effect: unknown): WeightedEffect => {
     if (!isRecord(effect)) throw new InvalidSkillError("Invalid effect");
-    const type = pick(effect.type, EFFECTS, "effect");
-    const wanted =
-      effect.when === "now"
-        ? undefined
-        : pick(effect.when, TRIGGERS, "trigger");
-    const when = allowedTrigger(type, wanted);
-    const boost =
-      effect.boost === "none" ? undefined : pick(effect.boost, BOOSTS, "boost");
+    const type = fromWord<EffectType>(EFFECT_WORDS, effect.effect, "effect");
+    const wanted = fromWord<Trigger | "now">(WHEN_WORDS, effect.when, "time");
+    const boost = fromWord<Boost | "none">(BOOST_WORDS, effect.boost, "boost");
+    const when = allowedTrigger(type, wanted === "now" ? undefined : wanted);
     const lasts =
-      effect.lasts === "fight" && when && !ONCE.has(when) && type !== "freeze";
+      effect.lasts === "whole_fight" &&
+      when &&
+      !ONCE.has(when) &&
+      type !== "freeze";
     return {
       type,
       weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
       core: true,
       ...(when ? { when } : {}),
-      ...(boost && allowedBoost(type, boost) ? { boost } : {}),
+      ...(boost !== "none" && allowedBoost(type, boost) ? { boost } : {}),
       ...(lasts ? { lasts: "fight" as const } : {}),
     };
   });
@@ -327,6 +454,42 @@ function readEffects(value: unknown): WeightedEffect[] {
   return effects.filter(
     (_, index) => keys.indexOf(keys[index] ?? "") === index,
   );
+}
+
+/** What has to be there before an effect can do anything. */
+function setupFor({
+  type,
+  when,
+  boost,
+}: WeightedEffect): EffectType | undefined {
+  if (when === "thaw" || boost === "frozen") return "freeze";
+  if (when === "ally" || boost === "pack") return "summon";
+  if (when === "burn" || boost === "burning") return "burn";
+  if (type === "stoke" || type === "detonate") return "burn";
+  if (when === "block" || boost === "spend") return "shield";
+  return undefined;
+}
+
+/**
+ * Adds what the wish silently relies on, such as the ice that has to break. If the
+ * hero already has a skill for that, the wish builds on it instead.
+ */
+function withSetup(
+  effects: readonly WeightedEffect[],
+  skills: readonly Skill[],
+): WeightedEffect[] {
+  const setups = effects.flatMap((effect): WeightedEffect[] => {
+    const type = setupFor(effect);
+    const isThere = (list: readonly EffectPlan[]) =>
+      list.some((other) => other.type === type);
+    return !type ||
+      isThere(effects) ||
+      skills.some((skill) => isThere(skill.effects))
+      ? []
+      : [{ type, weight: 1, core: true }];
+  });
+  const [setup] = setups;
+  return setup ? [setup, ...effects].slice(0, MAX_EFFECTS) : [...effects];
 }
 
 interface Priced {
@@ -375,7 +538,7 @@ export function buildWish(
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
-  const wanted = readEffects(proposal.effects);
+  const wanted = withSetup(readEffects(proposal.effects), skills);
   const asked =
     proposal.drawback === "none"
       ? undefined
