@@ -24,7 +24,7 @@ export const STARTING_SKILLS = 2;
 /** A new skill replaces an old one once the hero knows this many. */
 export const MAX_SKILLS = 6;
 /** The experience needed for each level after the first. */
-const LEVELS_AT = [1, 2, 3, 5, 7] as const;
+export const LEVELS_AT = [1, 2, 3, 5, 7] as const;
 export const MAX_LEVEL = LEVELS_AT.length + 1;
 
 /** Shares of full health. */
@@ -192,7 +192,8 @@ export function train(run: Run, index: number): Run {
   };
 }
 
-function levelFor(experience: number): number {
+/** The level that this much experience is enough for. */
+export function levelFor(experience: number): number {
   return 1 + LEVELS_AT.filter((needed) => experience >= needed).length;
 }
 
@@ -201,7 +202,10 @@ export function canLevelUp({ hero, experience }: Run): boolean {
 }
 
 /** Experience still needed for the next level, or undefined at the last one. */
-export function experienceLeft({ hero, experience }: Run): number | undefined {
+export function experienceLeft({
+  hero,
+  experience,
+}: Pick<Run, "hero" | "experience">): number | undefined {
   const needed = LEVELS_AT[hero.level - 1];
   return needed === undefined ? undefined : Math.max(0, needed - experience);
 }

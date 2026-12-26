@@ -7,12 +7,14 @@ import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
+import { experienceBar } from "./experienceView";
 import { feedbackUrl, runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear } from "./forge";
 import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
 import { ollamaModel, warmUp } from "./ollama";
+import { EXPERIENCE } from "./path";
 import { pathView } from "./pathView";
 import { restView, trainingView } from "./restView";
 import {
@@ -141,9 +143,9 @@ function showStart(picked: readonly SpellClass[] = []): void {
   );
 }
 
-function showPath(run: Run, news: readonly string[] = []): void {
+function showPath(run: Run, news: readonly string[] = [], gained = 0): void {
   showLog(news);
-  show(...pathView(run, (index) => showStop(travel(run, index))));
+  show(...pathView(run, gained, (index) => showStop(travel(run, index))));
 }
 
 function showStop(run: Run): void {
@@ -156,13 +158,14 @@ function showStop(run: Run): void {
     case "event": {
       const event = EVENTS[stop.event];
       show(
+        experienceBar(run),
         ...eventView(event, run.hero, (choice) => {
           const result = rollResult(choice, Math.random);
           const after = applyResult(run, result);
           const news = whatChanged(run, after);
           story.push(stopLine(run, `${event.title}, ${choice.label}`, news));
           if (result.training) showTraining(after, news);
-          else continueRun(after, news);
+          else continueRun(after, news, after.experience - run.experience);
         }),
       );
       return;
@@ -217,10 +220,13 @@ function whatChanged(before: Run, after: Run): string[] {
   ];
 }
 
-/** Level-ups come first, then the path. */
-function continueRun(run: Run, news: readonly string[]): void {
+/**
+ * Level-ups come first, then the path. The path only shows the experience just
+ * gained when there was no level-up, because a level-up already celebrates it.
+ */
+function continueRun(run: Run, news: readonly string[], gained = 0): void {
   if (canLevelUp(run)) void showLevelUp(run, news);
-  else showPath(run, news);
+  else showPath(run, news, gained);
 }
 
 function showFight(run: Run, fight: Fight): void {
@@ -234,8 +240,9 @@ function showFight(run: Run, fight: Fight): void {
     const finished = finishFight(run, fight);
     const left = { ...run, hero: { ...run.hero, health: fight.health } };
     const news = [...fight.log, ...whatChanged(left, finished)];
-    if (dropsGear(finished)) void showDrop(finished, fight, news);
-    else continueRun(finished, news);
+    const gained = finished.experience - run.experience;
+    if (dropsGear(finished)) void showDrop(finished, fight, news, gained);
+    else continueRun(finished, news, gained);
     return;
   }
   if (aiReady) wakeAi();
@@ -247,8 +254,9 @@ function showFight(run: Run, fight: Fight): void {
       hero: slimeLook(run.hero.level, run.usage),
     });
   }
+  const offered = stop ? EXPERIENCE[stop.place] : 0;
   show(
-    ...fightView(fight, scene.element, {
+    ...fightView(fight, scene.element, experienceBar(run, { offered }), {
       onUse: (index) => showFight(run, useSkill(fight, index)),
       onEndTurn: () => showFight(run, endTurn(fight)),
     }),
@@ -275,6 +283,7 @@ async function showDrop(
   run: Run,
   fight: Fight,
   news: readonly string[],
+  gained: number,
 ): Promise<void> {
   const stop = currentStop(run);
   if (!stop || !("enemy" in stop)) return;
@@ -311,7 +320,7 @@ async function showDrop(
       const after = swallow(run, gear);
       show(
         ...eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
-          continueRun(after, news),
+          continueRun(after, news, gained),
         ),
       );
     }),

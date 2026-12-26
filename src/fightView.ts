@@ -66,11 +66,16 @@ function enemyPanel(fight: Fight): HTMLElement {
   );
 }
 
-function heroPanel(fight: Fight): HTMLElement {
+function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
   return create(
     "section",
     "panel hero",
-    create("h2", "", `You, level ${fight.level}`),
+    create(
+      "div",
+      "hero-title",
+      create("h2", "", `You, level ${fight.level}`),
+      experience,
+    ),
     healthBar("Your hero", fight.health, maxHealth(fight)),
     create(
       "div",
@@ -182,6 +187,7 @@ function skillSlot(
 export function fightView(
   fight: Fight,
   scene: HTMLElement,
+  experience: HTMLElement,
   { onUse, onEndTurn }: FightActions,
 ): HTMLElement[] {
   const slots = fight.skills.map((skill, index) =>
@@ -190,7 +196,7 @@ export function fightView(
   const end = button("End turn", onEndTurn);
   end.dataset.key = "end-turn";
   return [
-    create("div", "sides", heroPanel(fight), enemyPanel(fight)),
+    create("div", "sides", heroPanel(fight, experience), enemyPanel(fight)),
     scene,
     create(
       "div",
