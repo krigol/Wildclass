@@ -40,6 +40,19 @@ describe("a path", () => {
     }
   });
 
+  it("counts the route that gives the least experience", () => {
+    const fork = [
+      [{ place: "fight", next: [0, 1] }],
+      [
+        { place: "elite", next: [0] },
+        { place: "event", next: [0] },
+      ],
+      [{ place: "boss", next: [] }],
+    ] as const;
+    // A fight and an event give 1. A fight and an elite would give 3.
+    expect(leastExperience(fork)).toBe(1);
+  });
+
   it("always has elites, a rest and events to choose from", () => {
     for (const path of paths) {
       const middle = placesIn(path.slice(2, -2));
