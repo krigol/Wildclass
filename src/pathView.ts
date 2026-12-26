@@ -7,6 +7,7 @@ import { campfire, signpost } from "./art/map/signs";
 import { drawSlime } from "./art/slime/slime";
 import { button, create } from "./dom";
 import { ENEMIES } from "./enemies";
+import { experienceBar } from "./experienceView";
 import { maxHealth } from "./fight";
 import {
   keyOf,
@@ -19,7 +20,7 @@ import {
   stillPossible,
 } from "./mapLayout";
 import type { Path, Stop } from "./path";
-import { experienceLeft, nextStops, type Position, type Run } from "./run";
+import { nextStops, type Position, type Run } from "./run";
 import { slimeLook } from "./slimeLook";
 
 const PLACES: Readonly<Record<Stop["place"], string>> = {
@@ -157,16 +158,13 @@ function heroOn(map: HTMLElement, run: Run, at: Point): void {
   );
 }
 
-function describeExperience(run: Run): string {
-  const left = experienceLeft(run);
-  return left === undefined
-    ? "You are at the highest level of this act"
-    : `${left} more experience for level ${run.hero.level + 1}`;
-}
-
-/** The whole map, with a button for every stop that the hero can reach now. */
+/**
+ * The whole map, with a button for every stop that the hero can reach now. Above
+ * it is the way to the next level, with the experience that was just gained.
+ */
 export function pathView(
   run: Run,
+  gained: number,
   onTravel: (index: number) => void,
 ): HTMLElement[] {
   const { hero, path, route } = run;
@@ -217,9 +215,14 @@ export function pathView(
   });
   return [
     create(
-      "p",
-      "energy",
-      `Level ${hero.level} · ${hero.health} of ${maxHealth(hero.level)} health · ${describeExperience(run)}`,
+      "div",
+      "path-status",
+      create(
+        "span",
+        "energy",
+        `Level ${hero.level} · ${hero.health} of ${maxHealth(hero.level)} health`,
+      ),
+      experienceBar(run, { gained }),
     ),
     scroller,
     create(
