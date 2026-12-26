@@ -1,18 +1,13 @@
 import type { Gear } from "../gear";
 import type { SpellClass } from "../skill";
-import {
-  type Context,
-  fillCircle,
-  isolated,
-  mix,
-  type Point,
-  scatter,
-} from "./draw";
+import { type Context, fillCircle, isolated, mix, type Point } from "./draw";
 import { drawSign } from "./skillIcon";
 import type { SlimeLook } from "./slime/slime";
 import {
   between,
   drawLight,
+  drawNote,
+  drawSparks,
   eased,
   type Moment,
   type MomentStage,
@@ -26,9 +21,6 @@ const FLIES = 0.7;
 const GULP = 1.35;
 const GROWS = 2.2;
 const SECONDS = 3.2;
-
-/** How many bits of light fly out when the slime swallows. */
-const SPARKS = 22;
 
 /** A piece of gear: the signs of its types in a glowing drop. */
 export function drawGear(
@@ -68,48 +60,6 @@ export function drawGear(
     );
     context.fillStyle = "rgba(255,255,255,.6)";
     context.fill();
-  });
-}
-
-function drawSparks(
-  { context, mouth, size }: MomentStage,
-  light: string,
-  since: number,
-): void {
-  const age = since / 0.9;
-  if (age <= 0 || age >= 1) return;
-  for (let index = 0; index < SPARKS; index++) {
-    const angle = scatter(index) * Math.PI * 2;
-    const distance = size * mix(0.1, 0.6, scatter(index + 50)) * Math.sqrt(age);
-    const spark: Point = [
-      mouth[0] + Math.cos(angle) * distance,
-      mouth[1] + Math.sin(angle) * distance * 0.8 + age * age * size * 0.2,
-    ];
-    const radius = size * 0.022 * (1 - age);
-    fillCircle(context, spark, radius, `rgba(${light},${1 - age})`);
-  }
-}
-
-function drawHealth(
-  { context, head: [x, top], size }: MomentStage,
-  health: number,
-  at: number,
-): void {
-  const share = between(at, GROWS, SECONDS);
-  if (share === 0) return;
-  isolated(context, () => {
-    context.globalAlpha = Math.min(1, share * 4);
-    context.font = `700 ${size * 0.075}px system-ui, sans-serif`;
-    context.textAlign = "center";
-    context.lineJoin = "round";
-    context.lineWidth = size * 0.018;
-    context.strokeStyle = "#14172a";
-    context.fillStyle = "#8ff0a0";
-    const text = `+${health} full health`;
-    // A slime of rank 3 reaches almost to the top of the picture.
-    const y = Math.max(size * 0.1, top - size * (0.1 + 0.08 * eased(share)));
-    context.strokeText(text, x, y);
-    context.fillText(text, x, y);
   });
 }
 
@@ -175,8 +125,12 @@ export function eatingMoment(gear: Gear, look: SlimeLook): Moment {
     },
     inFront: (stage, at) => {
       drawPiece(stage, gear, at);
-      drawSparks(stage, light, at - GULP);
-      drawHealth(stage, gear.health, at);
+      drawSparks(stage, stage.mouth, light, at - GULP);
+      drawNote(
+        stage,
+        `+${gear.health} full health`,
+        between(at, GROWS, SECONDS),
+      );
     },
   });
 }

@@ -1,6 +1,15 @@
 import { create } from "../dom";
 import type { SpellClass } from "../skill";
-import { type Context, fillCircle, isolated, type Point, radial } from "./draw";
+import {
+  type Context,
+  fillCircle,
+  isolated,
+  mix,
+  type Point,
+  radial,
+  scatter,
+  TURN,
+} from "./draw";
 import { type ImageName, imageOf, loadImages } from "./images";
 import {
   drawSlime,
@@ -75,6 +84,8 @@ const GROUND = 0.87;
 /** A slime of rank 3 is about three quarters of this, and rank 1 half as tall. */
 const SLIME_SIZE = 0.92;
 
+const SPARK_SECONDS = 0.9;
+
 /** The share of the way from one time to another, from 0 to 1. */
 export function between(at: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (at - from) / (to - from)));
@@ -125,6 +136,50 @@ export function drawLight(
       [1, `rgba(${light},0)`],
     ]),
   );
+}
+
+/** Bits of light that fly out from a point. `since` is in seconds. */
+export function drawSparks(
+  { context, size }: MomentStage,
+  [x, y]: Point,
+  light: string,
+  since: number,
+  count = 22,
+): void {
+  const age = since / SPARK_SECONDS;
+  if (age <= 0 || age >= 1) return;
+  for (let index = 0; index < count; index++) {
+    const angle = scatter(index) * TURN;
+    const distance = size * mix(0.1, 0.6, scatter(index + 50)) * Math.sqrt(age);
+    const spark: Point = [
+      x + Math.cos(angle) * distance,
+      y + Math.sin(angle) * distance * 0.8 + age * age * size * 0.2,
+    ];
+    const radius = size * 0.022 * (1 - age);
+    fillCircle(context, spark, radius, `rgba(${light},${1 - age})`);
+  }
+}
+
+/** Green text that rises above the slime. `share` goes from 0 to 1, and it stays. */
+export function drawNote(
+  { context, head: [x, top], size }: MomentStage,
+  text: string,
+  share: number,
+): void {
+  if (share <= 0) return;
+  isolated(context, () => {
+    context.globalAlpha = Math.min(1, share * 4);
+    context.font = `700 ${size * 0.075}px system-ui, sans-serif`;
+    context.textAlign = "center";
+    context.lineJoin = "round";
+    context.lineWidth = size * 0.018;
+    context.strokeStyle = "#14172a";
+    context.fillStyle = "#8ff0a0";
+    // A slime of rank 3 reaches almost to the top of the picture.
+    const y = Math.max(size * 0.1, top - size * (0.1 + 0.08 * eased(share)));
+    context.strokeText(text, x, y);
+    context.fillText(text, x, y);
+  });
 }
 
 function drawMoment(
