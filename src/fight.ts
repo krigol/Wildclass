@@ -474,9 +474,12 @@ function addMixBonus(fight: Fight, skill: Skill, bonus: number): Fight {
   if (bonus === 0 || fight.outcome !== "fighting") return fight;
   const type = mixBonusType(skill);
   // Plain damage, because an attack would use up empower.
-  return type === "damage"
-    ? hitEnemy(fight, bonus, MIXING)
-    : applyEffect(fight, { type, amount: bonus }, MIXING, fight);
+  if (type === "damage") return hitEnemy(fight, bonus, MIXING);
+  if (type === "heal") {
+    const overflows = skill.effects.some(({ boost }) => boost === "overflow");
+    return heal(fight, bonus, MIXING, overflows);
+  }
+  return applyEffect(fight, { type, amount: bonus }, MIXING, fight);
 }
 
 export function useSkill(fight: Fight, index: number): Fight {

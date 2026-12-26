@@ -648,6 +648,12 @@ describe("mixing types", () => {
     expect(next).toMatchObject({ health: 10 + 5 + 3, enemy: fight.enemy });
   });
 
+  it("turns extra healing into shield when the skill does", () => {
+    const effects: Effect[] = [{ type: "heal", amount: 5, boost: "overflow" }];
+    const fight = useSkill(fightWith([fire, { ...frost, effects }]), 0);
+    expect(useSkill(fight, 1).shield).toBe(5 + 3);
+  });
+
   it("heals right away with a skill that heals later", () => {
     const effects: Effect[] = [{ type: "heal", amount: 5, when: "bloom" }];
     const fight = useSkill(fightWith([fire, { ...frost, effects }]), 0);

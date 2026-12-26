@@ -91,7 +91,7 @@ function useLabel(fight: Fight, index: number): string {
   const skill = fight.skills[index];
   const bonus = skill ? mixBonus(fight, skill) : 0;
   return skill && bonus > 0
-    ? `Use, +${bonus} ${BONUS_NAMES[mixBonusType(skill)]} for mixing types`
+    ? `Use, +${bonus} ${BONUS_NAMES[mixBonusType(skill)]} for mixing`
     : "Use";
 }
 
