@@ -22,6 +22,8 @@ export interface TimedSkill extends SkillTiming {
   readonly level: number;
   /** False if the answer couldn't be used, so the player got a hand-made skill. */
   readonly used: boolean;
+  /** Why the answer couldn't be used. */
+  readonly problem?: string;
 }
 
 export function inSeconds(ms: number): string {
@@ -54,11 +56,11 @@ export function timingReport(skills: readonly TimedSkill[]): string[] {
   }
   const levelUps = [...waits.values()];
   return [
-    `Each skill: ${inSeconds(average(times))} on average, ${inSeconds(Math.max(...times))} at most.`,
-    `Each level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
+    `AI time per skill: ${inSeconds(average(times))} on average, ${inSeconds(Math.max(...times))} at most.`,
+    `AI time per level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
     ...skills.map(
       (skill) =>
-        `Level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : ", but the answer wasn't usable"}`,
+        `AI time at level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : `, but the answer wasn't usable${skill.problem ? `. ${skill.problem}` : ""}`}`,
     ),
   ];
 }

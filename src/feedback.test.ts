@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type FinishedRun, feedbackUrl, runReport } from "./feedback";
 import {
-  MAX_LEVEL,
-  MAX_SKILLS,
-  nextStops,
-  startRun,
-  startStopFight,
-  travel,
-} from "./run";
-import { MAX_EFFECTS, MAX_NAME_LENGTH, type Skill } from "./skill";
+  type FinishedRun,
+  feedbackUrl,
+  MAX_URL_LENGTH,
+  runReport,
+} from "./feedback";
+import { startRun, startStopFight, travel } from "./run";
 
 const run = travel(
   startRun(["physical", "frost"], () => 0),
@@ -20,6 +17,7 @@ const lost: FinishedRun = {
   fight: { ...fight, outcome: "lost", health: 0 },
   aiReady: false,
   timedSkills: [],
+  story: ["1 Fight: a line"],
   version: "abc1234",
 };
 const [strike, iceSpike] = run.hero.skills;
@@ -27,12 +25,12 @@ if (!strike || !iceSpike) throw new Error("The hero starts with two skills");
 
 describe("the run report", () => {
   it("says how the run ended and with what", () => {
-    const lines = runReport(lost).split("\n");
+    const lines = runReport(lost);
     expect(lines[0]).toBe(
       `Result: Lost to ${fight.enemy.kind.name} in step 1 of ${run.path.length}, with ${fight.enemy.health} enemy health left`,
     );
     expect(lines).toContain("Level: 1");
-    expect(lines).toContain("Path: fight");
+    expect(lines).toContain("1 Fight: a line");
     expect(lines).toContain("AI: not used");
     expect(lines).toContain("Version: abc1234");
     expect(lines.filter((line) => line.startsWith("Skill: "))).toHaveLength(2);
@@ -40,8 +38,8 @@ describe("the run report", () => {
 
   it("says how much health was left after a win", () => {
     const won = { ...lost, fight: { ...fight, outcome: "won", health: 12 } };
-    expect(runReport(won as FinishedRun)).toContain(
-      `Won against ${fight.enemy.kind.name} with 12 health left`,
+    expect(runReport(won as FinishedRun)[0]).toBe(
+      `Result: Won against ${fight.enemy.kind.name} with 12 health left`,
     );
   });
 
@@ -58,7 +56,7 @@ describe("the run report", () => {
         { name: "Frozen Echo", level: 2, ms: 2000, used: true },
         { name: "Twist", level: 2, ms: 3000, used: false },
       ],
-    });
+    }).join("\n");
     expect(report).toContain(
       `${strike.name} (Physical, 1 energy, no cooldown, trained)`,
     );
@@ -66,6 +64,7 @@ describe("the run report", () => {
       `${iceSpike.name} (Frost, 1 energy, no cooldown, by AI)`,
     );
     expect(report).toContain("AI: 1 of 2 answers were usable");
+    expect(report).toContain("AI time at level 2, Frozen Echo: 2.0 s");
   });
 
   it("tells a connected AI that was never asked from no AI", () => {
@@ -75,41 +74,39 @@ describe("the run report", () => {
   });
 });
 
+/** What the form shows for this link. */
+function filledIn(url: string): string {
+  return new URL(url).searchParams.get("entry.1426187698") ?? "";
+}
+
 describe("the feedback link", () => {
-  it("fills in the run, whatever a skill is called", () => {
-    const skills = [{ ...strike, name: "Fire & Ice = 100%? #1 лед" }];
-    const odd = { ...lost, run: { ...run, hero: { ...run.hero, skills } } };
-    const url = new URL(feedbackUrl(odd));
-    expect(url.origin).toBe("https://docs.google.com");
-    expect(url.searchParams.get("entry.1426187698")).toBe(runReport(odd));
+  it("fills in the report, whatever a skill is called", () => {
+    const skills = [{ ...strike, name: "Fire & Ice + 100%? #1: лед" }];
+    const report = runReport({
+      ...lost,
+      run: { ...run, hero: { ...run.hero, skills } },
+    });
+    const url = feedbackUrl(report);
+    expect(new URL(url).origin).toBe("https://docs.google.com");
+    expect(filledIn(url)).toBe(report.join("\n"));
   });
 
-  it("stays short enough to open after the longest run", () => {
-    const skill: Skill = {
-      ...strike,
-      name: "W".repeat(MAX_NAME_LENGTH),
-      types: ["physical", "nature", "shadow"],
-      drawback: "health",
-      byAi: true,
-      trained: true,
-      effects: Array.from({ length: MAX_EFFECTS }, () => ({
-        type: "damage",
-        amount: 10,
-        when: "skill",
-        boost: "combo",
-      })),
-    };
-    let last = startRun(["physical", "frost"], () => 0);
-    while (last.route.length < last.path.length) {
-      last = travel(last, nextStops(last)[0]?.index ?? 0);
-    }
-    const skills = Array.from({ length: MAX_SKILLS }, () => skill);
-    const long = {
-      ...lost,
-      run: { ...last, hero: { ...last.hero, level: MAX_LEVEL, skills } },
-      version: "a".repeat(40),
-    };
-    // The form was tried with 7,500 characters.
-    expect(feedbackUrl(long).length).toBeLessThan(7500);
+  it("survives half an emoji in the AI's text", () => {
+    expect(filledIn(feedbackUrl(["Ember \ud83d", "Whole 🔥"]))).toBe(
+      "Ember \ufffd\nWhole 🔥",
+    );
+  });
+
+  it("drops the last lines when Google would refuse the link", () => {
+    const report = Array.from(
+      { length: 200 },
+      (_, line) => `${line} ${"é".repeat(40)}`,
+    );
+    const url = feedbackUrl(report);
+    expect(url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
+    const lines = filledIn(url).split("\n");
+    expect(lines.pop()).toContain("didn't fit");
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines).toEqual(report.slice(0, lines.length));
   });
 });
