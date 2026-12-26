@@ -35,7 +35,10 @@ export function seedOf(path: Path): number {
   return seed;
 }
 
-/** The middle of a stop. A bit uneven, as if a hand had placed it. */
+/**
+ * The middle of a stop. A bit uneven, as if a hand had placed it. Only the height
+ * varies, because long names fill the whole width of a step.
+ */
 export function middleOf(
   path: Path,
   { step, index }: Position,
@@ -43,17 +46,13 @@ export function middleOf(
 ): Point {
   if (step === path.length - 1) return BOSS;
   const count = path[step]?.length ?? 1;
-  const nudge = (roll: number) =>
-    scatter(seed + step * 7.3 + index * 31.7 + roll) - 0.5;
+  const nudge = scatter(seed + step * 7.3 + index * 31.7) - 0.5;
   const gap = count === 3 ? 172 : 216;
   // Neighbours sit higher and lower in turn, which leaves room for the roads.
   const side = step % 2 === 0 ? -1 : 1;
   const wave = { 1: 0, 2: 34, 3: 14 }[count] ?? 0;
   const y = MIDDLE + (index - (count - 1) / 2) * gap + side * wave;
-  return [
-    FIRST_STEP + step * STEP_WIDTH + nudge(1) * 16,
-    Math.min(LOWEST, y + nudge(2) * 26),
-  ];
+  return [FIRST_STEP + step * STEP_WIDTH, Math.min(LOWEST, y + nudge * 26)];
 }
 
 /** The space that a road leaves free around its ends. */

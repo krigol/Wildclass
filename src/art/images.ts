@@ -55,7 +55,11 @@ let loading: Promise<unknown> | undefined;
 export async function loadImages(): Promise<void> {
   loading ??= Promise.all(
     Object.entries(urls).map(([path, url]) => load(path, url)),
-  );
+  ).catch((error: unknown) => {
+    // The next call tries again, because the network may be back by then.
+    loading = undefined;
+    throw error;
+  });
   await loading;
 }
 

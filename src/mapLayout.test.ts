@@ -9,6 +9,9 @@ import {
 } from "./mapLayout";
 import { nextStops, type Run, startRun, travel } from "./run";
 
+/** The width of "Thornhide Wolf" on the map, in the font size of the style sheet. */
+const LONGEST_NAME = 100;
+
 /** Random numbers that are the same in every test run. */
 function seeded(seed: number): () => number {
   let state = seed;
@@ -39,7 +42,7 @@ describe("the map", () => {
         expect(y).toBeGreaterThan(100);
         expect(y).toBeLessThan(MAP_HEIGHT - 140);
         for (const [otherX, otherY] of stops.slice(at + 1)) {
-          const isBeside = Math.abs(otherX - x) >= 80;
+          const isBeside = Math.abs(otherX - x) >= LONGEST_NAME;
           expect(isBeside || Math.abs(otherY - y) >= 120).toBe(true);
         }
       });
