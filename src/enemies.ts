@@ -1,3 +1,4 @@
+import { CASTLE_ENEMIES } from "./enemies/castle";
 import { FOREST_ENEMIES } from "./enemies/forest";
 import { MINE_ENEMIES } from "./enemies/mines";
 
@@ -20,6 +21,8 @@ export interface EnemyMove {
   readonly ailment?: { readonly name: AilmentName; readonly amount: number };
   /** Whether it makes the hero's attacks weaker for a while. */
   readonly saps?: boolean;
+  /** Whether the hero's shield doesn't help against it. */
+  readonly pierces?: boolean;
   /** Added to the enemy's attacks for the rest of the fight. */
   readonly grows?: number;
   /** Energy that the hero misses next turn, if the attack gets through the shield. */
@@ -35,6 +38,8 @@ export interface EnemyKind {
   readonly moves: Moves;
   /** Whether its shield stays until something breaks it. */
   readonly hardShell?: boolean;
+  /** The share of its health that it stands up with after its first fall. */
+  readonly rises?: number;
   /** What it does instead once it is below half health. */
   readonly secondPhase?: {
     /** Says what happens when it begins. */
@@ -59,6 +64,7 @@ export interface Growth {
 export const ENEMIES = {
   ...FOREST_ENEMIES,
   ...MINE_ENEMIES,
+  ...CASTLE_ENEMIES,
 } as const satisfies Readonly<Record<string, EnemyKind>>;
 
 export type EnemyId = keyof typeof ENEMIES;

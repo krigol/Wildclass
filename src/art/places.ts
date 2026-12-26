@@ -35,6 +35,12 @@ const FOREST_PROPS = {
 } as const;
 const MINE_PROPS = { large: "crystal", small: "ore", front: "roots" } as const;
 
+const CASTLE_PROPS = {
+  large: "ice",
+  small: "ice",
+  front: "snow-grass",
+} as const;
+
 export const PLACES = {
   dusk: {
     image: "forest-dusk",
@@ -83,6 +89,30 @@ export const PLACES = {
     haze: "255,140,70",
     shadow: "26,8,14",
     props: { large: "ore", small: "ore", front: "ore", isStill: true },
+  },
+  courtyard: {
+    image: "castle-yard",
+    feet: 0.87,
+    edge: 0.76,
+    tone: "rgba(30,50,92,.34)",
+    shade: "rgba(28,48,104,.2)",
+    rim: "#dcecff",
+    lightFrom: -1,
+    haze: "170,205,245",
+    shadow: "24,30,58",
+    props: CASTLE_PROPS,
+  },
+  hall: {
+    image: "castle-hall",
+    feet: 0.87,
+    edge: 0.8,
+    tone: "rgba(22,34,72,.42)",
+    shade: "rgba(20,36,86,.22)",
+    rim: "#b9e8ff",
+    lightFrom: 1,
+    haze: "130,190,230",
+    shadow: "12,16,36",
+    props: { ...CASTLE_PROPS, large: "candles" },
   },
 } as const satisfies Readonly<Record<string, Place>>;
 

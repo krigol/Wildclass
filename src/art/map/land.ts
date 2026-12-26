@@ -405,6 +405,109 @@ const minecart: Doodle = (context) => {
   );
 };
 
+const snowPine: Doodle = (context, seed) => {
+  pine(context, seed);
+  for (const [y, width] of [
+    [-29, 5],
+    [-18, 8],
+    [-7, 11],
+  ] as const) {
+    context.beginPath();
+    context.ellipse(0, y, width, 3, 0, Math.PI, 0);
+    context.fillStyle = "#f3e6c4";
+    context.fill();
+    context.stroke();
+  }
+};
+const tower: Doodle = (context) => {
+  shape(
+    context,
+    [
+      [-9, 0],
+      [-8, -30],
+      [-12, -30],
+      [-12, -41],
+      [-7, -41],
+      [-7, -37],
+      [-3, -37],
+      [-3, -41],
+      [3, -41],
+      [3, -37],
+      [7, -37],
+      [7, -41],
+      [12, -41],
+      [12, -30],
+      [8, -30],
+      [9, 0],
+    ],
+    "#cdb083",
+  );
+  strokes(
+    context,
+    [
+      [0, -25],
+      [0, -18],
+    ],
+    [
+      [-5, -10],
+      [-1, -10],
+    ],
+    [
+      [2, -5],
+      [6, -5],
+    ],
+    [
+      [-16, 1],
+      [17, 1],
+    ],
+  );
+};
+/** A wall that fell long ago. */
+const ruin: Doodle = (context) => {
+  shape(
+    context,
+    [
+      [-24, 0],
+      [-24, -24],
+      [-17, -28],
+      [-14, -18],
+      [-7, -14],
+      [-4, 0],
+    ],
+    "#cdb083",
+  );
+  shape(
+    context,
+    [
+      [8, 0],
+      [9, -13],
+      [16, -20],
+      [22, -17],
+      [23, 0],
+    ],
+    "#cdb083",
+  );
+  strokes(
+    context,
+    [
+      [-20, -14],
+      [-14, -14],
+    ],
+    [
+      [-17, -7],
+      [-9, -7],
+    ],
+    [
+      [13, -8],
+      [19, -8],
+    ],
+    [
+      [-29, 1],
+      [28, 1],
+    ],
+  );
+};
+
 /**
  * Which drawings the land of each act has, from where the hero enters to the boss.
  */
@@ -420,6 +523,12 @@ const LANDS: readonly (readonly (readonly Doodle[])[])[] = [
     [mountain, minecart, crystals, mountain],
     [crystals, mineshaft, mountain, minecart],
     [mountain, crystals, dead, mountain],
+  ],
+  [
+    [snowPine, mountain, snowPine, dead],
+    [snowPine, ruin, snowPine, mountain],
+    [graves, tower, dead, ruin],
+    [tower, mountain, graves, tower],
   ],
 ];
 

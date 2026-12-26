@@ -52,6 +52,9 @@ function enemyPanel(fight: Fight): HTMLElement {
       enemy.curses > 0 &&
         `Cursed for ${enemy.curses} ${enemy.curses === 1 ? "attack" : "attacks"}`,
       enemy.fury > 0 && `Hits ${enemy.fury} harder`,
+      enemy.kind.rises !== undefined &&
+        !enemy.risen &&
+        "Stands up once after its first fall",
       enemy.resistsFreeze && "Resists freeze until it acts",
     ]),
   );

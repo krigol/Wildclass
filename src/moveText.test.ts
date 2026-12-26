@@ -27,10 +27,11 @@ it("names every trick of a move", () => {
       shield: 6,
       heals: 7,
       drains: true,
+      pierces: true,
       grows: 4,
     }),
   ).toBe(
-    "5 damage, 2 times, heals by the health you lose, gains 6 shield, recovers 7 health, hits 4 harder from then on",
+    "5 damage, 2 times, ignores your shield, heals by the health you lose, gains 6 shield, recovers 7 health, hits 4 harder from then on",
   );
   expect(describePlan(fight)).toBe(
     "Next move: Belch (4 damage, poison for 3 a turn over 3 turns if it gets through your shield, your attacks deal 30% less for 2 turns)",

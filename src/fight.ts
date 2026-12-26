@@ -71,6 +71,8 @@ export interface Enemy {
   readonly fury: number;
   /** The number of moves made when its second phase began. */
   readonly changedAt?: number;
+  /** Set once it stood up again after its first fall. */
+  readonly risen?: boolean;
 }
 
 /** Poison or fire on the hero. It ignores the shield. */
@@ -281,9 +283,20 @@ function hitEnemy(fight: Fight, damage: number, source: string): Fight {
   const blocked = fight.enemy.shield - enemy.shield;
   const note = blocked > 0 ? ` (${blocked} blocked)` : "";
   const next = say({ ...fight, enemy }, `${source}: ${damage} damage${note}.`);
-  return enemy.health === 0
-    ? say({ ...next, outcome: "won" }, `${enemy.kind.name} falls.`)
-    : changePhase(next);
+  if (enemy.health > 0) return changePhase(next);
+  return enemy.kind.rises && !enemy.risen
+    ? standUp(next, enemy.kind.rises)
+    : say({ ...next, outcome: "won" }, `${enemy.kind.name} falls.`);
+}
+
+/** Its first fall only ends what the hero had put on it. */
+function standUp(fight: Fight, share: number): Fight {
+  const { enemy } = fight;
+  const health = Math.round(enemy.kind.health * share);
+  return say(
+    { ...fight, enemy: { ...enemy, health, burns: [], risen: true } },
+    `${enemy.kind.name} falls apart, and stands up again with ${health} health!`,
+  );
 }
 
 /** Below half health, some enemies stop what they were doing and fight differently. */
@@ -532,7 +545,9 @@ function applyEffect(
       );
     }
     case "drain": {
-      const lost = enemy.health - attack(fight, amount, source).enemy.health;
+      const after = attack(fight, amount, source).enemy;
+      const isDown = after.health === 0 || after.risen !== enemy.risen;
+      const lost = isDown ? enemy.health : enemy.health - after.health;
       // Heals first, so the log still ends with the enemy's fall.
       const healed = restore(fight, lost, source);
       const hit = attack(healed, amount, source);
@@ -913,7 +928,7 @@ function enemyActs(fight: Fight): Fight {
     // A counterattack can weaken the enemy, which counts from the next hit on.
     const weaker = total(state.enemy.weakens) - total(weakens);
     const damage = Math.max(0, move.damage - weaker);
-    lost += state.health - hit(state, damage).health;
+    lost += state.health - struckBy(state, { ...move, damage }).health;
     state = enemyHits(state, { ...move, damage }, hits === 0 ? gained : "");
     if (state.outcome !== "fighting") return state;
     dealt += damage;
@@ -976,10 +991,20 @@ function wounded(
   );
 }
 
+/** The hero's health and shield after one hit. */
+function struckBy(
+  { health, shield }: Fight,
+  { damage, pierces }: EnemyMove,
+): Pick<Fight, "health" | "shield"> {
+  return pierces
+    ? { health: Math.max(0, health - damage), shield }
+    : hit({ health, shield }, damage);
+}
+
 /** One hit of an attack, and everything the hero has waiting for it. */
 function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
   const { name } = fight.enemy.kind;
-  const { health, shield } = hit(fight, move.damage);
+  const { health, shield } = struckBy(fight, move);
   const blocked = fight.shield - shield;
   const parts = [
     ...(move.damage > 0
