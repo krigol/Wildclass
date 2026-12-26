@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss, with a choice of three skills at each level-up.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss. At each level-up you wish for a skill in your own words, or choose one of three offers.
 
     npm install
     npm run dev      # play locally
@@ -16,6 +16,16 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 4. `src/ollama.ts` asks a model running on the player's own computer, through [Ollama](https://ollama.com), to design a skill within them.
 5. `src/skill.ts` checks the answer, and `src/balance.ts` sets all the numbers. The AI never sets them.
 6. `src/skillMaker.ts` uses a hand-made skill from `src/handmade.ts` when there is no model or the answer is bad.
+
+### Wishes
+
+At a level-up the player can also describe the skill they want, and gets three tries.
+
+1. `src/wishView.ts` shows the wish field and the skills it brings.
+2. `src/wish.ts` asks the model to turn the wish into effects, triggers and boosts from the game's own list. Code picks no types or ideas for it.
+3. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, and sets a fair price. A strong wish costs more energy or works once per fight.
+
+The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does. Without a model there are no wishes, only the three offers.
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 

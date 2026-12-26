@@ -47,16 +47,11 @@ export function wishPanel(
       return;
     }
     left--;
-    const { skill, notes } = result;
+    const { skill } = result;
     const choose = button("Choose", () => onChoose(skill));
     choose.ariaLabel = `Choose ${skill.name}`;
     granted.prepend(
-      create(
-        "section",
-        "choice",
-        skillCard(skill, level, choose),
-        ...notes.map((note) => create("p", "origin", note)),
-      ),
+      create("section", "choice", skillCard(skill, level, choose)),
     );
     status.textContent =
       left > 0
