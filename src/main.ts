@@ -1,5 +1,6 @@
 import "./style.css";
 import { createFightScene } from "./art/fightScene";
+import { levelUpMoment } from "./art/levelUpMoment";
 import { mixDamage } from "./balance";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
@@ -389,7 +390,13 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const showAll = (): void =>
     show(title, ...gearRow(run.hero.gear, level), wishes, area);
-  showAll();
+  // The slime has the screen to itself first, while the offers are being made.
+  const { element: slime, finished } = levelUpMoment(run.hero, run.usage);
+  show(title, slime);
+  void finished.then(() => {
+    slime.classList.add("over");
+    slime.after(...gearRow(run.hero.gear, level), wishes, area);
+  });
   choices = await levelUpChoices(
     run,
     aiReady ? ollamaModel : null,
