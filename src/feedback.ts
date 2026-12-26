@@ -5,9 +5,9 @@ import type { TimedSkill } from "./timing";
 
 /** A Google Form in the owner's account. Players don't need an account for it. */
 const FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSf1RA0of94iJAnnN1ZFvbtDnyeZZuUFNjp9A3xJKjQTF6Wfug/viewform";
+  "https://docs.google.com/forms/d/e/1FAIpQLSdDcqK1K8HABe2cck6BHETfwS_boOgMhnDg_tVGfqaIQpxT9w/viewform";
 /** The form's question that holds the run. Deleting that question breaks this. */
-const RUN_FIELD = "entry.92291061";
+const RUN_FIELD = "entry.1426187698";
 
 export interface FinishedRun {
   readonly run: Run;

@@ -81,7 +81,7 @@ describe("the feedback link", () => {
     const odd = { ...lost, run: { ...run, hero: { ...run.hero, skills } } };
     const url = new URL(feedbackUrl(odd));
     expect(url.origin).toBe("https://docs.google.com");
-    expect(url.searchParams.get("entry.92291061")).toBe(runReport(odd));
+    expect(url.searchParams.get("entry.1426187698")).toBe(runReport(odd));
   });
 
   it("stays short enough to open after the longest run", () => {
