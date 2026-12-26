@@ -1,8 +1,26 @@
+import { type Context, newLayer, type Point } from "./art/draw";
+import { type ImageName, loadImages, urlOf } from "./art/images";
+import { drawCompass, drawLake, drawLand } from "./art/map/land";
+import { drawCross, drawRibbon, drawRoad } from "./art/map/marks";
+import { drawCurl, drawPaper } from "./art/map/paper";
+import { campfire, signpost } from "./art/map/signs";
+import { drawSlime } from "./art/slime/slime";
 import { button, create } from "./dom";
-import { enemyAt } from "./enemies";
+import { ENEMIES } from "./enemies";
 import { maxHealth } from "./fight";
+import {
+  keyOf,
+  MAP_HEIGHT,
+  MAP_START,
+  MAP_WIDTH,
+  middleOf,
+  roadsOf,
+  seedOf,
+  stillPossible,
+} from "./mapLayout";
 import type { Path, Stop } from "./path";
 import { experienceLeft, nextStops, type Position, type Run } from "./run";
+import { slimeLook } from "./slimeLook";
 
 const PLACES: Readonly<Record<Stop["place"], string>> = {
   fight: "Fight",
@@ -18,44 +36,125 @@ const HINTS: readonly (readonly [Stop["place"], string])[] = [
   ["rest", "recover health or train a skill."],
 ];
 
+/** How wide the drawings are, in units of the map. */
+const FIGURE_WIDTHS = {
+  wolf: 86,
+  sentinel: 74,
+  witch: 82,
+  ogre: 96,
+  reeve: 142,
+  event: 72,
+  rest: 72,
+} as const;
+
+/** Canvas pixels for each unit of the map, so it is sharp on most screens. */
+const DENSITY = 2;
+
 const isSame = (one: Position, other: Position) =>
   one.step === other.step && one.index === other.index;
 
-/** The middle of a stop, in percent of the map. */
-function middleOf(path: Path, { step, index }: Position) {
-  const stops = path[step]?.length ?? 1;
-  return {
-    x: ((step + 0.5) / path.length) * 100,
-    y: ((index + 0.5) / stops) * 100,
-  };
+function moveTo(element: HTMLElement, [x, y]: Point): void {
+  element.style.left = `${(x / MAP_WIDTH) * 100}%`;
+  element.style.top = `${(y / MAP_HEIGHT) * 100}%`;
 }
 
-function road(path: Path, from: Position, to: Position, walked: boolean) {
-  const [start, end] = [middleOf(path, from), middleOf(path, to)];
-  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  line.setAttribute("x1", `${start.x}%`);
-  line.setAttribute("y1", `${start.y}%`);
-  line.setAttribute("x2", `${end.x}%`);
-  line.setAttribute("y2", `${end.y}%`);
-  if (walked) line.setAttribute("class", "walked");
-  return line;
+function newMapLayer(): Context {
+  const layer = newLayer(MAP_WIDTH * DENSITY, MAP_HEIGHT * DENSITY);
+  layer.scale(DENSITY, DENSITY);
+  return layer;
 }
 
-function roads({ path, route }: Run): SVGSVGElement {
-  const map = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  map.setAttribute("aria-hidden", "true");
-  const onRoute = (position: Position) =>
-    route.some((other) => isSame(other, position));
-  path.forEach((stops, step) => {
-    stops.forEach(({ next }, index) => {
-      for (const target of next) {
-        const from = { step, index };
-        const to = { step: step + 1, index: target };
-        map.append(road(path, from, to, onRoute(from) && onRoute(to)));
-      }
-    });
+/** The paper and the land don't change during a run, so they are drawn once. */
+const lands = new WeakMap<Path, HTMLCanvasElement>();
+
+function landOf(run: Run, seed: number): HTMLCanvasElement {
+  const { path } = run;
+  const known = lands.get(path);
+  if (known) return known;
+  const layer = newMapLayer();
+  const stops = path.flatMap((list, step) =>
+    list.map((_, index) => middleOf(path, { step, index }, seed)),
+  );
+  drawPaper(layer);
+  drawLand(layer, [MAP_START, ...stops], roadsOf(run, seed), seed);
+  drawCompass(layer, [1100, 142], 46);
+  drawLake(layer, [1062, 528]);
+  drawCurl(layer);
+  drawRibbon(layer);
+  lands.set(path, layer.canvas);
+  return layer.canvas;
+}
+
+function drawMap(run: Run, seed: number): HTMLCanvasElement {
+  const layer = newMapLayer();
+  layer.drawImage(landOf(run, seed), 0, 0, MAP_WIDTH, MAP_HEIGHT);
+  roadsOf(run, seed).forEach((road, index) => {
+    drawRoad(layer, road, index * 9);
   });
-  return map;
+  layer.canvas.className = "map-paper";
+  layer.canvas.ariaHidden = "true";
+  return layer.canvas;
+}
+
+/** Red crosses over the stops that the hero has been to, and over the start. */
+function drawCrosses({ path, route }: Run, seed: number): HTMLCanvasElement {
+  const layer = newMapLayer();
+  const [startX, startY] = MAP_START;
+  drawCross(layer, [startX, startY + 22], 15, seed);
+  for (const position of route) {
+    drawCross(layer, middleOf(path, position, seed), 26, seed + position.step);
+  }
+  layer.canvas.className = "map-paper";
+  layer.canvas.ariaHidden = "true";
+  return layer.canvas;
+}
+
+function figureOf(stop: Stop): HTMLElement {
+  const figure = create("span", "figure");
+  const id = "enemy" in stop ? stop.enemy : stop.place;
+  const width = (FIGURE_WIDTHS[id] / MAP_WIDTH) * 100;
+  figure.style.setProperty("--width", `${width}cqw`);
+  if ("enemy" in stop) {
+    const image = create("img", "");
+    const name: ImageName = `enemy-${stop.enemy}`;
+    image.src = urlOf(name);
+    image.alt = "";
+    figure.append(image);
+  } else {
+    // These are put together from paintings, so they need them to be loaded.
+    void loadImages().then(
+      () => figure.append(stop.place === "rest" ? campfire() : signpost()),
+      () => undefined,
+    );
+  }
+  return figure;
+}
+
+/** The living slime on the map. Without paintings, the map works without it. */
+function heroOn(map: HTMLElement, run: Run, at: Point): void {
+  const context = newLayer(300, 300);
+  const { canvas } = context;
+  canvas.className = "map-hero";
+  canvas.ariaHidden = "true";
+  moveTo(canvas, at);
+  const look = slimeLook(run.hero.level, run.usage);
+  const stillness = matchMedia("(prefers-reduced-motion: reduce)");
+  const draw = (milliseconds: number) => {
+    // It stops when the map leaves the page.
+    if (!canvas.isConnected) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    const time = stillness.matches ? 0 : milliseconds / 1000;
+    drawSlime(context, [150, 262], 190, look, time);
+    requestAnimationFrame(draw);
+  };
+  void loadImages().then(
+    () => {
+      map.append(canvas);
+      map.classList.add("has-hero");
+      requestAnimationFrame(draw);
+    },
+    (error: unknown) => console.warn("The hero can't be drawn", error),
+  );
 }
 
 function describeExperience(run: Run): string {
@@ -71,42 +170,52 @@ export function pathView(
   onTravel: (index: number) => void,
 ): HTMLElement[] {
   const { hero, path, route } = run;
+  const seed = seedOf(path);
   const reachable = nextStops(run);
+  const possible = stillPossible(run);
   const here = route.at(-1);
   const stops = path.flatMap((step, stepIndex) =>
     step.map((stop, index) => {
       const position = { step: stepIndex, index };
       const canGo = reachable.some((other) => isSame(other, position));
       const token = button("", () => onTravel(index), canGo);
-      const name =
-        "enemy" in stop ? enemyAt(stop.enemy, stepIndex + 1).name : "";
+      const name = "enemy" in stop ? ENEMIES[stop.enemy].name : "";
       token.append(
+        figureOf(stop),
         create("strong", "", PLACES[stop.place]),
         ...(name ? [create("span", "", name)] : []),
       );
       token.className = "stop";
       token.dataset.place = stop.place;
-      token.dataset.key = `stop-${stepIndex}-${index}`;
+      token.dataset.key = `stop-${keyOf(position)}`;
       token.ariaLabel = `Step ${stepIndex + 1}: ${PLACES[stop.place]}${name ? `, ${name}` : ""}`;
       if (route.some((other) => isSame(other, position))) {
         token.classList.add("visited");
+      } else if (!possible.has(keyOf(position))) {
+        token.classList.add("missed");
       }
       if (here && isSame(here, position)) token.ariaCurrent = "location";
-      const { x, y } = middleOf(path, position);
-      token.style.left = `${x}%`;
-      token.style.top = `${y}%`;
+      moveTo(token, middleOf(path, position, seed));
       return token;
     }),
   );
-  const map = create("div", "map", roads(run), ...stops);
+  const heroAt = here ? middleOf(path, here, seed) : MAP_START;
+  const map = create(
+    "div",
+    "map",
+    drawMap(run, seed),
+    create("h2", "", "Choose your way"),
+    ...stops,
+    drawCrosses(run, seed),
+  );
+  heroOn(map, run, heroAt);
   const scroller = create("div", "map-scroller", map);
   // On a narrow screen the map scrolls, so it starts where the hero is.
   requestAnimationFrame(() => {
-    const share = Math.max(0, route.length - 1) / path.length;
-    scroller.scrollLeft = share * scroller.scrollWidth;
+    const x = (heroAt[0] / MAP_WIDTH) * scroller.scrollWidth;
+    scroller.scrollLeft = x - scroller.clientWidth * 0.35;
   });
   return [
-    create("h2", "", "Choose your way"),
     create(
       "p",
       "energy",
