@@ -6,6 +6,7 @@ import {
   type Fight,
   maxHealth,
   mixBonus,
+  mixBonusType,
   nextMove,
 } from "./fight";
 import { skillCard } from "./skillCard";
@@ -80,6 +81,8 @@ function heroPanel(fight: Fight): HTMLElement {
   );
 }
 
+const BONUS_NAMES = { damage: "damage", heal: "healing", shield: "shield" };
+
 function useLabel(fight: Fight, index: number): string {
   const wait = fight.cooldowns[index] ?? 0;
   if (wait === Number.POSITIVE_INFINITY) return "Used up for this fight";
@@ -87,7 +90,9 @@ function useLabel(fight: Fight, index: number): string {
   if (!canUse(fight, index)) return "Not enough energy";
   const skill = fight.skills[index];
   const bonus = skill ? mixBonus(fight, skill) : 0;
-  return bonus > 0 ? `Use, +${bonus} for mixing types` : "Use";
+  return skill && bonus > 0
+    ? `Use, +${bonus} ${BONUS_NAMES[mixBonusType(skill)]} for mixing types`
+    : "Use";
 }
 
 export function fightView(

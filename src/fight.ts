@@ -17,7 +17,7 @@ import {
 } from "./balance";
 import { GUARD } from "./baseSkills";
 import type { EnemyKind, EnemyMove } from "./enemies";
-import type { Effect, Skill, Trigger } from "./skill";
+import type { Effect, EffectType, Skill, Trigger } from "./skill";
 
 export const ENERGY_PER_TURN = 3;
 /** From this turn on, the enemy hits harder every turn, so no fight lasts forever. */
@@ -453,6 +453,32 @@ export function mixBonus(fight: Fight, skill: Skill): number {
   return mixDamage(fight.level);
 }
 
+const MIXING = "Mixing types";
+
+const DAMAGING: ReadonlySet<EffectType> = new Set([
+  "damage",
+  "burn",
+  "drain",
+  "detonate",
+]);
+
+/** The bonus fits what the skill does, so a pure heal never deals damage. */
+export function mixBonusType({ effects }: Skill): "damage" | "heal" | "shield" {
+  const does = new Set(effects.map(({ type }) => type));
+  if (effects.some(({ type }) => DAMAGING.has(type))) return "damage";
+  if (does.has("heal")) return "heal";
+  return does.has("shield") ? "shield" : "damage";
+}
+
+function addMixBonus(fight: Fight, skill: Skill, bonus: number): Fight {
+  if (bonus === 0 || fight.outcome !== "fighting") return fight;
+  const type = mixBonusType(skill);
+  // Plain damage, because an attack would use up empower.
+  return type === "damage"
+    ? hitEnemy(fight, bonus, MIXING)
+    : applyEffect(fight, { type, amount: bonus }, MIXING, fight);
+}
+
 export function useSkill(fight: Fight, index: number): Fight {
   const skill = fight.skills[index];
   if (!skill || !canUse(fight, index)) {
@@ -503,13 +529,8 @@ export function useSkill(fight: Fight, index: number): Fight {
   ];
   const echoed = applyAll({ ...paid, waiting }, echoes, skill.name);
   const used = applyAll(recordUse(echoed, skill), others, skill.name);
-  const bonus = mixBonus(fight, skill);
-  const mixed =
-    bonus > 0 && used.outcome === "fighting"
-      ? hitEnemy(used, bonus, "Mixing types")
-      : used;
   return trigger(
-    mixed,
+    addMixBonus(used, skill, mixBonus(fight, skill)),
     "skill",
     (other) =>
       other.skill !== skill &&
