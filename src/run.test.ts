@@ -1,28 +1,41 @@
 import { describe, expect, it } from "vitest";
+import { effectsAt } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
-import { ENEMIES } from "./enemies";
 import { maxHealth } from "./fight";
 import { IDEAS } from "./ideas";
+import type { Path } from "./path";
 import {
+  applyResult,
   type Choice,
+  canLevelUp,
+  canReplace,
+  canTrain,
+  experienceLeft,
   finishFight,
-  isLastFight,
   levelUp,
   levelUpChoices,
-  nextFight,
+  MAX_LEVEL,
+  MAX_SKILLS,
+  nextStops,
   type Run,
+  rest,
+  rollResult,
   startRun,
+  startStopFight,
+  train,
+  travel,
 } from "./run";
 import type { Skill } from "./skill";
 import type { SkillModel, SkillRequest } from "./skillMaker";
 
-const start = startRun(["physical", "frost"]);
-const { physical: strike, frost: iceSpike } = BASE_SKILLS;
+const start = startRun(["physical", "frost"], () => 0);
+const { physical: strike, frost: iceSpike, holy } = BASE_SKILLS;
 
 /** The run after a fight in which each turn used these skills. */
 function afterTurns(...turns: Skill[][]): Run {
-  const fight = nextFight(start);
-  return finishFight(start, {
+  const run = travel(start, 0);
+  const fight = startStopFight(run);
+  return finishFight(run, {
     ...fight,
     health: 20,
     turns: turns.map((used) => ({ ready: fight.skills, used })),
@@ -37,27 +50,156 @@ const mostlyStrikes = afterTurns(
   [strike],
 );
 
+const withHealth = (health: number): Run => ({
+  ...start,
+  hero: { ...start.hero, health },
+});
+
 describe("a run", () => {
   it("needs two different starting types", () => {
-    expect(() => startRun(["fire"])).toThrow(RangeError);
-    expect(() => startRun(["fire", "fire"])).toThrow(RangeError);
-    expect(() => startRun(["fire", "fire", "frost"])).toThrow(RangeError);
+    const random = () => 0;
+    expect(() => startRun(["fire"], random)).toThrow(RangeError);
+    expect(() => startRun(["fire", "fire"], random)).toThrow(RangeError);
+    expect(() => startRun(["fire", "fire", "frost"], random)).toThrow(
+      RangeError,
+    );
   });
 
-  it("learns the skill, gains a level and recovers half the missing health", () => {
-    const { hero } = levelUp(onlyStrikes, BASE_SKILLS.holy);
-    expect(hero.level).toBe(2);
-    expect(hero.health).toBe(20 + (maxHealth(2) - 20) / 2);
-    expect(hero.skills).toEqual([strike, iceSpike, BASE_SKILLS.holy]);
+  it("recovers a little health and gains experience after a fight", () => {
+    expect(onlyStrikes.hero.health).toBe(20 + maxHealth(1) / 10);
+    expect(onlyStrikes.experience).toBe(1);
   });
 
-  it("has one fight against each enemy, and ends after the last", () => {
-    const runs = [start];
-    for (let level = 2; level <= ENEMIES.length; level++) {
-      runs.push(levelUp(runs.at(-1) as Run, BASE_SKILLS.holy));
+  it("gives more experience for an elite", () => {
+    const path: Path = [[{ place: "elite", enemy: "ogre", next: [] }]];
+    const run = travel({ ...start, path }, 0);
+    expect(finishFight(run, startStopFight(run)).experience).toBe(2);
+  });
+});
+
+describe("travelling", () => {
+  const path: Path = [
+    [
+      { place: "fight", enemy: "wolf", next: [1] },
+      { place: "fight", enemy: "witch", next: [0, 1] },
+    ],
+    [
+      { place: "rest", next: [] },
+      { place: "fight", enemy: "wolf", next: [] },
+    ],
+  ];
+  const run = { ...start, path };
+
+  it("starts anywhere in the first step, then follows the roads", () => {
+    expect(nextStops(run).map(({ index }) => index)).toEqual([0, 1]);
+    const first = travel(run, 0);
+    expect(nextStops(first)).toEqual([{ step: 1, index: 1 }]);
+    expect(() => travel(first, 0)).toThrow(RangeError);
+  });
+
+  it("meets stronger enemies in later steps", () => {
+    const early = travel(run, 0);
+    const late = travel(early, 1);
+    expect(startStopFight(late).enemy.health).toBeGreaterThan(
+      startStopFight(early).enemy.health,
+    );
+    expect(() => startStopFight(travel(travel(run, 1), 0))).toThrow(RangeError);
+  });
+});
+
+describe("rests, training and events", () => {
+  it("recovers 40% of full health, but never more than full", () => {
+    expect(rest(withHealth(10)).hero.health).toBe(10 + maxHealth(1) * 0.4);
+    expect(rest(withHealth(59)).hero.health).toBe(maxHealth(1));
+  });
+
+  it("makes a trained skill 25% stronger, once", () => {
+    const run = train(start, 0);
+    const [trained] = run.hero.skills;
+    expect(trained && effectsAt(trained, 1)[0]?.amount).toBe(5);
+    expect(effectsAt(strike, 1)[0]?.amount).toBe(4);
+    expect(() => train(run, 0)).toThrow(RangeError);
+    expect(() => train(run, 9)).toThrow(RangeError);
+  });
+
+  it("always makes a trained skill stronger, even with small amounts", () => {
+    const small: Skill = {
+      ...holy,
+      effects: [{ type: "heal", amount: 2 }],
+    };
+    for (let level = 1; level <= MAX_LEVEL; level++) {
+      const amountOf = (skill: Skill) => effectsAt(skill, level)[0]?.amount;
+      expect(amountOf({ ...small, trained: true })).toBeGreaterThan(
+        amountOf(small) ?? 0,
+      );
     }
-    expect(runs.map((run) => nextFight(run).enemy.kind)).toEqual(ENEMIES);
-    expect(runs.findIndex(isLastFight)).toBe(ENEMIES.length - 1);
+  });
+
+  it("can't train a skill with nothing to make stronger", () => {
+    const freeze: Skill = {
+      ...iceSpike,
+      effects: [{ type: "freeze", amount: 1 }],
+    };
+    expect(canTrain(freeze)).toBe(false);
+  });
+
+  it("never kills the hero with an event", () => {
+    expect(applyResult(withHealth(3), { health: -0.5 }).hero.health).toBe(1);
+  });
+
+  it("gives an event's experience", () => {
+    expect(applyResult(start, { experience: 1 }).experience).toBe(1);
+  });
+
+  it("can roll every result of a gamble", () => {
+    const [good, bad] = [{ health: 0.4 }, { health: -0.15 }];
+    const choice = { label: "Try", results: [good, bad] } as const;
+    expect(rollResult(choice, () => 0)).toBe(good);
+    expect(rollResult(choice, () => 0.99)).toBe(bad);
+  });
+});
+
+describe("levelling up", () => {
+  it("needs 1, 2, 3, 5 and 7 experience", () => {
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 20].map((experience) => {
+      let run: Run = { ...start, experience };
+      while (canLevelUp(run)) run = levelUp(run);
+      return run.hero.level;
+    });
+    expect(levels).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 6]);
+    expect(levels.at(-1)).toBe(MAX_LEVEL);
+  });
+
+  it("says how much experience is missing", () => {
+    const hero = { ...start.hero, level: 4 };
+    expect(experienceLeft({ ...start, hero, experience: 3 })).toBe(2);
+    const best = { ...hero, level: MAX_LEVEL };
+    expect(experienceLeft({ ...start, hero: best })).toBeUndefined();
+  });
+
+  it("learns the skill and gains the new level's health", () => {
+    const { hero } = levelUp(onlyStrikes, holy);
+    expect(hero.level).toBe(2);
+    expect(hero.health - onlyStrikes.hero.health).toBe(
+      maxHealth(2) - maxHealth(1),
+    );
+    expect(hero.skills).toEqual([strike, iceSpike, holy]);
+  });
+
+  it("replaces a skill when all slots are full", () => {
+    const slow: Skill = { ...holy, cooldown: 1 };
+    const skills = [strike, ...Array(MAX_SKILLS - 1).fill(slow)];
+    const full: Run = { ...start, hero: { ...start.hero, skills } };
+    expect(() => levelUp(full, iceSpike)).toThrow(RangeError);
+    expect(levelUp(full, iceSpike, 2).hero.skills).toEqual(
+      skills.with(2, iceSpike),
+    );
+    // Strike is the only skill that is always ready.
+    expect(canReplace(full, 0, slow)).toBe(false);
+    expect(canReplace(full, 0, iceSpike)).toBe(true);
+    expect(() => levelUp(full, slow, 0)).toThrow(RangeError);
+    // The new skill can also be left behind.
+    expect(levelUp(full).hero.skills).toEqual(skills);
   });
 });
 
@@ -142,8 +284,11 @@ describe("level-up choices", () => {
       },
     };
     const bolt: Skill = { ...BASE_SKILLS.storm, drawback: "health" };
-    const run = startRun(["physical", "storm"]);
-    const fight = nextFight(run);
+    const run = travel(
+      startRun(["physical", "storm"], () => 0),
+      0,
+    );
+    const fight = startStopFight(run);
     const { hero, usage } = finishFight(run, {
       ...fight,
       turns: [{ ready: fight.skills, used: [strike, bolt] }],

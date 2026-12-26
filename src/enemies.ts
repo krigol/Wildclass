@@ -15,51 +15,81 @@ export interface EnemyKind {
   readonly moves: readonly [EnemyMove, ...EnemyMove[]];
 }
 
-/** The fights of one run, in order. */
-export const ENEMIES: readonly EnemyKind[] = [
-  {
+/** Every enemy as strong as it is in the first step of the path. */
+export const ENEMIES = {
+  /** Steady attacks. */
+  wolf: {
     name: "Thornhide Wolf",
-    health: 60,
+    health: 66,
     moves: [
       { name: "Bite", damage: 8, shield: 0 },
       { name: "Bite", damage: 8, shield: 0 },
       { name: "Lunge", damage: 16, shield: 0 },
     ],
   },
-  {
+  /** Heavy armour, and a big hit that can be seen coming. */
+  sentinel: {
     name: "Grave Sentinel",
-    health: 90,
+    health: 54,
     moves: [
-      { name: "Shield bash", damage: 8, shield: 8 },
-      { name: "Raise shield", damage: 0, shield: 16 },
-      { name: "Crushing blow", damage: 24, shield: 0 },
+      { name: "Shield bash", damage: 7, shield: 6 },
+      { name: "Raise shield", damage: 0, shield: 12 },
+      { name: "Crushing blow", damage: 20, shield: 0 },
     ],
   },
-  {
+  /** Many small hits. */
+  witch: {
     name: "Mire Witch",
-    health: 115,
+    health: 66,
     moves: [
-      { name: "Hex", damage: 12, shield: 0 },
-      { name: "Bog lash", damage: 6, hits: 3, shield: 0 },
-      { name: "Mist veil", damage: 6, shield: 14 },
+      { name: "Hex", damage: 9, shield: 0 },
+      { name: "Bog lash", damage: 4, hits: 3, shield: 0 },
+      { name: "Mist veil", damage: 6, shield: 8 },
     ],
   },
-  {
+  /** An elite. Its Demolish has to be stopped, blocked or outrun. */
+  ogre: {
     name: "Ironbound Ogre",
-    health: 155,
+    health: 76,
     moves: [
-      { name: "Stomp", damage: 14, shield: 0 },
-      { name: "Wind up", damage: 0, shield: 18 },
-      { name: "Demolish", damage: 34, shield: 0 },
+      { name: "Stomp", damage: 11, shield: 0 },
+      { name: "Wind up", damage: 0, shield: 12 },
+      { name: "Demolish", damage: 27, shield: 0 },
     ],
   },
-  {
+  /** The boss. */
+  reeve: {
     name: "The Hollow Reeve",
-    health: 205,
+    health: 88,
     moves: [
-      { name: "Reaping cut", damage: 18, shield: 0 },
-      { name: "Bone ward", damage: 10, shield: 16 },
-      { name: "Final verdict", damage: 38, shield: 0 },
+      { name: "Reaping cut", damage: 11, shield: 0 },
+      { name: "Bone ward", damage: 7, shield: 9 },
+      { name: "Final verdict", damage: 23, shield: 0 },
     ],
   },
-];
+} as const satisfies Readonly<Record<string, EnemyKind>>;
+
+export type EnemyId = keyof typeof ENEMIES;
+
+/** How much stronger enemies get with each step after the first. */
+const HEALTH_PER_STEP = 0.27;
+const DAMAGE_PER_STEP = 0.08;
+
+/** The enemy as it is in this step of the path. The first step is 1. */
+export function enemyAt(id: EnemyId, step: number): EnemyKind {
+  const kind: EnemyKind = ENEMIES[id];
+  const tougher = 1 + HEALTH_PER_STEP * (step - 1);
+  const stronger = 1 + DAMAGE_PER_STEP * (step - 1);
+  const [first, ...others] = kind.moves;
+  const grow = (move: EnemyMove): EnemyMove => ({
+    ...move,
+    damage: Math.round(move.damage * stronger),
+    // A shield has to keep up with the hero's damage, like health.
+    shield: Math.round(move.shield * tougher),
+  });
+  return {
+    ...kind,
+    health: Math.round(kind.health * tougher),
+    moves: [grow(first), ...others.map(grow)],
+  };
+}

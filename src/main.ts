@@ -4,20 +4,31 @@ import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
-import { ENEMIES } from "./enemies";
+import { EVENTS } from "./events";
+import { eventView } from "./eventView";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { ollamaModel, warmUp } from "./ollama";
+import { pathView } from "./pathView";
+import { restView, trainingView } from "./restView";
 import {
+  applyResult,
   type Choice,
+  canLevelUp,
+  canReplace,
+  currentStop,
   finishFight,
-  isLastFight,
   levelUp,
   levelUpChoices,
-  nextFight,
+  MAX_SKILLS,
   type Run,
+  rest,
+  rollResult,
   STARTING_SKILLS,
   startRun,
+  startStopFight,
+  train,
+  travel,
 } from "./run";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
@@ -98,7 +109,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     "Start the run",
     () => {
       timedSkills = [];
-      showFight(startRun(picked));
+      showPath(startRun(picked, Math.random));
     },
     picked.length === STARTING_SKILLS,
   );
@@ -107,22 +118,101 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `You fight ${ENEMIES.length} enemies in a row. After each win you learn a skill shaped by how you fought. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
+      `Choose your way through the forest, up to The Hollow Reeve. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
   );
 }
 
-function showFight(run: Run, fight: Fight = nextFight(run)): void {
+function showPath(run: Run, news: readonly string[] = []): void {
+  showLog(news);
+  show(...pathView(run, (index) => showStop(travel(run, index))));
+}
+
+function showStop(run: Run): void {
+  showLog([]);
+  const stop = currentStop(run);
+  switch (stop?.place) {
+    case "rest":
+      showRest(run);
+      return;
+    case "event": {
+      const event = EVENTS[stop.event];
+      show(
+        ...eventView(event, run.hero, (choice) => {
+          const result = rollResult(choice, Math.random);
+          const after = applyResult(run, result);
+          const news = whatChanged(run, after);
+          if (result.training) showTraining(after, news);
+          else continueRun(after, news);
+        }),
+      );
+      return;
+    }
+    default:
+      showFight(run, startStopFight(run));
+  }
+}
+
+function showRest(run: Run): void {
+  show(
+    ...restView(run.hero, {
+      onRest: () => {
+        const rested = rest(run);
+        continueRun(rested, whatChanged(run, rested));
+      },
+      onTrain: () => showTraining(run, [], () => showRest(run)),
+    }),
+  );
+}
+
+/** Going back is only possible before anything was paid for. */
+function showTraining(
+  run: Run,
+  news: readonly string[],
+  onBack?: () => void,
+): void {
+  showLog(news);
+  show(
+    ...trainingView(run.hero, {
+      onTrain: (index) => {
+        const name = run.hero.skills[index]?.name;
+        continueRun(train(run, index), [...news, `${name} is now stronger.`]);
+      },
+      onSkip: onBack ?? (() => continueRun(run, news)),
+      skipLabel: onBack ? "Back" : "Train nothing",
+    }),
+  );
+}
+
+/** Says what a rest, an event or a won fight did. */
+function whatChanged(before: Run, after: Run): string[] {
+  const health = after.hero.health - before.hero.health;
+  const experience = after.experience - before.experience;
+  return [
+    ...(health > 0 ? [`You recover ${health} health.`] : []),
+    ...(health < 0 ? [`You lose ${-health} health.`] : []),
+    ...(experience > 0 ? [`You gain ${experience} experience.`] : []),
+  ];
+}
+
+/** Level-ups come first, then the path. */
+function continueRun(run: Run, news: readonly string[]): void {
+  if (canLevelUp(run)) void showLevelUp(run, news);
+  else showPath(run, news);
+}
+
+function showFight(run: Run, fight: Fight): void {
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
-    const finished = finishFight(run, fight);
-    if (fight.outcome === "won" && !isLastFight(run)) {
-      void showLevelUp(finished, fight.enemy.kind.name);
-    } else {
-      showEnd(finished, fight);
+    if (fight.outcome === "lost" || currentStop(run)?.place === "boss") {
+      showEnd(run, fight);
+      return;
     }
+    const finished = finishFight(run, fight);
+    const left = { ...run, hero: { ...run.hero, health: fight.health } };
+    continueRun(finished, [...fight.log, ...whatChanged(left, finished)]);
     return;
   }
   if (aiReady) wakeAi();
@@ -134,8 +224,10 @@ function showFight(run: Run, fight: Fight = nextFight(run)): void {
   );
 }
 
-async function showLevelUp(run: Run, defeated: string): Promise<void> {
-  const title = create("h2", "", `${defeated} is defeated. Level up!`);
+async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
+  showLog(news);
+  const level = run.hero.level + 1;
+  const title = create("h2", "", `You reach level ${level}!`);
   const status = aiReady
     ? "The AI is designing your choices…"
     : "Preparing your choices…";
@@ -145,7 +237,6 @@ async function showLevelUp(run: Run, defeated: string): Promise<void> {
     aiReady ? ollamaModel : null,
     Math.random,
   );
-  const level = run.hero.level + 1;
   for (const { kind, made } of choices) {
     const { skill, source, timing } = made;
     if (timing) {
@@ -158,13 +249,50 @@ async function showLevelUp(run: Run, defeated: string): Promise<void> {
       });
     }
   }
-  const cards = choices.map((choice) =>
-    choiceCard(choice, level, (skill) => showFight(levelUp(run, skill))),
-  );
+  const isFull = run.hero.skills.length >= MAX_SKILLS;
+  const showChoices = (): void => {
+    const cards = choices.map((choice) =>
+      choiceCard(choice, level, (skill) => {
+        if (isFull) showReplace(run, skill, showChoices);
+        else continueRun(levelUp(run, skill), []);
+      }),
+    );
+    const keep = button("Keep your skills", () =>
+      continueRun(levelUp(run), []),
+    );
+    show(
+      title,
+      create(
+        "p",
+        "",
+        isFull
+          ? `Choose one skill. You already know ${MAX_SKILLS}, so it replaces another one.`
+          : "Choose one skill.",
+      ),
+      create("div", "cards", ...cards),
+      ...(isFull ? [create("div", "actions", keep)] : []),
+    );
+  };
+  showChoices();
+}
+
+/** Asks which skill makes room for the new one. */
+function showReplace(run: Run, skill: Skill, onBack: () => void): void {
+  const level = run.hero.level + 1;
+  const cards = run.hero.skills.map((known, index) => {
+    const allowed = canReplace(run, index, skill);
+    const forget = button(
+      allowed ? "Forget this one" : "Your only skill without a cooldown",
+      () => continueRun(levelUp(run, skill, index), []),
+      allowed,
+    );
+    forget.ariaLabel = `${forget.textContent}: ${known.name}`;
+    return skillCard(known, level, forget);
+  });
   show(
-    title,
-    create("p", "", "Choose one skill. You also recover some health."),
+    create("h2", "", `Which skill makes room for ${skill.name}?`),
     create("div", "cards", ...cards),
+    create("div", "actions", button("Back", onBack)),
   );
 }
 
@@ -203,7 +331,7 @@ function choiceCard(
   );
 }
 
-function showEnd({ hero }: Run, fight: Fight): void {
+function showEnd({ hero, route, path }: Run, fight: Fight): void {
   const won = fight.outcome === "won";
   show(
     create("h2", "", won ? "You won the run!" : "Your hero has fallen"),
@@ -211,8 +339,8 @@ function showEnd({ hero }: Run, fight: Fight): void {
       "p",
       "",
       won
-        ? `${fight.enemy.kind.name} is defeated, and you have ${hero.health} health left.`
-        : `${fight.enemy.kind.name} won in turn ${fight.turn}, with ${fight.enemy.health} health left.`,
+        ? `${fight.enemy.kind.name} is defeated, and you have ${fight.health} health left.`
+        : `${fight.enemy.kind.name} won in step ${route.length} of ${path.length}, with ${fight.enemy.health} health left.`,
     ),
     create(
       "div",

@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play a short run: five fights, with a choice of three skills after each win.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss, with a choice of three skills at each level-up.
 
     npm install
     npm run dev      # play locally

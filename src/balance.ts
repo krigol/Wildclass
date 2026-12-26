@@ -22,6 +22,7 @@ export const BASE_POWER = 6;
 const DESIGNED_BONUS = 1.3;
 /** Extra strength for each level after the first. */
 const GROWTH_PER_LEVEL = 0.15;
+const TRAINED_POWER = 1.25;
 
 /** Extra damage for following a skill with one of another type. */
 const MIX_DAMAGE = 3;
@@ -133,6 +134,11 @@ export function scaled(amount: number, level: number): number {
   return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
 }
 
+/** Whether training makes this effect stronger. */
+export function growsWithTraining({ type }: EffectPlan): boolean {
+  return !FIXED_EFFECTS.includes(type);
+}
+
 /** What an ally deals in its first attack. */
 export function allyDamage(level: number): number {
   return scaled(ALLY_DAMAGE, level);
@@ -153,10 +159,23 @@ export function drawbackHealth(
 }
 
 export function effectsAt(skill: Skill, level: number): readonly Effect[] {
-  return skill.effects.map((effect) =>
-    FIXED_EFFECTS.includes(effect.type)
-      ? effect
-      : { ...effect, amount: scaled(effect.amount, level) },
+  const grown = (power: number) =>
+    skill.effects.map((effect) =>
+      growsWithTraining(effect)
+        ? { ...effect, amount: scaled(effect.amount * power, level) }
+        : effect,
+    );
+  const normal = grown(1);
+  if (!skill.trained) return normal;
+
+  const trained = grown(TRAINED_POWER);
+  if (trained.some(({ amount }, index) => amount !== normal[index]?.amount)) {
+    return trained;
+  }
+  // Small amounts can round back to what they were, but training always helps.
+  const first = normal.findIndex(growsWithTraining);
+  return normal.map((effect, index) =>
+    index === first ? { ...effect, amount: effect.amount + 1 } : effect,
   );
 }
 

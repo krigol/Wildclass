@@ -108,6 +108,85 @@ code {
   background: #1d2440;
   color: #f6f1e3;
 }
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+}
+.option button {
+  margin-top: auto;
+}
+.map-scroller {
+  overflow-x: auto;
+}
+.map {
+  position: relative;
+  min-width: 56rem;
+  height: 19rem;
+  border-radius: 0.8rem;
+  background: #24402f;
+}
+.map svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.map line {
+  stroke: #b8925a;
+  stroke-width: 4;
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+}
+.map .walked {
+  stroke: #ffc94d;
+  stroke-dasharray: none;
+}
+.stop {
+  --place: #d8c9a3;
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  width: 5.2rem;
+  min-height: 3.4rem;
+  align-content: center;
+  padding: 0.3rem;
+  transform: translate(-50%, -50%);
+  border: 0.2rem solid #1a2a20;
+  background: var(--place);
+  font-size: 0.75rem;
+  line-height: 1.15;
+}
+.stop span {
+  font-weight: 400;
+}
+.stop:disabled {
+  /* A see-through stop would show the road behind it. */
+  opacity: 1;
+  background: color-mix(in srgb, var(--place) 55%, #24402f);
+}
+.stop:enabled {
+  border-color: #fff6dc;
+  box-shadow: 0 0 1rem #ffe39a;
+}
+.stop.visited {
+  border-color: #ffc94d;
+}
+.stop[aria-current] {
+  outline: 0.2rem solid #fff6dc;
+}
+[data-place="elite"] {
+  --place: #ff9f7a;
+}
+[data-place="boss"] {
+  --place: #ff7a8a;
+}
+[data-place="event"] {
+  --place: #b9b4ff;
+}
+[data-place="rest"] {
+  --place: #9fe08a;
+}
 #log {
   min-height: 6rem;
   margin-top: 1rem;
