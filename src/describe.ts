@@ -90,7 +90,7 @@ function describeResult(
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
-      return "repeat the last skill you used this turn, for free, except effects that wait";
+      return "repeat the last skill you used this turn, for free, except effects that wait or make skills ready";
     case "energy":
       return `gain ${shown} energy`;
     case "drain":

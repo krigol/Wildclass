@@ -313,14 +313,17 @@ function detonate(fight: Fight, source: string): Fight {
   );
 }
 
-/** Repeats what the skill before this one did at once, for free. */
+/**
+ * Repeats what the skill before this one did at once, for free. It never repeats
+ * "refresh", or it would make itself ready again and could be used without end.
+ */
 function echo(fight: Fight, source: string): Fight {
   const skill = usedThisTurn(fight)
     .filter(({ effects }) => !effects.some((effect) => effect.type === "echo"))
     .at(-1);
   if (!skill) return say(fight, `${source}: there is no skill to repeat.`);
   const repeated = effectsAt(skill, fight.level).filter(
-    (effect) => effect.when === undefined,
+    ({ type, when }) => when === undefined && type !== "refresh",
   );
   if (repeated.length === 0) {
     return say(fight, `${source}: ${skill.name} has nothing to repeat.`);

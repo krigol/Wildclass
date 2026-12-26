@@ -470,19 +470,73 @@ function readEffects(value: unknown): WeightedEffect[] {
   );
 }
 
-/** What has to be there before an effect can do anything. */
-function setupFor({
-  type,
-  when,
-  boost,
-}: WeightedEffect): EffectType | undefined {
+/**
+ * What has to be there before an effect can do anything. A boost that uses up the
+ * shield needs nothing, because every hero can guard.
+ */
+function setupFor({ type, when, boost }: EffectPlan): EffectType | undefined {
   if (when === "thaw" || boost === "frozen") return "freeze";
   if (when === "heal") return "heal";
   if (when === "ally" || boost === "pack") return "summon";
   if (when === "burn" || boost === "burning") return "burn";
   if (type === "stoke" || type === "detonate") return "burn";
-  if (when === "block" || boost === "spend") return "shield";
+  if (when === "block") return "shield";
   return undefined;
+}
+
+function brings({ type }: EffectPlan, setup: EffectType): boolean {
+  return type === setup || (setup === "heal" && type === "drain");
+}
+
+const FREEZE: WeightedEffect = { type: "freeze", weight: 1, core: true };
+
+/**
+ * Removes "tripled if frozen" where it could never happen. After a thaw, or when
+ * the enemy hits, it isn't frozen. And boosts look at the fight before the skill,
+ * so a skill's own ice comes too late for what it does at once.
+ */
+function withoutDeadBoosts(
+  effects: readonly WeightedEffect[],
+  skills: readonly Skill[],
+): WeightedEffect[] {
+  const freezes = (list: readonly EffectPlan[]) =>
+    list.some((effect) => brings(effect, "freeze"));
+  const heroFreezes = skills.some((skill) => freezes(skill.effects));
+  const isDead = ({ when, boost }: WeightedEffect) =>
+    boost === "frozen" &&
+    (when === "thaw" ||
+      when === "hit" ||
+      when === "block" ||
+      (!heroFreezes && (when === undefined || when === "bloom")));
+  if (!effects.some(isDead)) return [...effects];
+  const kept = effects.map((effect) => {
+    if (!isDead(effect)) return effect;
+    const { boost: _, ...plain } = effect;
+    return plain;
+  });
+  // The wish is about ice, so it still gets some if there is room.
+  return heroFreezes || freezes(kept) || kept.length >= MAX_EFFECTS
+    ? kept
+    : [FREEZE, ...kept];
+}
+
+/** The first effect that waits for something that neither the skill nor the hero has. */
+function firstStuck(
+  effects: readonly WeightedEffect[],
+  skills: readonly Skill[],
+): WeightedEffect | undefined {
+  const known: EffectPlan[] = skills.flatMap((skill) => skill.effects);
+  let stuck = [...effects];
+  // An effect that works can set up others, so this looks again until nothing changes.
+  for (;;) {
+    const still = stuck.filter((effect) => {
+      const setup = setupFor(effect);
+      return setup && !known.some((other) => brings(other, setup));
+    });
+    if (still.length === stuck.length) return stuck[0];
+    known.push(...stuck.filter((effect) => !still.includes(effect)));
+    stuck = still;
+  }
 }
 
 /**
@@ -493,18 +547,34 @@ function withSetup(
   effects: readonly WeightedEffect[],
   skills: readonly Skill[],
 ): WeightedEffect[] {
-  const setups = effects.flatMap((effect): WeightedEffect[] => {
-    const type = setupFor(effect);
-    const isThere = (list: readonly EffectPlan[]) =>
-      list.some((other) => other.type === type);
-    return !type ||
-      isThere(effects) ||
-      skills.some((skill) => isThere(skill.effects))
-      ? []
-      : [{ type, weight: 1, core: true }];
-  });
-  const [setup] = setups;
-  return setup ? [setup, ...effects].slice(0, MAX_EFFECTS) : [...effects];
+  const stuck = firstStuck(effects, skills);
+  const type = stuck && setupFor(stuck);
+  if (!type) return [...effects];
+  return withSetup([{ type, weight: 1, core: true }, ...effects], skills);
+}
+
+/**
+ * Drops the least important effect. It keeps those that others rely on, and
+ * between equals it drops one that relies on something itself last.
+ */
+function withoutLeast(
+  effects: readonly WeightedEffect[],
+  skills: readonly Skill[],
+): WeightedEffect[] {
+  const without = (dropped: WeightedEffect) =>
+    effects.filter((effect) => effect !== dropped);
+  const stuck = firstStuck(effects, skills);
+  const free = effects.filter(
+    (effect) => stuck || !firstStuck(without(effect), skills),
+  );
+  const [least] = [...(free.length > 0 ? free : effects)]
+    .reverse()
+    .sort(
+      (a, b) =>
+        a.weight - b.weight ||
+        Number(setupFor(a) !== undefined) - Number(setupFor(b) !== undefined),
+    );
+  return least ? without(least) : [];
 }
 
 interface Priced {
@@ -514,21 +584,30 @@ interface Priced {
 }
 
 /**
- * Finds the price of the wish. If it is too big for its cost, it gets a higher
- * cost, then works only once per fight, then lasts a few turns instead of the whole
- * fight, and only then loses its least important effect. The player should get
- * what they asked for, and pay for it.
+ * Finds the price of the wish, with everything it relies on. If it is too big for
+ * its cost, it gets a higher cost, then works only once per fight, then lasts a few
+ * turns instead of the whole fight, and only then loses its least important effect.
+ * The player should get what they asked for, and pay for it.
  */
 function price(
   wanted: readonly WeightedEffect[],
   cost: number,
   drawback: Drawback | undefined,
+  skills: readonly Skill[],
 ): Priced {
-  for (const bargain of new Set<Drawback | undefined>([drawback, "once"])) {
+  if (wanted.length === 0) throw new InvalidSkillError("The wish is too big");
+  const complete = withSetup(wanted, skills);
+  if (complete.length > MAX_EFFECTS) {
+    return price(withoutLeast(wanted, skills), cost, drawback, skills);
+  }
+  // A skill that works once could never grow with each use.
+  const grows = wanted.some(({ boost }) => boost === "ramp");
+  const bargains = new Set(grows ? [drawback] : [drawback, "once" as const]);
+  for (const bargain of bargains) {
     for (let energy = cost; energy <= MAX_COST; energy++) {
       const budget = budgetFor(energy, bargain);
       try {
-        const effects = balance(wanted, budget, false);
+        const effects = balance(complete, budget, false);
         return { cost: energy, drawback: bargain, effects };
       } catch (error) {
         if (!(error instanceof InvalidSkillError)) throw error;
@@ -537,13 +616,18 @@ function price(
   }
   if (wanted.some(({ lasts }) => lasts)) {
     const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
-    return price(shorter, cost, drawback);
+    return price(shorter, cost, drawback, skills);
   }
-  const least = Math.min(...wanted.map(({ weight }) => weight));
-  const index = wanted.findLastIndex(({ weight }) => weight === least);
-  const rest = wanted.filter((_, other) => other !== index);
-  if (rest.length === 0) throw new InvalidSkillError("The wish is too big");
-  return price(rest, cost, drawback);
+  return price(withoutLeast(wanted, skills), cost, drawback, skills);
+}
+
+/** A skill that works once per fight can't get stronger with each use. */
+function withoutGrowth(effects: readonly WeightedEffect[]): WeightedEffect[] {
+  return effects.map((effect) => {
+    if (effect.boost !== "ramp") return effect;
+    const { boost: _, ...plain } = effect;
+    return plain;
+  });
 }
 
 /** Turns the model's reading of a wish into a balanced skill. */
@@ -554,15 +638,16 @@ export function buildWish(
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
-  const wanted = withSetup(readEffects(proposal.effects), skills);
   const asked =
     proposal.drawback === "none"
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
+  const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
   const { cost, drawback, effects } = price(
-    wanted,
+    asked === "once" ? withoutGrowth(read) : read,
     wholeNumber(proposal.cost, MAX_COST, "Cost"),
     asked,
+    skills,
   );
   const name = text(proposal.name, MAX_NAME_LENGTH, "Name");
   if (skills.some((skill) => skill.name.toLowerCase() === name.toLowerCase())) {
