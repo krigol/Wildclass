@@ -7,7 +7,7 @@ import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
-import { feedbackUrl } from "./feedback";
+import { feedbackUrl, runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { ollamaModel, warmUp } from "./ollama";
@@ -32,11 +32,12 @@ import {
   train,
   travel,
 } from "./run";
+import { fightLine, levelUpLine, stopLine } from "./runLog";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
 import { stayAwake } from "./stayAwake";
-import { inSeconds, type TimedSkill, timingReport } from "./timing";
+import { inSeconds, type TimedSkill } from "./timing";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Strengthen",
@@ -58,6 +59,8 @@ let aiReady = false;
 const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
+/** What happened in this run, for the report at its end. */
+let story: string[] = [];
 
 const scene = createFightScene();
 
@@ -114,6 +117,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     "Start the run",
     () => {
       timedSkills = [];
+      story = [];
       showPath(startRun(picked, Math.random));
     },
     picked.length === STARTING_SKILLS,
@@ -149,6 +153,7 @@ function showStop(run: Run): void {
           const result = rollResult(choice, Math.random);
           const after = applyResult(run, result);
           const news = whatChanged(run, after);
+          story.push(stopLine(run, `${event.title}, ${choice.label}`, news));
           if (result.training) showTraining(after, news);
           else continueRun(after, news);
         }),
@@ -165,7 +170,9 @@ function showRest(run: Run): void {
     ...restView(run.hero, {
       onRest: () => {
         const rested = rest(run);
-        continueRun(rested, whatChanged(run, rested));
+        const news = whatChanged(run, rested);
+        story.push(stopLine(run, "Rested", news));
+        continueRun(rested, news);
       },
       onTrain: () => showTraining(run, [], () => showRest(run)),
     }),
@@ -183,6 +190,7 @@ function showTraining(
     ...trainingView(run.hero, {
       onTrain: (index) => {
         const name = run.hero.skills[index]?.name;
+        story.push(stopLine(run, `Trained ${name}`));
         continueRun(train(run, index), [...news, `${name} is now stronger.`]);
       },
       onSkip: onBack ?? (() => continueRun(run, news)),
@@ -211,6 +219,7 @@ function continueRun(run: Run, news: readonly string[]): void {
 function showFight(run: Run, fight: Fight): void {
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
+    story.push(fightLine(run, fight));
     if (fight.outcome === "lost" || currentStop(run)?.place === "boss") {
       showEnd(run, fight);
       return;
@@ -252,7 +261,7 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
     Math.random,
   );
   for (const { kind, made } of choices) {
-    const { skill, source, timing } = made;
+    const { skill, source, timing, problem } = made;
     if (timing) {
       timedSkills.push({
         ...timing,
@@ -260,20 +269,25 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
         name: source === "ai" ? skill.name : CHOICE_TITLES[kind],
         level,
         used: source === "ai",
+        ...(problem ? { problem } : {}),
       });
     }
   }
+  const finish = (skill?: Skill, replaced?: number): void => {
+    const forgotten =
+      replaced === undefined ? undefined : run.hero.skills[replaced];
+    story.push(levelUpLine(level, choices, skill, forgotten));
+    continueRun(levelUp(run, skill, replaced), []);
+  };
   const isFull = run.hero.skills.length >= MAX_SKILLS;
   const showChoices = (): void => {
     const cards = choices.map((choice) =>
       choiceCard(choice, level, (skill) => {
-        if (isFull) showReplace(run, skill, showChoices);
-        else continueRun(levelUp(run, skill), []);
+        if (isFull) showReplace(run, skill, finish, showChoices);
+        else finish(skill);
       }),
     );
-    const keep = button("Keep your skills", () =>
-      continueRun(levelUp(run), []),
-    );
+    const keep = button("Keep your skills", () => finish());
     show(
       title,
       create(
@@ -291,13 +305,18 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
 }
 
 /** Asks which skill makes room for the new one. */
-function showReplace(run: Run, skill: Skill, onBack: () => void): void {
+function showReplace(
+  run: Run,
+  skill: Skill,
+  onReplace: (skill: Skill, replaced: number) => void,
+  onBack: () => void,
+): void {
   const level = run.hero.level + 1;
   const cards = run.hero.skills.map((known, index) => {
     const allowed = canReplace(run, index, skill);
     const forget = button(
       allowed ? "Forget this one" : "Your only skill without a cooldown",
-      () => continueRun(levelUp(run, skill, index), []),
+      () => onReplace(skill, index),
       allowed,
     );
     forget.ariaLabel = `${forget.textContent}: ${known.name}`;
@@ -346,16 +365,9 @@ function choiceCard(
 }
 
 /** Opens in a new tab, so the run's end screen stays. */
-function feedbackLink(run: Run, fight: Fight): HTMLElement {
+function feedbackLink(report: readonly string[]): HTMLElement {
   const link = create("a", "button", "Give feedback");
-  link.href = feedbackUrl({
-    run,
-    fight,
-    aiReady,
-    timedSkills,
-    // Set when the game is published.
-    version: import.meta.env.VITE_VERSION ?? "local",
-  });
+  link.href = feedbackUrl(report);
   link.target = "_blank";
   link.rel = "noopener";
   return link;
@@ -364,6 +376,15 @@ function feedbackLink(run: Run, fight: Fight): HTMLElement {
 function showEnd(run: Run, fight: Fight): void {
   const { hero, route, path } = run;
   const won = fight.outcome === "won";
+  const report = runReport({
+    run,
+    fight,
+    aiReady,
+    timedSkills,
+    story,
+    // Set when the game is published.
+    version: import.meta.env.VITE_VERSION ?? "local",
+  });
   show(
     create("h2", "", won ? "You won the run!" : "Your hero has fallen"),
     create(
@@ -377,12 +398,19 @@ function showEnd(run: Run, fight: Fight): void {
       "div",
       "actions",
       button("New run", () => showStart()),
-      feedbackLink(run, fight),
+      feedbackLink(report),
+      copyButton(report),
     ),
     create(
       "p",
       "",
-      "Feedback opens a short Google Form with this run's details filled in. You don't need an account.",
+      "Feedback opens a short Google Form with the report of this run filled in. You don't need an account. You can also copy the report and paste it anywhere.",
+    ),
+    create(
+      "details",
+      "panel",
+      create("summary", "", "See the report"),
+      ...report.map((line) => create("p", "", line)),
     ),
     create("h2", "", "Your hero's skills"),
     create(
@@ -390,7 +418,6 @@ function showEnd(run: Run, fight: Fight): void {
       "cards",
       ...hero.skills.map((skill) => skillCard(skill, hero.level)),
     ),
-    ...timingPanel(),
   );
 }
 
@@ -404,26 +431,15 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Shows how long the AI took in this run, for testing. */
-function timingPanel(): HTMLElement[] {
-  const report = timingReport(timedSkills);
-  if (report.length === 0) return [];
+function copyButton(report: readonly string[]): HTMLElement {
   const copy = button("Copy the report", () => {
     void copyText(report.join("\n")).then((copied) => {
       copy.textContent = copied
         ? "Copied"
-        : "Copying failed, so select the text instead";
+        : "Copying failed, so open the report and select the text";
     });
   });
-  return [
-    create(
-      "section",
-      "panel",
-      create("h2", "", "How long the AI took"),
-      ...report.map((line) => create("p", "", line)),
-      copy,
-    ),
-  ];
+  return copy;
 }
 
 async function connectAi(): Promise<void> {

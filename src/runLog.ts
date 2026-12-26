@@ -1,0 +1,49 @@
+import { capitalise } from "./describe";
+import type { Fight } from "./fight";
+import { type Choice, currentStop, type Run } from "./run";
+import type { Skill } from "./skill";
+
+/** One line for each fight, with what the player used in it. */
+export function fightLine(run: Run, fight: Fight): string {
+  const uses = new Map<string, number>();
+  for (const { name } of fight.turns.flatMap(({ used }) => used)) {
+    uses.set(name, (uses.get(name) ?? 0) + 1);
+  }
+  const used = [...uses].map(([name, times]) => `${name} ${times}`);
+  const enemy = fight.enemy.kind.name;
+  const result =
+    fight.outcome === "won"
+      ? `won in turn ${fight.turn}`
+      : `lost in turn ${fight.turn}, enemy had ${fight.enemy.health} left`;
+  return stopLine(
+    run,
+    `${enemy}, ${result}, health ${run.hero.health} to ${fight.health}. Used ${used.join(", ") || "nothing"}`,
+  );
+}
+
+/** What the player did at a stop, and what came of it. */
+export function stopLine(
+  run: Run,
+  what: string,
+  changes: readonly string[] = [],
+): string {
+  const place = capitalise(currentStop(run)?.place ?? "start");
+  return [`${run.route.length} ${place}: ${what}`, ...changes].join(". ");
+}
+
+function describeOffer({ kind, made: { skill } }: Choice): string {
+  const types = skill.types.map(capitalise).join("/");
+  return `${kind} ${skill.name} (${types}${skill.byAi ? ", by AI" : ""})`;
+}
+
+/** What was offered matters as much as what was taken. */
+export function levelUpLine(
+  level: number,
+  choices: readonly Choice[],
+  taken?: Skill,
+  forgotten?: Skill,
+): string {
+  const result = taken ? `took ${taken.name}` : "took nothing";
+  const swap = forgotten ? `, forgot ${forgotten.name}` : "";
+  return `Level ${level}: ${result}${swap}. Offered ${choices.map(describeOffer).join(", ")}`;
+}
