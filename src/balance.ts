@@ -40,6 +40,8 @@ export const SPEND_BONUS = 2;
 export const DETONATE_BONUS = 1.5;
 export const DOUBLED = 2;
 export const FROZEN_BONUS = 3;
+/** How much stronger an effect gets for each earlier use in the fight. */
+export const RAMP_GROWTH = 0.5;
 
 /** Turns to wait after a designed skill, by energy cost. */
 const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
@@ -64,6 +66,9 @@ const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
   momentum: { price: 3, max: 6 },
   curse: { price: 8, max: 2 },
   keep: { price: 2, max: 1 },
+  strip: { price: 5, max: 1 },
+  stoke: { price: 7, max: 1 },
+  refresh: { price: 8, max: 1 },
 };
 
 /**
@@ -76,7 +81,15 @@ const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   skill: 2.5,
   block: 0.8,
   bloom: 0.45,
+  attack: 3,
+  ally: 2,
+  burn: 1.6,
+  turn: 1.8,
+  heal: 1.5,
 };
+
+/** How much more often a waiting effect happens if it lasts the whole fight. */
+const FIGHT_PRICE = 2.2;
 
 /** How much a boost is expected to add. */
 const BOOST_PRICES: Readonly<Record<Boost, number>> = {
@@ -89,6 +102,8 @@ const BOOST_PRICES: Readonly<Record<Boost, number>> = {
   pack: 1.4,
   spend: 1.2,
   grow: 1.1,
+  ramp: 1.5,
+  missing: 1.5,
   overflow: 0.8, // Plain healing is often wasted, so it is cheaper here.
 };
 
@@ -114,6 +129,9 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "energy",
   "curse",
   "keep",
+  "strip",
+  "stoke",
+  "refresh",
 ];
 
 export function budgetFor(cost: number, drawback?: Drawback): number {
@@ -180,10 +198,11 @@ export function effectsAt(skill: Skill, level: number): readonly Effect[] {
 }
 
 /** Power points for one unit, with what a trigger or a boost changes. */
-export function priceOf({ type, when, boost }: EffectPlan): number {
+export function priceOf({ type, when, boost, lasts }: EffectPlan): number {
   return (
     PRICES[type].price *
     (when ? TRIGGER_PRICES[when] : 1) *
+    (lasts ? FIGHT_PRICE : 1) *
     (boost ? BOOST_PRICES[boost] : 1)
   );
 }
@@ -198,11 +217,12 @@ export function powerOf(effects: readonly Effect[]): number {
 /**
  * Splits the power budget between effects by weight. Core effects get one unit
  * first. Another effect whose share is too small to matter is dropped, and its share
- * goes to the rest.
+ * goes to the rest. Without `addsDamage`, power that no effect can use is lost.
  */
 export function balance(
   wanted: readonly WeightedEffect[],
   budget: number,
+  addsDamage = true,
 ): Effect[] {
   const core = wanted.filter((effect) => effect.core);
   const shared =
@@ -231,16 +251,21 @@ export function balance(
     return balance(
       wanted.filter((_, index) => index !== tooSmall.index),
       budget,
+      addsDamage,
     );
   }
-  return spendLeftover(effects, budget);
+  return spendLeftover(effects, budget, addsDamage);
 }
 
 /**
  * Spends what rounding and the limits left over, so every skill is worth its
  * cost. If its own effects are full, such as a lone freeze, it also deals damage.
  */
-function spendLeftover(effects: readonly Effect[], budget: number): Effect[] {
+function spendLeftover(
+  effects: readonly Effect[],
+  budget: number,
+  addsDamage: boolean,
+): Effect[] {
   let left = budget - powerOf(effects);
   const filled = effects.map((effect) => {
     const price = priceOf(effect);
@@ -252,7 +277,7 @@ function spendLeftover(effects: readonly Effect[], budget: number): Effect[] {
     return { ...effect, amount: effect.amount + extra };
   });
   const damage = Math.floor(left);
-  if (damage >= SMALLEST_EFFECT && filled.length < MAX_EFFECTS) {
+  if (addsDamage && damage >= SMALLEST_EFFECT && filled.length < MAX_EFFECTS) {
     filled.push({ type: "damage", amount: damage });
   }
   return filled;

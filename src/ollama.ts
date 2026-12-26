@@ -9,8 +9,9 @@ import {
   type SpellClass,
   type Trigger,
 } from "./skill";
-import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
+import type { Goal, Proposal, SkillModel, SkillRequest } from "./skillMaker";
 import type { ModelWork } from "./timing";
+import { WISH_SCHEMA, type WishModel, wishPrompt } from "./wish";
 
 export const MODEL_NAME = "qwen3.5:4b";
 const OLLAMA_URL = "http://localhost:11434";
@@ -18,6 +19,7 @@ const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permissi
 const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 5050.
 const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
 const MAX_SKILL_TOKENS = 400;
+const MAX_WISH_TOKENS = 500;
 const FLAVOUR_WORDS = 15;
 
 export type Connection =
@@ -94,7 +96,7 @@ const EFFECT_MEANINGS: Readonly<Partial<Record<EffectType, string>>> = {
   drain: "hurts the enemy and heals the hero",
 };
 
-const TRIGGER_MEANINGS: Readonly<Record<Trigger, string>> = {
+const TRIGGER_MEANINGS: Readonly<Partial<Record<Trigger, string>>> = {
   hit: "each time the enemy attacks the hero",
   skill: "each time the hero uses another skill of these types",
   thaw: "when the frozen enemy thaws",
@@ -245,8 +247,23 @@ function workOf(generated: Generated): ModelWork | undefined {
   };
 }
 
+interface Question {
+  readonly prompt: string;
+  /** The JSON schema of the answer. */
+  readonly format: object;
+  readonly temperature: number;
+}
+
+function skillQuestion(request: SkillRequest): Question {
+  return {
+    prompt: buildPrompt(request),
+    format: skillSchema(request.direction),
+    temperature: 0.9,
+  };
+}
+
 async function generate(
-  request: SkillRequest,
+  { prompt, format, temperature }: Question,
   maxTokens: number,
   timeoutMs: number,
 ): Promise<Generated> {
@@ -257,12 +274,12 @@ async function generate(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL_NAME,
-      prompt: buildPrompt(request),
-      format: skillSchema(request.direction),
+      prompt,
+      format,
       think: false,
       stream: false,
       keep_alive: "30m",
-      options: { temperature: 0.9, num_ctx: 4096, num_predict: maxTokens },
+      options: { temperature, num_ctx: 4096, num_predict: maxTokens },
     }),
   });
   if (!response.ok) {
@@ -281,27 +298,35 @@ async function generate(
  */
 export async function warmUp(): Promise<void> {
   await generate(
-    {
+    skillQuestion({
       goal: "strengthen",
       direction: directionFor(["physical"]),
       avoidNames: [],
-    },
+    }),
     1,
     WARM_UP_TIMEOUT_MS,
   );
 }
 
-export const ollamaModel: SkillModel = {
-  async propose(request) {
-    const generated = await generate(
-      request,
-      MAX_SKILL_TOKENS,
-      SKILL_TIMEOUT_MS,
-    );
-    const work = workOf(generated);
-    return {
-      answer: JSON.parse(generated.response),
-      ...(work ? { work } : {}),
-    };
-  },
+async function ask(question: Question, maxTokens: number): Promise<Proposal> {
+  const generated = await generate(question, maxTokens, SKILL_TIMEOUT_MS);
+  const work = workOf(generated);
+  return {
+    answer: JSON.parse(generated.response),
+    ...(work ? { work } : {}),
+  };
+}
+
+export const ollamaModel: SkillModel & WishModel = {
+  propose: (request) => ask(skillQuestion(request), MAX_SKILL_TOKENS),
+  // Colder than the other skills, because it has to follow the wish.
+  grant: (request) =>
+    ask(
+      {
+        prompt: wishPrompt(request),
+        format: WISH_SCHEMA,
+        temperature: 0.7,
+      },
+      MAX_WISH_TOKENS,
+    ),
 };

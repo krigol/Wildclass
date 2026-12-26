@@ -42,10 +42,24 @@ export const EFFECTS = [
   "momentum",
   "curse",
   "keep",
+  "strip",
+  "stoke",
+  "refresh",
 ] as const;
 /** When an effect happens, if not at once. */
-export const TRIGGERS = ["thaw", "hit", "skill", "block", "bloom"] as const;
-/** What can make an effect stronger. Only ideas and base skills use these. */
+export const TRIGGERS = [
+  "thaw",
+  "hit",
+  "skill",
+  "block",
+  "bloom",
+  "attack",
+  "ally",
+  "burn",
+  "turn",
+  "heal",
+] as const;
+/** What can make an effect stronger. Ideas, base skills and wishes use these. */
 export const BOOSTS = [
   "burning",
   "frozen",
@@ -57,6 +71,8 @@ export const BOOSTS = [
   "spend",
   "grow",
   "overflow",
+  "ramp",
+  "missing",
 ] as const;
 /** What a skill can ask for in return for more power. */
 export const DRAWBACKS = ["health", "once"] as const;
@@ -79,6 +95,8 @@ export interface EffectPlan {
   readonly type: EffectType;
   readonly when?: Trigger;
   readonly boost?: Boost;
+  /** Waits for the rest of the fight, instead of a few turns. */
+  readonly lasts?: "fight";
 }
 
 export interface Effect extends EffectPlan {
@@ -97,6 +115,8 @@ export interface Skill {
   readonly drawback?: Drawback;
   /** The id of the idea it is built on, if any. */
   readonly idea?: string;
+  /** What the player asked for, if the skill was wished for. */
+  readonly wish?: string;
   /** Set if the AI designed it. */
   readonly byAi?: boolean;
   /** Set once the player has trained it. effectsAt adds the extra strength. */
@@ -109,11 +129,11 @@ export class InvalidSkillError extends Error {
   override name = "InvalidSkillError";
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function pick<T extends string>(
+export function pick<T extends string>(
   value: unknown,
   allowed: readonly T[],
   field: string,
@@ -124,7 +144,11 @@ function pick<T extends string>(
   return match;
 }
 
-function wholeNumber(value: unknown, max: number, field: string): number {
+export function wholeNumber(
+  value: unknown,
+  max: number,
+  field: string,
+): number {
   if (
     typeof value !== "number" ||
     !Number.isInteger(value) ||
@@ -136,7 +160,7 @@ function wholeNumber(value: unknown, max: number, field: string): number {
   return value;
 }
 
-function text(value: unknown, maxLength: number, field: string): string {
+export function text(value: unknown, maxLength: number, field: string): string {
   if (typeof value !== "string") {
     throw new InvalidSkillError(`${field} must be text`);
   }
@@ -188,19 +212,23 @@ const RULES =
   /\b(empower|strengthen|weaken|damage|stronger|weaker|harder|(next|following) (\S+ ){0,2}(attack|strike|blow|hit|turn)s?\b)/i;
 
 /** Small models sometimes promise something that the skill doesn't do. */
-function honestFlavour(
-  flavour: string,
-  effects: readonly Effect[],
-  idea?: Idea,
-): string {
-  const isHonest =
+export function isHonest(flavour: string, effects: readonly Effect[]): boolean {
+  return (
     !RULES.test(flavour) &&
     PROMISES.every(
       ({ words, keptBy }) =>
         !words.test(flavour) ||
         effects.some(({ type }) => keptBy.includes(type)),
-    );
-  if (isHonest) return flavour;
+    )
+  );
+}
+
+function honestFlavour(
+  flavour: string,
+  effects: readonly Effect[],
+  idea?: Idea,
+): string {
+  if (isHonest(flavour, effects)) return flavour;
   if (!idea) {
     throw new InvalidSkillError("Flavour isn't true to the skill");
   }
@@ -231,7 +259,7 @@ function isUseful(
         type !== "freeze" &&
         others.some((other) => other.type === "freeze")
       );
-    case "bloom":
+    default:
       return true;
   }
 }
