@@ -57,6 +57,7 @@ export const TRIGGERS = [
   "ally",
   "burn",
   "turn",
+  "heal",
 ] as const;
 /** What can make an effect stronger. Ideas, base skills and wishes use these. */
 export const BOOSTS = [

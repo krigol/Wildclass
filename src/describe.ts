@@ -53,6 +53,8 @@ function describeTrigger(
       return `${time}, each time an ally attacks: `;
     case "burn":
       return `${time}, each time the enemy burns: `;
+    case "heal":
+      return `${time}, each time you heal: `;
     case "turn":
       return `${time}, when your turn ends: `;
     case "bloom":

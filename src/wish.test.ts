@@ -96,10 +96,9 @@ describe("buildWish", () => {
   });
 
   it("brings the type that an effect belongs to", () => {
-    expect(build([effect("burn_enemy")]).types).toEqual([
-      "frost",
-      "nature",
+    expect(build([effect("freeze_enemy")], { types: ["fire"] }).types).toEqual([
       "fire",
+      "frost",
     ]);
     expect(build([effect("heal_hero")]).types).toEqual(["frost", "nature"]);
   });
@@ -210,6 +209,22 @@ describe("wished rules in a fight", () => {
     const second = useSkill(endTurn(endTurn(first)), 0);
     const dealt = 500 - first.enemy.health;
     expect(first.enemy.health - second.enemy.health).toBeGreaterThan(dealt);
+  });
+
+  it("renews a shield that should last the whole fight", () => {
+    const skill = build([effect("shield_hero", { lasts: "whole_fight" })]);
+    let fight = useSkill(fightWith(skill), 0);
+    for (let turn = 0; turn < 4; turn++) fight = endTurn(fight);
+    expect(fight.health).toBe(60);
+  });
+
+  it("hurts the enemy when the hero heals", () => {
+    const skill = build([
+      effect("heal_hero"),
+      effect("hurt_enemy", { when: "each_time_hero_heals" }),
+    ]);
+    const fight = useSkill({ ...fightWith(skill), health: 20 }, 0);
+    expect(fight.enemy.health).toBeLessThan(500);
   });
 
   it("heals when the enemy burns", () => {

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Set up AI · Wildclass</title>
+    <script type="module" crossorigin src="./assets/setup-CRe_k0Lm.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/connection-DIqf3HJW.js">
+    <link rel="stylesheet" crossorigin href="./assets/connection-BrgG59gn.css">
+  </head>
+  <body>
+    <main>
+      <p><a href="./">Back to the game</a></p>
+      <h1>Set up AI</h1>
+      <p>
+        Wildclass can invent new skills with an AI that runs on your own
+        computer. It's free, needs no account, and your play style never leaves
+        your PC. You only do this once.
+      </p>
+      <p>
+        You need about 4 GB of free disk space. A graphics card with 8 GB of
+        memory is best, and slower computers just take longer.
+      </p>
+
+      <h2>On Windows</h2>
+      <ol>
+        <li>
+          <a href="https://ollama.com/download" target="_blank" rel="noopener"
+            >Install Ollama</a
+          >, the free program that runs the AI.
+        </li>
+        <li>
+          Download the setup file and open it. Windows may warn you because the
+          file comes from the internet. You can read it first in Notepad.
+          <p>
+            <a class="button" href="./wildclass-ai-setup.cmd" download
+              >Download the setup file</a
+            >
+          </p>
+        </li>
+        <li>
+          When it finishes, check the connection. If your browser asks to reach
+          this computer or your local network, choose Allow.
+          <p><button id="check" type="button">Check the connection</button></p>
+          <p id="status" role="status"></p>
+        </li>
+      </ol>
+
+      <h2>What the setup file changes</h2>
+      <ul>
+        <li>
+          It adds <code>https://krigol.github.io</code> to the websites that may
+          use Ollama. This is your user setting <code>OLLAMA_ORIGINS</code>, and
+          anything already in it stays.
+        </li>
+        <li>It restarts Ollama so the setting takes effect.</li>
+        <li>It downloads the AI model <code>qwen3.5:4b</code>, about 3.3 GB.</li>
+      </ul>
+      <p>
+        To undo this, run the
+        <a href="./wildclass-ai-undo.cmd" download>undo file</a>. It removes the
+        website and asks before deleting the model.
+      </p>
+
+      <h2>On Mac or Linux</h2>
+      <p>
+        Install Ollama, run <code>ollama pull qwen3.5:4b</code>, then follow
+        <a href="https://docs.ollama.com/faq" target="_blank" rel="noopener"
+          >Ollama's guide</a
+        >
+        to set <code>OLLAMA_ORIGINS</code> to
+        <code>https://krigol.github.io</code>.
+      </p>
+    </main>
+  </body>
+</html>

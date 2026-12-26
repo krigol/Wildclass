@@ -105,8 +105,12 @@ const WHEN_WORDS = {
   ],
   each_time_ally_attacks: ["ally", "when a summoned creature bites or hits"],
   each_time_enemy_burns: ["burn", "when burn hurts the enemy"],
+  each_time_hero_heals: ["heal", "when the hero gets health back"],
   every_turn: ["turn", "at the end of every turn"],
-  two_turns_later: ["bloom", "once, after a delay"],
+  two_turns_later: [
+    "bloom",
+    "once, after a delay: a bomb, a trap, a slow heavy blow",
+  ],
 } as const satisfies Words<Trigger | "now">;
 
 const BOOST_WORDS = {
@@ -399,11 +403,14 @@ function allowedTrigger(
 ): Trigger | undefined {
   if (!when || ONLY_NOW.has(type)) return undefined;
   if (ONLY_ONCE.has(type) && !ONCE.has(when)) return undefined;
-  if (NEVER_CHAINED.has(type) && (when === "skill" || when === "attack")) {
+  if (NEVER_CHAINED.has(type) && ["skill", "attack", "heal"].includes(when)) {
     return undefined;
   }
   if (type === "freeze" && when === "thaw") return undefined;
   // It would wait for what it brings itself.
+  if ((type === "heal" || type === "drain") && when === "heal") {
+    return undefined;
+  }
   if (type === "summon" && when === "ally") return undefined;
   if (type === "burn" && when === "burn") return undefined;
   // A shield gained after the enemy's hit would be gone before the next one.
@@ -435,7 +442,14 @@ function readEffects(value: unknown): WeightedEffect[] {
     const type = fromWord<EffectType>(EFFECT_WORDS, effect.effect, "effect");
     const wanted = fromWord<Trigger | "now">(WHEN_WORDS, effect.when, "time");
     const boost = fromWord<Boost | "none">(BOOST_WORDS, effect.boost, "boost");
-    const when = allowedTrigger(type, wanted === "now" ? undefined : wanted);
+    // A shield or a poison for the whole fight has to come back every turn.
+    const isRenewed =
+      wanted === "now" &&
+      effect.lasts === "whole_fight" &&
+      (type === "shield" || type === "burn");
+    const when = isRenewed
+      ? "turn"
+      : allowedTrigger(type, wanted === "now" ? undefined : wanted);
     const lasts =
       effect.lasts === "whole_fight" &&
       when &&
@@ -463,6 +477,7 @@ function setupFor({
   boost,
 }: WeightedEffect): EffectType | undefined {
   if (when === "thaw" || boost === "frozen") return "freeze";
+  if (when === "heal") return "heal";
   if (when === "ally" || boost === "pack") return "summon";
   if (when === "burn" || boost === "burning") return "burn";
   if (type === "stoke" || type === "detonate") return "burn";

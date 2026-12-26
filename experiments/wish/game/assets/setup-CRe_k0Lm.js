@@ -1,0 +1,1 @@
+import{T as e,n,t}from"./connection-DIqf3HJW.js";var r=e(`check`,HTMLButtonElement),i=e(`status`,HTMLParagraphElement);r.addEventListener(`click`,async()=>{r.disabled=!0,i.textContent=`Checking…`,i.textContent=t[await n()],r.disabled=!1});

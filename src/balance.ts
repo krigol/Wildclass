@@ -85,6 +85,7 @@ const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   ally: 2,
   burn: 1.6,
   turn: 1.8,
+  heal: 1.5,
 };
 
 /** How much more often a waiting effect happens if it lasts the whole fight. */

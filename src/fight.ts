@@ -379,10 +379,11 @@ function heal(
   const restored = health - fight.health;
   const extra = overflows ? amount - restored : 0;
   const note = extra > 0 ? `, and ${extra} shield from the rest` : "";
-  return say(
+  const healed = say(
     { ...fight, health, shield: fight.shield + extra },
     `${source}: ${restored} health restored${note}.`,
   );
+  return restored > 0 ? trigger(healed, "heal") : healed;
 }
 
 function applyEffect(
