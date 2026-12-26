@@ -178,6 +178,37 @@ describe("buildGear", () => {
     expect(powerOf(effects) + health).toBeGreaterThan(31);
   });
 
+  it("drops a boost that can't help when the fight begins", () => {
+    const boost = { boost: "double_if_enemy_nearly_dead" };
+    const build = (request: GearRequest, when: string, effect: string) =>
+      buildGear(
+        proposal([power(effect, when, boost)], { rule: "cheat_death" }),
+        { ...request, boosts: ["none", "finish"] },
+      ).effects[0];
+    expect(build(open, "every_turn", "hurt_enemy")?.boost).toBe("finish");
+    const early = build(open, "when_fight_starts", "hurt_enemy");
+    expect(early?.boost).toBeUndefined();
+    // Too much for every attack next to this rule, so it moves to the start.
+    const attack = "each_time_hero_attacks";
+    const moved = build(wild, attack, "strengthen_all_attacks");
+    expect(moved?.when).toBe("start");
+    expect(moved?.boost).toBeUndefined();
+  });
+
+  it("never offers to break a shield that is hardly ever there", () => {
+    const { effect } = gearSchema(open).properties.powers.items.properties;
+    expect(effect.enum).not.toContain("break_enemy_armour");
+  });
+
+  it("turns a power that would be too weak into health", () => {
+    const answer = proposal([power("shield_hero", "every_turn")], {
+      rule: "more_energy",
+    });
+    const { effects, health } = buildGear(answer, wild);
+    expect(effects).toEqual([]);
+    expect(health).toBe(10);
+  });
+
   it("moves a power that would be too much to a time that is fair", () => {
     const [freeze, curse, ally] = [
       ["freeze_enemy", "each_time_enemy_hits_hero"],
@@ -217,6 +248,13 @@ describe("buildGear", () => {
     ["no object", "Iron Tooth"],
   ])("refuses %s", (_, answer) => {
     expect(() => buildGear(answer, open)).toThrow();
+  });
+
+  it("keeps only the first sentence, because a model may repeat the question", () => {
+    const flavour =
+      "A spike glows. The name must be clearly different from: Ign";
+    const answer = proposal([power("hurt_enemy", "every_turn")], { flavour });
+    expect(buildGear(answer, open).flavour).toBe("A spike glows.");
   });
 
   it("drops a sentence that promises something else", () => {

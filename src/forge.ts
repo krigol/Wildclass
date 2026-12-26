@@ -66,6 +66,8 @@ const LAW_PRICES: Readonly<Record<Law, number>> = {
   blend: 10,
   undying: 16,
 };
+/** With less than this, a power would be too weak to notice. It becomes health. */
+const LEAST_POWER = 6;
 const MAX_POWERS: Readonly<Record<GearGoal, number>> = { fits: 2, wild: 1 };
 const MAX_GEAR_TYPES = 2;
 /**
@@ -95,7 +97,10 @@ const GEAR_WHEN = {
   ...WAITING_WORDS,
 } as const satisfies Words<Trigger>;
 
-/** These repeat or move other effects, which makes no sense without a skill. */
+/**
+ * These repeat or move other effects, which makes no sense without a skill. And
+ * most enemies have no shield most of the time, so breaking it would do nothing.
+ */
 const NOT_FOR_GEAR: readonly EffectType[] = [
   "stoke",
   "detonate",
@@ -103,6 +108,7 @@ const NOT_FOR_GEAR: readonly EffectType[] = [
   "echo",
   "refresh",
   "energy",
+  "strip",
 ];
 const GEAR_EFFECTS = without(EFFECT_WORDS, NOT_FOR_GEAR);
 /**
@@ -117,6 +123,8 @@ const NOT_BOOSTS: readonly Boost[] = [
   "spend",
 ];
 const GEAR_BOOSTS = without(BOOST_WORDS, NOT_BOOSTS);
+/** When a fight begins, the enemy is unhurt and nobody has an ally yet. */
+const NOT_AT_START: ReadonlySet<Boost> = new Set(["burning", "finish", "pack"]);
 
 const LAW_WORDS = {
   first_skill_happens_twice: ["encore", LAW_TEXT.encore],
@@ -365,9 +373,8 @@ export function gearPrompt(request: GearRequest): string {
     isWild
       ? "- powers: none, or one that works well with the rule. weight is always 1."
       : `- powers: one or ${MAX_POWERS.fits} that work well together. weight is 1 to ${MAX_WEIGHT} for its importance.`,
-    `- name: an evocative name of 2 to 4 words for a thing taken from ${enemyName}, at most ${MAX_NAME_LENGTH} characters.`,
-    "- flavour: one short sentence, at most 12 words, on how the thing looks inside the slime. Never say what it does.",
-    `- The name must be clearly different from: ${request.avoidNames.join(", ")}.`,
+    `- name: an evocative name of 2 to 4 words for a thing taken from ${enemyName}, at most ${MAX_NAME_LENGTH} characters, clearly different from: ${request.avoidNames.join(", ")}.`,
+    "- flavour: how the thing looks inside the slime, and not what it does. One short sentence, at most 12 words.",
   ].join("\n");
 }
 
@@ -382,10 +389,16 @@ function gearTrigger(type: EffectType, wanted: Trigger): Trigger {
 }
 
 function waitsFor(
-  effect: Omit<WeightedEffect, "when">,
+  { boost, ...effect }: Omit<WeightedEffect, "when">,
   when: Trigger,
 ): WeightedEffect {
-  return { ...effect, when, ...(when === "start" ? {} : { lasts: "fight" }) };
+  const isStart = when === "start";
+  return {
+    ...effect,
+    when,
+    ...(boost && !(isStart && NOT_AT_START.has(boost)) ? { boost } : {}),
+    ...(isStart ? {} : { lasts: "fight" }),
+  };
 }
 
 function readPowers(value: unknown, request: GearRequest): WeightedEffect[] {
@@ -441,7 +454,9 @@ function priced(
   powers: readonly WeightedEffect[],
   full: number,
 ): { readonly effects: readonly Effect[]; readonly left: number } {
-  if (powers.length === 0) return { effects: [], left: full };
+  if (powers.length === 0 || full < LEAST_POWER) {
+    return { effects: [], left: full };
+  }
   const defends = powers.some(({ type }) => DEFENCES.has(type));
   const budget = full * (defends ? DEFENCE_SHARE : 1);
   const affordable = powers.map((power) => {
@@ -498,7 +513,11 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
   if (request.avoidNames.some(isTaken)) {
     throw new InvalidSkillError("The name is already taken");
   }
-  const flavour = readFlavour(proposal.flavour, MAX_GEAR_FLAVOUR);
+  // Small models sometimes go on with a piece of the question.
+  const [flavour] = readFlavour(proposal.flavour, MAX_GEAR_FLAVOUR).split(
+    /(?<=[.!?…]) /,
+    1,
+  ) as [string];
   const piece = assemble({
     name,
     flavour,

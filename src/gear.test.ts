@@ -12,7 +12,7 @@ import {
   useSkill,
 } from "./fight";
 import { describeGear, type Gear, type Law } from "./gear";
-import type { Effect, Skill } from "./skill";
+import type { Effect, EffectType, Skill } from "./skill";
 
 const dummy: EnemyKind = {
   name: "Dummy",
@@ -186,4 +186,17 @@ it("says what a piece does without naming a time", () => {
     "When the fight begins: burn for 2 damage a turn, for 3 turns",
     "6 more full health",
   ]);
+});
+
+it("shows what a rule and a power do together", () => {
+  const card = (law: Law, type: EffectType) =>
+    describeGear(
+      piece({ law, effects: [{ type, amount: 4, when: "start" }] }),
+      1,
+    )[1];
+  expect(card("bulwark", "shield")).toBe(
+    "When the fight begins: gain 4 shield",
+  );
+  expect(card("wildfire", "burn")).toContain("for 5 turns");
+  expect(card("pack", "summon")).toContain("for 6 turns");
 });

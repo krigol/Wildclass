@@ -82,13 +82,20 @@ function describeAlways(when: Trigger, types: readonly SpellClass[]): string {
   }
 }
 
+/** How gear changes what an effect does. The turns are added. */
+export interface Changes {
+  readonly burnTurns?: number;
+  readonly allyTurns?: number;
+  readonly shieldStays?: boolean;
+}
+
 /** `shown` is the amount as the player reads it. */
 export function describeResult(
   { type, amount, boost }: Effect,
   level: number,
   shown: string,
+  { burnTurns = 0, allyTurns = 0, shieldStays = false }: Changes = {},
 ): string {
-  const turns = amount === 1 ? "turn" : "turns";
   const extra = boost ? BOOST_TEXT[boost] : "";
   // Comes before the time, so it is clear that the amount grows and not the time.
   const middle = extra && `${extra},`;
@@ -96,19 +103,23 @@ export function describeResult(
     case "damage":
       return `deal ${shown} damage${extra}`;
     case "burn":
-      return `burn for ${shown} damage a turn${middle || ","} for ${BURN_TURNS} turns`;
+      return `burn for ${shown} damage a turn${middle || ","} for ${BURN_TURNS + burnTurns} turns`;
     case "freeze":
       return "freeze the enemy, so it skips its next move";
     case "shield":
-      return `gain ${shown} shield${middle} until your next turn`;
+      return shieldStays
+        ? `gain ${shown} shield${extra}`
+        : `gain ${shown} shield${middle} until your next turn`;
     case "heal":
       return `heal ${shown} health${extra}`;
     case "weaken":
       return `each enemy hit deals ${shown} less damage${middle} for ${WEAKEN_TURNS} turns`;
     case "empower":
       return `add ${shown} damage to your next attack${extra}`;
-    case "summon":
-      return `summon an ally that deals ${allyDamage(level)} damage a turn, for ${amount} ${turns}${extra}`;
+    case "summon": {
+      const turns = amount + allyTurns;
+      return `summon an ally that deals ${allyDamage(level)} damage a turn, for ${turns} ${turns === 1 ? "turn" : "turns"}${extra}`;
+    }
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":

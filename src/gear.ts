@@ -1,5 +1,5 @@
 import { effectsAt } from "./balance";
-import { describeResult, describeTrigger } from "./describe";
+import { type Changes, describeResult, describeTrigger } from "./describe";
 import type { Effect, Skill, SpellClass } from "./skill";
 
 /**
@@ -41,7 +41,8 @@ export const BLEND_FACTOR = 3;
 export const UNDYING_HEALTH = 0.3;
 
 export const LAW_TEXT: Readonly<Record<Law, string>> = {
-  encore: "The first skill you use each turn happens twice",
+  encore:
+    "The first skill you use each turn happens twice, except effects that wait or make skills ready",
   spark: `You have ${SPARK_ENERGY} more energy every turn`,
   bulwark: "Your shield no longer fades between turns",
   haste: "Your skills with a cooldown are ready 1 turn sooner",
@@ -68,12 +69,24 @@ export function asSkill({ name, flavour, types, effects }: Gear): Skill {
   };
 }
 
+/** So that a card with a rule and a power shows what the two do together. */
+function changedBy(law: Law | undefined): Changes {
+  if (law === "wildfire") return { burnTurns: EXTRA_TURNS };
+  if (law === "pack") return { allyTurns: EXTRA_TURNS };
+  return law === "bulwark" ? { shieldStays: true } : {};
+}
+
 /** Everything the piece does at this level, one line each. */
 export function describeGear(gear: Gear, level: number): string[] {
   return [
     ...(gear.law ? [LAW_TEXT[gear.law]] : []),
     ...effectsAt(asSkill(gear), level).map((effect) => {
-      const result = describeResult(effect, level, `${effect.amount}`);
+      const result = describeResult(
+        effect,
+        level,
+        `${effect.amount}`,
+        changedBy(gear.law),
+      );
       return effect.when
         ? `${describeTrigger(effect.when, gear.types, "always")}${result}`
         : result;
