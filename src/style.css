@@ -145,6 +145,7 @@ code {
 .stop {
   --place: #d8c9a3;
   position: absolute;
+  box-sizing: border-box;
   display: grid;
   width: 5.2rem;
   min-height: 3.4rem;

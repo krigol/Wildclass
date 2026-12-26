@@ -32,7 +32,11 @@ export function restView(
       create(
         "section",
         "panel option",
-        create("p", "", "Make one skill 25% stronger for the rest of the run."),
+        create(
+          "p",
+          "",
+          "Make one skill about 25% stronger for the rest of the run.",
+        ),
         button("Train a skill", actions.onTrain, hero.skills.some(canTrain)),
       ),
     ),
