@@ -45,6 +45,11 @@ export const EFFECTS = [
   "strip",
   "stoke",
   "refresh",
+  "horde",
+  "rally",
+  "prolong",
+  "mirror",
+  "leech",
 ] as const;
 /** When an effect happens, if not at once. */
 export const TRIGGERS = [
@@ -57,6 +62,7 @@ export const TRIGGERS = [
   "ally",
   "burn",
   "turn",
+  "other-turn",
   "heal",
 ] as const;
 /** What can make an effect stronger. Ideas, base skills and wishes use these. */
@@ -97,6 +103,10 @@ export interface EffectPlan {
   readonly boost?: Boost;
   /** Waits for the rest of the fight, instead of a few turns. */
   readonly lasts?: "fight";
+  /** How many allies a horde brings. */
+  readonly count?: number;
+  /** A horde that stays until the fight ends. */
+  readonly stays?: boolean;
 }
 
 export interface Effect extends EffectPlan {

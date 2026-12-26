@@ -9,6 +9,7 @@ import {
   drawbackHealth,
   effectsAt,
   FROZEN_BONUS,
+  HORDE_TURNS,
   mixDamage,
   RAMP_GROWTH,
   SPEND_BONUS,
@@ -62,6 +63,8 @@ export interface Waiting {
    * and a seed blooms at the end of its last turn. It can last the whole fight.
    */
   readonly turns: number;
+  /** The turn in which it began to wait. */
+  readonly since: number;
 }
 
 /** Which skills were ready in a turn, and which were used. */
@@ -83,6 +86,12 @@ export interface Fight {
   /** Whether the shield stays when the next turn begins. */
   readonly keepsShield: boolean;
   readonly allies: readonly Lasting[];
+  /** Extra damage for every ally, until the fight ends. */
+  readonly rally: number;
+  /** Turns in which the enemy also loses the health that the hero loses. */
+  readonly mirror: number;
+  /** Turns in which the hero heals by the damage of every attack. */
+  readonly leech: number;
   readonly waiting: readonly Waiting[];
   readonly energy: number;
   /** The hero's skills, then Guard. */
@@ -122,6 +131,9 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     attacked: false,
     keepsShield: false,
     allies: [],
+    rally: 0,
+    mirror: 0,
+    leech: 0,
     waiting: [],
     energy: ENERGY_PER_TURN,
     skills,
@@ -232,7 +244,8 @@ function boostedAmount(
   before: Fight,
   source: string,
 ): number {
-  if (!boost || type === "damage" || type === "summon") return amount;
+  if (!boost || type === "damage" || type === "summon" || type === "horde")
+    return amount;
   return Math.round(amount * factorOf(boost, before, source));
 }
 
@@ -362,10 +375,23 @@ function trigger(
 /** One hit by the hero. The first one uses up empower. */
 function attack(fight: Fight, damage: number, source: string): Fight {
   if (fight.outcome !== "fighting") return fight;
-  return hitEnemy(
-    { ...fight, empower: 0, attacked: true },
-    damage + fight.empower + fight.momentum,
-    source,
+  const hits = (state: Fight) =>
+    hitEnemy(
+      { ...state, empower: 0, attacked: true },
+      damage + fight.empower + fight.momentum,
+      source,
+    );
+  if (fight.leech === 0) return hits(fight);
+  const lost = fight.enemy.health - hits(fight).enemy.health;
+  const health = Math.min(maxHealth(fight.level), fight.health + lost);
+  // This is no healing of its own, or healing and attacks could go on forever.
+  return hits(
+    health > fight.health
+      ? say(
+          { ...fight, health },
+          `You drink ${health - fight.health} health from it.`,
+        )
+      : fight,
   );
 }
 
@@ -423,6 +449,47 @@ function applyEffect(
       return say(
         { ...fight, keepsShield: true },
         `${source}: your shield will hold for another turn.`,
+      );
+    case "horde": {
+      const { count = 1, stays, boost } = effect;
+      const ally = {
+        amount,
+        turns: stays ? Number.POSITIVE_INFINITY : HORDE_TURNS,
+        growth: boost === "grow" ? Math.max(1, Math.round(amount / 3)) : 0,
+      };
+      const allies = Array.from({ length: count }, () => ally);
+      return say(
+        { ...fight, allies: [...fight.allies, ...allies] },
+        count === 1
+          ? `${source}: an ally joins you.`
+          : `${source}: ${count} allies join you.`,
+      );
+    }
+    case "rally":
+      return say(
+        { ...fight, rally: fight.rally + amount },
+        `${source}: your allies deal ${amount} more damage.`,
+      );
+    case "prolong":
+      return say(
+        {
+          ...fight,
+          allies: fight.allies.map((ally) => ({
+            ...ally,
+            turns: ally.turns + amount,
+          })),
+        },
+        `${source}: your allies stay longer.`,
+      );
+    case "mirror":
+      return say(
+        { ...fight, mirror: Math.max(fight.mirror, waitingTurns(effect)) },
+        `${source}: your pain is now the enemy's pain.`,
+      );
+    case "leech":
+      return say(
+        { ...fight, leech: Math.max(fight.leech, waitingTurns(effect)) },
+        `${source}: your attacks now heal you.`,
       );
     case "strip":
       return say(
@@ -602,6 +669,7 @@ export function useSkill(fight: Fight, index: number): Fight {
               effect,
               when: effect.when,
               turns: waitingTurns(effect),
+              since: fight.turn,
             },
           ],
     ),
@@ -653,7 +721,10 @@ function alliesAttack(fight: Fight): Fight {
   const attacked = fight.allies.reduce(
     (state, ally) =>
       state.outcome === "fighting"
-        ? trigger(hitEnemy(state, ally.amount, "Your ally"), "ally")
+        ? trigger(
+            hitEnemy(state, ally.amount + fight.rally, "Your ally"),
+            "ally",
+          )
         : state,
     fight,
   );
@@ -744,7 +815,12 @@ function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
   if (health === 0) return say({ ...struck, outcome: "lost" }, "You fall.");
-  const answered = trigger(struck, "hit");
+  const lost = fight.health - health;
+  const mirrored =
+    fight.mirror > 0 && lost > 0
+      ? hurtPastShield(struck, lost, "The enemy shares your pain")
+      : struck;
+  const answered = trigger(mirrored, "hit");
   return blocked > 0 ? trigger(answered, "block") : answered;
 }
 
@@ -766,7 +842,11 @@ export function endTurn(fight: Fight): Fight {
   }
   // Unspent energy is lost, but energy gained from here on counts for the next turn.
   const ended: Fight = { ...fight, log: [], energy: 0 };
-  const passed = trigger(ended, "turn");
+  const passed = trigger(
+    trigger(ended, "turn"),
+    "other-turn",
+    ({ since }) => (fight.turn - since) % 2 === 1,
+  );
   const bloomed = trigger(passed, "bloom", ({ turns }) => turns === 1);
   const after = enemyActs(enemyBurns(alliesAttack(bloomed)));
   if (after.outcome !== "fighting") return after;
@@ -776,6 +856,8 @@ export function endTurn(fight: Fight): Fight {
     shield: after.keepsShield ? after.shield : 0,
     keepsShield: false,
     attacked: false,
+    mirror: Math.max(0, after.mirror - 1),
+    leech: Math.max(0, after.leech - 1),
     // Seeds and counterattacks count too, so this looks at the whole turn.
     momentum: after.attacked ? after.momentum : 0,
     energy: ENERGY_PER_TURN + after.energy,

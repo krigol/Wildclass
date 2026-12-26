@@ -5,6 +5,7 @@ import {
   COMBO_DAMAGE,
   drawbackHealth,
   effectsAt,
+  HORDE_TURNS,
   SPEND_BONUS,
   TRIGGER_TURNS,
   WEAKEN_TURNS,
@@ -55,6 +56,8 @@ function describeTrigger(
       return `${time}, each time the enemy burns: `;
     case "heal":
       return `${time}, each time you heal: `;
+    case "other-turn":
+      return `${time}, at the end of every second turn: `;
     case "turn":
       return `${time}, when your turn ends: `;
     case "bloom":
@@ -62,9 +65,14 @@ function describeTrigger(
   }
 }
 
+function period(lasts?: "fight", when?: Trigger): string {
+  if (lasts && !when) return "for the rest of the fight";
+  return `for ${TRIGGER_TURNS} turns`;
+}
+
 /** `shown` is the amount as the player reads it. */
 function describeResult(
-  { type, amount, boost }: Effect,
+  { type, amount, boost, count = 1, stays, lasts, when }: Effect,
   level: number,
   shown: string,
 ): string {
@@ -101,6 +109,20 @@ function describeResult(
       return amount === 1
         ? "the enemy's next attack hurts the enemy just as much"
         : `the enemy's next ${amount} attacks hurt the enemy just as much`;
+    case "horde": {
+      const time = stays ? "until the fight ends" : `for ${HORDE_TURNS} turns`;
+      return count === 1
+        ? `summon an ally that deals ${shown} damage a turn, ${time}${extra}`
+        : `summon ${count} allies that each deal ${shown} damage a turn, ${time}${extra}`;
+    }
+    case "rally":
+      return `all your allies deal ${shown} more damage until the fight ends${extra}`;
+    case "prolong":
+      return `your allies stay ${shown} more ${turns}`;
+    case "mirror":
+      return `${period(lasts, when)}, the enemy loses all the health that it takes from you`;
+    case "leech":
+      return `${period(lasts, when)}, your attacks heal you for all the health the enemy loses`;
     case "strip":
       return "destroy the enemy's shield";
     case "stoke":

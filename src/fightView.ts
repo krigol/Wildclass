@@ -77,7 +77,10 @@ function heroPanel(fight: Fight): HTMLElement {
         `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
       fight.momentum > 0 && `Momentum +${fight.momentum}`,
       fight.empower > 0 && `Next attack +${fight.empower}`,
-      fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
+      fight.allies.length > 0 &&
+        `${fight.allies.length} ${fight.allies.length === 1 ? "ally attacks" : "allies attack"} for ${total(fight.allies) + fight.allies.length * fight.rally}`,
+      fight.mirror > 0 && "The enemy shares your pain",
+      fight.leech > 0 && "Attacks heal you",
       ...new Set(fight.waiting.map(({ skill }) => `${skill.name} is active`)),
     ]),
   );

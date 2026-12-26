@@ -40,6 +40,11 @@ export const SPEND_BONUS = 2;
 export const DETONATE_BONUS = 1.5;
 export const DOUBLED = 2;
 export const FROZEN_BONUS = 3;
+/** How long the allies of a horde stay, and how long one that stays is worth. */
+export const HORDE_TURNS = 3;
+const STAYING_TURNS = 6;
+/** What growing adds to a horde that stays, because it grows for longer. */
+const STAYING_GROWTH = 2.2;
 /** How much stronger an effect gets for each earlier use in the fight. */
 export const RAMP_GROWTH = 0.5;
 
@@ -69,6 +74,13 @@ const PRICES: Readonly<Record<EffectType, { price: number; max: number }>> = {
   strip: { price: 5, max: 1 },
   stoke: { price: 7, max: 1 },
   refresh: { price: 8, max: 1 },
+  // For each point of damage a turn by one ally. priceOf counts allies and turns.
+  horde: { price: 0.65, max: 15 },
+  rally: { price: 4, max: 6 },
+  prolong: { price: 4, max: 3 },
+  // Both are about all of the damage, so there is no smaller amount to buy.
+  mirror: { price: 16, max: 1 },
+  leech: { price: 20, max: 1 },
 };
 
 /**
@@ -85,6 +97,7 @@ const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   ally: 2,
   burn: 1.6,
   turn: 1.8,
+  "other-turn": 0.8,
   heal: 1.5,
 };
 
@@ -132,6 +145,9 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "strip",
   "stoke",
   "refresh",
+  "prolong",
+  "mirror",
+  "leech",
 ];
 
 export function budgetFor(cost: number, drawback?: Drawback): number {
@@ -198,12 +214,19 @@ export function effectsAt(skill: Skill, level: number): readonly Effect[] {
 }
 
 /** Power points for one unit, with what a trigger or a boost changes. */
-export function priceOf({ type, when, boost, lasts }: EffectPlan): number {
+function hordePrice({ count = 1, stays, boost }: EffectPlan): number {
+  const turns = stays ? STAYING_TURNS : HORDE_TURNS;
+  const growth = boost !== "grow" ? 1 : stays ? STAYING_GROWTH : 1.5;
+  return count * turns * growth;
+}
+
+export function priceOf(effect: EffectPlan): number {
+  const { type, when, boost, lasts } = effect;
   return (
     PRICES[type].price *
     (when ? TRIGGER_PRICES[when] : 1) *
     (lasts ? FIGHT_PRICE : 1) *
-    (boost ? BOOST_PRICES[boost] : 1)
+    (type === "horde" ? hordePrice(effect) : boost ? BOOST_PRICES[boost] : 1)
   );
 }
 

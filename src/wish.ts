@@ -51,6 +51,7 @@ export interface WishRequest {
 export const MAX_WISH_LENGTH = 200;
 const MAX_TYPES = 3;
 const MAX_PLAN_LENGTH = 200;
+const MAX_ALLIES = 3;
 
 const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
   physical: "weapons, steel, strength",
@@ -83,14 +84,34 @@ const EFFECT_WORDS = {
   shield_hero: ["shield", "blocks damage: armour, hiding, protection"],
   keep_shield: ["keep", "the hero's shield stays one more turn"],
   summon_ally: [
-    "summon",
-    "a creature fights beside the hero: a wolf, skeleton, swarm, tree, pet",
+    "horde",
+    "creatures fight beside the hero for a few turns: wolves, skeletons, a tree, a pet",
+  ],
+  make_allies_stronger: ["rally", "all allies hit harder for the whole fight"],
+  make_allies_stay_longer: ["prolong", "allies fight for more turns"],
+  enemy_loses_what_hero_loses: [
+    "mirror",
+    "each point of health the hero loses is also lost by the enemy",
+  ],
+  all_attacks_heal_hero: [
+    "leech",
+    "all damage the hero deals comes back as health",
   ],
   strengthen_next_attack: ["empower", "the next attack hits harder"],
   strengthen_all_attacks: ["momentum", "all attacks hit harder from now on"],
   repeat_last_skill: ["echo", "the skill used before this one happens again"],
   ready_all_skills: ["refresh", "all other skills can be used again"],
   give_energy: ["energy", "the hero can use more skills: speed, extra time"],
+} as const satisfies Words<EffectType>;
+
+/** The one word that isn't an effect of its own. */
+const STAYING_ALLY = "summon_permanent_ally";
+const EFFECT_NAMES = {
+  ...EFFECT_WORDS,
+  [STAYING_ALLY]: [
+    "horde",
+    "creatures that stay until the fight ends: permanent, forever, until killed",
+  ],
 } as const satisfies Words<EffectType>;
 
 const WHEN_WORDS = {
@@ -107,6 +128,7 @@ const WHEN_WORDS = {
   each_time_enemy_burns: ["burn", "when burn hurts the enemy"],
   each_time_hero_heals: ["heal", "when the hero gets health back"],
   every_turn: ["turn", "at the end of every turn"],
+  every_second_turn: ["other-turn", "every other turn"],
   two_turns_later: [
     "bloom",
     "once, after a delay: a bomb, a trap, a slow heavy blow",
@@ -149,12 +171,13 @@ export const WISH_SCHEMA = {
         type: "object",
         properties: {
           when: { enum: Object.keys(WHEN_WORDS) },
-          effect: { enum: Object.keys(EFFECT_WORDS) },
+          effect: { enum: Object.keys(EFFECT_NAMES) },
+          how_many: { type: "integer", minimum: 1, maximum: MAX_ALLIES },
           boost: { enum: Object.keys(BOOST_WORDS) },
           lasts: { enum: ["few_turns", "whole_fight"] },
           weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
         },
-        required: ["when", "effect", "boost", "lasts", "weight"],
+        required: ["when", "effect", "how_many", "boost", "lasts", "weight"],
       },
     },
     shape: { enum: SHAPES },
@@ -200,7 +223,8 @@ function meanings(
 
 interface ExampleEffect {
   readonly when: keyof typeof WHEN_WORDS;
-  readonly effect: keyof typeof EFFECT_WORDS;
+  readonly effect: keyof typeof EFFECT_NAMES;
+  readonly how_many?: number;
   readonly boost?: keyof typeof BOOST_WORDS;
   readonly lasts?: "whole_fight";
 }
@@ -219,13 +243,16 @@ function example(
     types,
     cost,
     drawback,
-    effects: effects.map(({ when, effect, boost = "none", lasts }) => ({
-      when,
-      effect,
-      boost,
-      lasts: lasts ?? "few_turns",
-      weight: 2,
-    })),
+    effects: effects.map(
+      ({ when, effect, how_many = 1, boost = "none", lasts }) => ({
+        when,
+        effect,
+        how_many,
+        boost,
+        lasts: lasts ?? "few_turns",
+        weight: 2,
+      }),
+    ),
     shape,
     name,
     flavour,
@@ -247,6 +274,28 @@ const WISH_EXAMPLES = [
       "Choir of the Hungry",
       "Pale hands reach out of the mist and come back glowing.",
     ],
+  ),
+  ...example(
+    "two loyal hounds that never leave, and a new pup every other turn",
+    "Summon 2 permanent hounds. Every second turn, summon a pup, for the whole fight.",
+    ["nature"],
+    [
+      { when: "at_once", effect: "summon_permanent_ally", how_many: 2 },
+      {
+        when: "every_second_turn",
+        effect: "summon_ally",
+        lasts: "whole_fight",
+      },
+    ],
+    ["summon", "The Faithful Kennel", "Two grey hounds sit down at your side."],
+    { cost: 3 },
+  ),
+  ...example(
+    "a horn that drives my hounds wild",
+    "Make all allies stronger at once.",
+    ["physical", "nature"],
+    [{ when: "at_once", effect: "make_allies_stronger" }],
+    ["burst", "Horn of the Hunt", "A brass horn howls and the dogs answer."],
   ),
   ...example(
     "thorns on my armour",
@@ -318,7 +367,7 @@ export function wishPrompt({
     "",
     ...meanings("types, one to three:", TYPE_MEANINGS),
     "",
-    ...meanings("effect:", EFFECT_WORDS),
+    ...meanings("effect:", EFFECT_NAMES),
     "",
     ...meanings("when:", WHEN_WORDS),
     "",
@@ -331,7 +380,9 @@ export function wishPrompt({
     "- types: the types that fit the wish, the most important one first.",
     "- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.",
     "- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.",
-    "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. weight is 1 to 3 for its importance.",
+    "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. how_many is the number of creatures, and 1 for everything else. weight is 1 to 3 for its importance.",
+    "- If the wish asks for a lot, or for something huge, use cost 3 and few effects.",
+    "- If the wish is about the allies, change the allies and not the hero's attacks.",
     "- shape: how it looks: bolt, beam, burst, rain, slash, shield or summon. summon is only for creatures.",
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
     "- flavour: one short sentence, at most 15 words, on what the player sees. It shows the things the wish names. No numbers and no rules.",
@@ -353,6 +404,8 @@ const OWNERS: Readonly<Partial<Record<EffectType, readonly SpellClass[]>>> = {
   freeze: ["frost"],
   heal: ["holy", "nature", "shadow"],
   drain: ["shadow"],
+  mirror: ["shadow"],
+  leech: ["shadow"],
   curse: ["shadow"],
   energy: ["storm"],
   echo: ["storm"],
@@ -380,7 +433,15 @@ function readTypes(
 }
 
 /** What only works at once, because repeating it would break the game. */
-const ONLY_NOW: ReadonlySet<EffectType> = new Set(["echo", "refresh", "keep"]);
+const ONLY_NOW: ReadonlySet<EffectType> = new Set([
+  "echo",
+  "refresh",
+  "keep",
+  "mirror",
+  "leech",
+]);
+/** These last on their own, without waiting for anything. */
+const LASTING: ReadonlySet<EffectType> = new Set(["mirror", "leech"]);
 const ONLY_ONCE: ReadonlySet<EffectType> = new Set(["stoke", "detonate"]);
 const NEVER_CHAINED: ReadonlySet<EffectType> = new Set(["energy", "freeze"]);
 const ONCE: ReadonlySet<Trigger> = new Set(["thaw", "bloom"]);
@@ -395,6 +456,9 @@ const NO_BOOST: ReadonlySet<EffectType> = new Set([
   "strip",
   "stoke",
   "refresh",
+  "prolong",
+  "mirror",
+  "leech",
 ]);
 
 function allowedTrigger(
@@ -411,7 +475,7 @@ function allowedTrigger(
   if ((type === "heal" || type === "drain") && when === "heal") {
     return undefined;
   }
-  if (type === "summon" && when === "ally") return undefined;
+  if (type === "horde" && when === "ally") return undefined;
   if (type === "burn" && when === "burn") return undefined;
   // A shield gained after the enemy's hit would be gone before the next one.
   if (type === "shield" && ["hit", "block", "thaw", "burn"].includes(when)) {
@@ -422,7 +486,7 @@ function allowedTrigger(
 
 function allowedBoost(type: EffectType, boost: Boost): boolean {
   if (NO_BOOST.has(type)) return false;
-  if (type === "summon") return boost === "grow";
+  if (type === "horde") return boost === "grow";
   if (boost === "grow") return false;
   if (boost === "overflow") return type === "heal";
   if (boost === "spend" || boost === "combo") return type === "damage";
@@ -439,7 +503,7 @@ function readEffects(value: unknown): WeightedEffect[] {
   }
   const effects = value.map((effect: unknown): WeightedEffect => {
     if (!isRecord(effect)) throw new InvalidSkillError("Invalid effect");
-    const type = fromWord<EffectType>(EFFECT_WORDS, effect.effect, "effect");
+    const type = fromWord<EffectType>(EFFECT_NAMES, effect.effect, "effect");
     const wanted = fromWord<Trigger | "now">(WHEN_WORDS, effect.when, "time");
     const boost = fromWord<Boost | "none">(BOOST_WORDS, effect.boost, "boost");
     // A shield or a poison for the whole fight has to come back every turn.
@@ -452,13 +516,18 @@ function readEffects(value: unknown): WeightedEffect[] {
       : allowedTrigger(type, wanted === "now" ? undefined : wanted);
     const lasts =
       effect.lasts === "whole_fight" &&
-      when &&
-      !ONCE.has(when) &&
-      type !== "freeze";
+      (when ? !ONCE.has(when) && type !== "freeze" : LASTING.has(type));
     return {
       type,
       weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
       core: true,
+      ...(type === "horde"
+        ? { count: wholeNumber(effect.how_many, MAX_ALLIES, "Allies") }
+        : {}),
+      ...(effect.effect === STAYING_ALLY ||
+      (type === "horde" && !when && effect.lasts === "whole_fight")
+        ? { stays: true }
+        : {}),
       ...(when ? { when } : {}),
       ...(boost !== "none" && allowedBoost(type, boost) ? { boost } : {}),
       ...(lasts ? { lasts: "fight" as const } : {}),
@@ -478,7 +547,8 @@ function setupFor({
 }: WeightedEffect): EffectType | undefined {
   if (when === "thaw" || boost === "frozen") return "freeze";
   if (when === "heal") return "heal";
-  if (when === "ally" || boost === "pack") return "summon";
+  if (type === "rally" || type === "prolong") return "horde";
+  if (when === "ally" || boost === "pack") return "horde";
   if (when === "burn" || boost === "burning") return "burn";
   if (type === "stoke" || type === "detonate") return "burn";
   if (when === "block" || boost === "spend") return "shield";
@@ -496,7 +566,10 @@ function withSetup(
   const setups = effects.flatMap((effect): WeightedEffect[] => {
     const type = setupFor(effect);
     const isThere = (list: readonly EffectPlan[]) =>
-      list.some((other) => other.type === type);
+      list.some(
+        (other) =>
+          other.type === type || (type === "horde" && other.type === "summon"),
+      );
     return !type ||
       isThere(effects) ||
       skills.some((skill) => isThere(skill.effects))
@@ -511,6 +584,8 @@ interface Priced {
   readonly cost: number;
   readonly drawback: Drawback | undefined;
   readonly effects: readonly Effect[];
+  /** What the player didn't ask for, or didn't get, in plain words. */
+  readonly notes: readonly string[];
 }
 
 /**
@@ -522,13 +597,22 @@ function price(
   wanted: readonly WeightedEffect[],
   cost: number,
   drawback: Drawback | undefined,
+  notes: readonly string[] = [],
 ): Priced {
   for (const bargain of new Set<Drawback | undefined>([drawback, "once"])) {
     for (let energy = cost; energy <= MAX_COST; energy++) {
       const budget = budgetFor(energy, bargain);
       try {
         const effects = balance(wanted, budget, false);
-        return { cost: energy, drawback: bargain, effects };
+        const isBargain = bargain !== drawback;
+        return {
+          cost: energy,
+          drawback: bargain,
+          effects,
+          notes: isBargain
+            ? [...notes, "It is so strong that it works only once per fight."]
+            : notes,
+        };
       } catch (error) {
         if (!(error instanceof InvalidSkillError)) throw error;
       }
@@ -536,20 +620,37 @@ function price(
   }
   if (wanted.some(({ lasts }) => lasts)) {
     const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
-    return price(shorter, cost, drawback);
+    return price(shorter, cost, drawback, [
+      ...notes,
+      "It was too strong to last the whole fight.",
+    ]);
+  }
+  if (wanted.some(({ stays }) => stays)) {
+    const leaving = wanted.map(({ stays: _, ...effect }) => effect);
+    return price(leaving, cost, drawback, [
+      ...notes,
+      "It was too strong for allies that stay until the fight ends.",
+    ]);
   }
   const least = Math.min(...wanted.map(({ weight }) => weight));
   const index = wanted.findLastIndex(({ weight }) => weight === least);
   const rest = wanted.filter((_, other) => other !== index);
   if (rest.length === 0) throw new InvalidSkillError("The wish is too big");
-  return price(rest, cost, drawback);
+  return price(rest, cost, drawback, [
+    ...notes,
+    "It was too strong, so one of its effects is missing.",
+  ]);
 }
 
 /** Turns the model's reading of a wish into a balanced skill. */
-export function buildWish(
+export function buildWish(proposal: unknown, request: WishRequest): Skill {
+  return readWish(proposal, request).skill;
+}
+
+function readWish(
   proposal: unknown,
   { wish, skills }: WishRequest,
-): Skill {
+): { skill: Skill; notes: readonly string[] } {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
@@ -558,7 +659,7 @@ export function buildWish(
     proposal.drawback === "none"
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
-  const { cost, drawback, effects } = price(
+  const { cost, drawback, effects, notes } = price(
     wanted,
     wholeNumber(proposal.cost, MAX_COST, "Cost"),
     asked,
@@ -568,8 +669,8 @@ export function buildWish(
     throw new InvalidSkillError("The name is already taken");
   }
   const flavour = readFlavour(proposal.flavour);
-  const now = effects.some(({ type, when }) => type === "summon" && !when);
-  return {
+  const now = effects.some(({ type, when }) => type === "horde" && !when);
+  const skill: Skill = {
     name,
     // A sentence that promises too much would confuse, and the wish is on the card.
     flavour: isHonest(flavour, effects) ? flavour : "Your words took shape.",
@@ -582,6 +683,7 @@ export function buildWish(
     byAi: true,
     effects,
   };
+  return { skill, notes };
 }
 
 /** The only way a wish reaches an AI model. */
@@ -591,6 +693,7 @@ export interface WishModel {
 
 export interface GrantedWish {
   readonly skill: Skill;
+  readonly notes: readonly string[];
   /** How the model understood the wish. It is only the model's own words. */
   readonly plan: string;
   readonly timing: SkillTiming;
@@ -616,10 +719,10 @@ export async function grantWish(
     const proposal = await model.grant(request);
     work = proposal.work;
     const { answer } = proposal;
-    const skill = buildWish(answer, request);
+    const { skill, notes } = readWish(answer, request);
     const plan =
       isRecord(answer) && typeof answer.plan === "string" ? answer.plan : "";
-    return { skill, plan: plan.trim(), timing: timing() };
+    return { skill, notes, plan: plan.trim(), timing: timing() };
   } catch (error) {
     return {
       problem: error instanceof Error ? error.message : String(error),

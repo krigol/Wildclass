@@ -27,6 +27,7 @@ const effect = (word: string, more: object = {}) => ({
   effect: word,
   when: "at_once",
   lasts: "few_turns",
+  how_many: 2,
   boost: "none",
   weight: 2,
   ...more,
@@ -74,7 +75,7 @@ describe("buildWish", () => {
     ]);
     expect(skill.effects).toMatchObject([
       { type: "freeze" },
-      { type: "summon", when: "thaw" },
+      { type: "horde", when: "thaw" },
     ]);
     expect(skill).toMatchObject({ wish: request.wish, byAi: true });
   });
@@ -89,10 +90,10 @@ describe("buildWish", () => {
   it("adds the ice that has to break, unless the hero can freeze", () => {
     const wolves = [effect("summon_ally", { when: "when_ice_breaks" })];
     const types = (skill: Skill) => skill.effects.map(({ type }) => type);
-    expect(types(build(wolves))).toEqual(["freeze", "summon"]);
+    expect(types(build(wolves))).toEqual(["freeze", "horde"]);
     const freezing = { ...request, skills: [build([effect("freeze_enemy")])] };
     const answer = proposal(wolves, { name: "Second Pack" });
-    expect(types(buildWish(answer, freezing))).toEqual(["summon"]);
+    expect(types(buildWish(answer, freezing))).toEqual(["horde"]);
   });
 
   it("brings the type that an effect belongs to", () => {
@@ -175,7 +176,7 @@ describe("wished rules in a fight", () => {
       effect("summon_ally", { when: "when_ice_breaks", weight: 3 }),
     ]);
     const fight = endTurn(useSkill(fightWith(skill), 0));
-    expect(fight.allies).toHaveLength(1);
+    expect(fight.allies).toHaveLength(2);
   });
 
   it("answers every attack for the rest of the fight", () => {
@@ -225,6 +226,57 @@ describe("wished rules in a fight", () => {
     ]);
     const fight = useSkill({ ...fightWith(skill), health: 20 }, 0);
     expect(fight.enemy.health).toBeLessThan(500);
+  });
+
+  it("grants three permanent demons, with another one every second turn", () => {
+    const demon = { boost: "ally_grows_each_turn" };
+    const skill = build(
+      [
+        effect("summon_permanent_ally", { ...demon, how_many: 3 }),
+        effect("summon_permanent_ally", {
+          ...demon,
+          how_many: 1,
+          when: "every_second_turn",
+          lasts: "whole_fight",
+        }),
+      ],
+      { cost: 3 },
+    );
+    let fight = useSkill(fightWith(skill), 0);
+    const allies = [fight.allies.length];
+    for (let turn = 0; turn < 5; turn++) {
+      fight = endTurn(fight);
+      allies.push(fight.allies.length);
+    }
+    expect(allies).toEqual([3, 3, 4, 4, 5, 5]);
+  });
+
+  it("makes every ally stronger", () => {
+    const wolves = build([effect("summon_ally")]);
+    const horn = {
+      ...build([effect("make_allies_stronger")], { cost: 1 }),
+      name: "Horn",
+    };
+    const plain = endTurn(useSkill(fightWith(wolves, horn), 0));
+    const wild = endTurn(useSkill(useSkill(fightWith(wolves, horn), 0), 1));
+    expect(wild.enemy.health).toBeLessThan(plain.enemy.health - 1);
+  });
+
+  it("takes from the enemy what the hero loses", () => {
+    const skill = build([effect("enemy_loses_what_hero_loses")]);
+    const fight = endTurn(useSkill(fightWith(skill), 0));
+    expect(fight.health).toBe(55);
+    expect(fight.enemy.health).toBe(495);
+  });
+
+  it("heals by all the damage of an attack", () => {
+    const skill = build([effect("all_attacks_heal_hero")], { cost: 1 });
+    let fight = useSkill(
+      { ...fightWith(skill, BASE_SKILLS.frost), health: 20, energy: 9 },
+      0,
+    );
+    fight = useSkill(fight, 1);
+    expect(fight.health - 20).toBe(500 - fight.enemy.health);
   });
 
   it("heals when the enemy burns", () => {
