@@ -92,6 +92,17 @@ const REMAINS: Readonly<Record<EnemyId, string>> = {
   bat: "a huge blood-drinking bat: a long fang, a torn wing, a sharp ear",
   boar: "a raging boar full of brambles: a curved tusk, bristles, a hot snout",
   tree: "a walking gallows tree: an old noose, a black root, a rusty lantern",
+  kobold:
+    "a kobold with a candle on its head: a fuse, a dented helmet, black powder",
+  crawler:
+    "a beetle covered in crystals: a glowing shard, a shell plate, a pincer",
+  hound: "a hound of burning rock: an ember tooth, a hot coal, a cracked paw",
+  miner: "the ghost of a miner: a cold lantern, a rusty pickaxe, a lost ring",
+  shaman:
+    "a mushroom shaman: a glowing cap, a string of beads, a bag of spores",
+  golem: "a golem of slag and iron: a furnace grate, an iron knuckle, hot slag",
+  spider: "a giant spider queen: a venom fang, a silk knot, a hairy leg",
+  wyrm: "a molten wyrm: a burning scale, a horn, a drop of magma",
   reeve: "a hollow judge of the dead: a scythe, a bone seal, a black robe",
 };
 

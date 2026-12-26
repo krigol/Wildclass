@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss. At each level-up you wish for a skill in your own words, or choose one of three offers. Strong enemies leave gear, which your slime swallows for good.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. A run has two acts. Each one is a branching path of fights, elites, rests and events, up to a boss, with its own monsters and tricks. At each level-up you wish for a skill in your own words, or choose one of three offers. Strong enemies leave gear, which your slime swallows for good.
 
     npm install
     npm run dev      # play locally

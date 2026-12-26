@@ -8,52 +8,8 @@ import {
   radial,
 } from "./draw";
 import { type ImageName, imageOf, loadImages } from "./images";
+import { PLACES, type Place, type PlaceName } from "./places";
 import { drawSlime, type SlimeLook } from "./slime/slime";
-
-/** The light and colours of a forest, so that everything in it fits together. */
-interface Forest {
-  readonly image: ImageName;
-  /** Where feet stand, as a share of the picture's height. */
-  readonly feet: number;
-  /** Where the far edge of the clearing is. */
-  readonly edge: number;
-  /** Laid over plants and rocks, so they stay quieter than the fighters. */
-  readonly tone: string;
-  /** Darkens the lower half of the enemy. The slime keeps its bright colours. */
-  readonly shade: string;
-  /** The thin edge of light on the fighters. */
-  readonly rim: string;
-  /** The side the light comes from: 1 is the right one. */
-  readonly lightFrom: 1 | -1;
-  /** Red, green and blue. */
-  readonly haze: string;
-  readonly shadow: string;
-}
-
-const FORESTS = {
-  dusk: {
-    image: "forest-dusk",
-    feet: 0.87,
-    edge: 0.785,
-    tone: "rgba(66,34,30,.5)",
-    shade: "rgba(92,38,96,.2)",
-    rim: "#ffc27a",
-    lightFrom: 1,
-    haze: "255,170,90",
-    shadow: "38,12,30",
-  },
-  twilight: {
-    image: "forest-twilight",
-    feet: 0.86,
-    edge: 0.74,
-    tone: "rgba(24,62,66,.42)",
-    shade: "rgba(20,70,96,.17)",
-    rim: "#c9fff0",
-    lightFrom: -1,
-    haze: "150,240,215",
-    shadow: "52,34,40",
-  },
-} as const satisfies Readonly<Record<string, Forest>>;
 
 interface EnemyPlan {
   /** From the ground to its highest point, as a share of the scene. */
@@ -71,11 +27,19 @@ const ENEMY_PLANS: Readonly<Record<EnemyId, EnemyPlan>> = {
   bat: { height: 0.5, feet: 1.15 },
   boar: { height: 0.52, feet: 0.996 },
   tree: { height: 0.78, feet: 0.996 },
+  kobold: { height: 0.5, feet: 0.996 },
+  crawler: { height: 0.5, feet: 0.996 },
+  hound: { height: 0.55, feet: 0.996 },
+  miner: { height: 0.62, feet: 0.996 },
+  shaman: { height: 0.55, feet: 0.996 },
+  golem: { height: 0.76, feet: 0.996 },
+  spider: { height: 0.66, feet: 0.996 },
+  wyrm: { height: 0.84, feet: 0.996 },
   reeve: { height: 0.83, feet: 0.997 },
 };
 
 export interface FightPicture {
-  readonly forest: keyof typeof FORESTS;
+  readonly place: PlaceName;
   readonly enemy: EnemyId;
   readonly hero: SlimeLook;
 }
@@ -84,7 +48,7 @@ interface Stage {
   readonly context: Context;
   readonly width: number;
   readonly height: number;
-  readonly forest: Forest;
+  readonly place: Place;
 }
 
 /**
@@ -118,7 +82,7 @@ function clear(layer: Context, { canvas }: Context): void {
 
 /** Draws one fighter with a thin edge of light, and with a shade if given. */
 function drawLit(
-  { context, width, height, forest }: Stage,
+  { context, width, height, place }: Stage,
   paint: (layer: Context) => void,
   shade?: string,
 ): void {
@@ -138,10 +102,10 @@ function drawLit(
   const thickness = Math.max(1.5, height * 0.0062) * density;
   rim.drawImage(canvas, 0, 0);
   rim.globalCompositeOperation = "source-in";
-  rim.fillStyle = forest.rim;
+  rim.fillStyle = place.rim;
   rim.fillRect(0, 0, canvas.width, canvas.height);
   rim.globalCompositeOperation = "destination-out";
-  rim.drawImage(canvas, -forest.lightFrom * thickness, thickness * 0.8);
+  rim.drawImage(canvas, -place.lightFrom * thickness, thickness * 0.8);
 
   fighter.globalCompositeOperation = "source-atop";
   if (shade) {
@@ -149,7 +113,7 @@ function drawLit(
       0,
       height * 0.3 * density,
       0,
-      height * forest.feet * density,
+      height * place.feet * density,
     );
     gradient.addColorStop(0, "rgba(0,0,0,0)");
     gradient.addColorStop(1, shade);
@@ -181,7 +145,7 @@ function drawGlow(
 }
 
 function drawShadow(
-  { context, forest }: Stage,
+  { context, place }: Stage,
   at: Point,
   radius: number,
   alpha: number,
@@ -190,7 +154,7 @@ function drawShadow(
     context,
     at,
     radius,
-    forest.shadow,
+    place.shadow,
     [
       [0.2, `${alpha}`],
       [0.68, `${alpha * 0.6}`],
@@ -202,7 +166,7 @@ function drawShadow(
 
 const tonedImages = new Map<string, HTMLCanvasElement>();
 
-function tonedImage(name: ImageName, { image, tone }: Forest) {
+function tonedImage(name: ImageName, { image, tone }: Place) {
   const key = `${name} in ${image}`;
   const known = tonedImages.get(key);
   if (known) return known;
@@ -218,13 +182,13 @@ function tonedImage(name: ImageName, { image, tone }: Forest) {
 
 /** Draws a plant or rock that stands on a point. */
 function drawProp(
-  { context, forest }: Stage,
+  { context, place }: Stage,
   name: ImageName,
   [x, y]: Point,
   width: number,
   { sway = 0, flipped = false } = {},
 ): void {
-  const image = tonedImage(name, forest);
+  const image = tonedImage(name, place);
   const height = (width * image.height) / image.width;
   context.save();
   context.translate(x, y);
@@ -255,7 +219,7 @@ function drawEnemy(
       layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
       layer.restore();
     },
-    stage.forest.shade,
+    stage.place.shade,
   );
 }
 
@@ -266,15 +230,15 @@ function drawFight(
   picture: FightPicture,
   time: number,
 ): void {
-  const forest: Forest = FORESTS[picture.forest];
-  const stage: Stage = { context, width, height, forest };
-  const background = imageOf(forest.image);
-  // The forest fills the stage. A flat stage cuts off its top and bottom, but
+  const place: Place = PLACES[picture.place];
+  const stage: Stage = { context, width, height, place };
+  const background = imageOf(place.image);
+  // The place fills the stage. A flat stage cuts off its top and bottom, but
   // the ground stays at the same height, so there is room for tall enemies.
   const scale = Math.max(width / background.width, height / background.height);
   const forestWidth = background.width * scale;
   const forestHeight = background.height * scale;
-  const forestTop = (height - forestHeight) * forest.feet;
+  const forestTop = (height - forestHeight) * place.feet;
   context.drawImage(
     background,
     (width - forestWidth) / 2,
@@ -284,27 +248,32 @@ function drawFight(
   );
 
   const isNarrow = width / height < 1.3;
-  // Everything in front of the forest is sized by this.
+  // Everything in front of the background is sized by this.
   const unit = Math.min(height, width * (isNarrow ? 0.74 : 0.6));
   const ground =
-    forestTop + forestHeight * (forest.feet + (isNarrow ? 0.02 : 0));
+    forestTop + forestHeight * (place.feet + (isNarrow ? 0.02 : 0));
   const heroX = width * (isNarrow ? 0.24 : 0.29);
   const enemyX = width * 0.7;
 
   const haze = (x: number, up: number, radius: number, alpha: number) =>
-    drawGlow(context, [x, ground - unit * up], unit * radius, forest.haze, [
+    drawGlow(context, [x, ground - unit * up], unit * radius, place.haze, [
       [0, `${alpha}`],
       [1, "0"],
     ]);
   haze(heroX, 0.24, 0.46, 0.42);
   haze(enemyX, 0.3, 0.5, 0.3);
 
-  const edge = forestTop + forestHeight * forest.edge;
+  const edge = forestTop + forestHeight * place.edge;
   const middle = width * 0.47;
-  drawProp(stage, "rock", [middle, edge + unit * 0.012], unit * 0.095);
   drawProp(
     stage,
-    "mushrooms",
+    place.props.large,
+    [middle, edge + unit * 0.012],
+    unit * 0.095,
+  );
+  drawProp(
+    stage,
+    place.props.small,
     [middle - unit * 0.075, edge + unit * 0.02],
     unit * 0.05,
   );
@@ -320,8 +289,11 @@ function drawFight(
   const sway = Math.sin(time * 1.3) * 0.05;
   const left: Point = [width * 0.5 - unit * 0.16, height + unit * 0.035];
   const right: Point = [width * 0.5 + unit * 0.42, height + unit * 0.05];
-  drawProp(stage, "grass", left, unit * 0.2, { sway });
-  drawProp(stage, "grass", right, unit * 0.24, { sway: -sway, flipped: true });
+  drawProp(stage, place.props.front, left, unit * 0.2, { sway });
+  drawProp(stage, place.props.front, right, unit * 0.24, {
+    sway: -sway,
+    flipped: true,
+  });
 }
 
 export interface FightScene {
@@ -391,7 +363,7 @@ export function createFightScene(): FightScene {
     update: (next) => {
       picture = next;
       const { name } = ENEMIES[next.enemy];
-      canvas.ariaLabel = `Your slime faces ${name} in a forest clearing`;
+      canvas.ariaLabel = `Your slime faces ${name}`;
       start();
     },
   };

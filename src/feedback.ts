@@ -31,7 +31,7 @@ function describeResult({ run, fight }: FinishedRun): string {
   if (fight.outcome === "won") {
     return `Won against ${enemy} with ${fight.health} health left`;
   }
-  return `Lost to ${enemy} in step ${run.route.length} of ${run.path.length}, with ${fight.enemy.health} enemy health left`;
+  return `Lost to ${enemy} in act ${run.act}, step ${run.route.length} of ${run.path.length}, with ${fight.enemy.health} enemy health left`;
 }
 
 function describeAi({ aiReady, timedSkills }: FinishedRun): string {

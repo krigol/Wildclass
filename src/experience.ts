@@ -1,6 +1,13 @@
-import { experienceLeft, LEVELS_AT, levelFor, type Run } from "./run";
+import { ENOUGH_EXPERIENCE } from "./path";
+import {
+  experienceLeft,
+  experienceLimit,
+  LEVELS_AT,
+  levelFor,
+  type Run,
+} from "./run";
 
-/** One point of experience on the way to the highest level. */
+/** One point of experience on the way to the act's highest level. */
 export interface ExperienceStep {
   readonly state: "earned" | "new" | "offered" | "missing";
   /** The level that this point brings, if it brings one. */
@@ -13,10 +20,10 @@ export interface ExperienceChange {
   readonly offered?: number;
 }
 
-type Progress = Pick<Run, "hero" | "experience">;
+type Progress = Pick<Run, "act" | "hero" | "experience">;
 
 export function experienceSteps(
-  { experience }: Progress,
+  { act, experience }: Progress,
   { gained = 0, offered = 0 }: ExperienceChange = {},
 ): ExperienceStep[] {
   const stateOf = (point: number): ExperienceStep["state"] => {
@@ -24,8 +31,9 @@ export function experienceSteps(
     if (point <= experience) return "new";
     return point <= experience + offered ? "offered" : "missing";
   };
-  return Array.from({ length: Math.max(...LEVELS_AT) }, (_, index) => {
-    const point = index + 1;
+  const before = experienceLimit(act - 1);
+  return Array.from({ length: ENOUGH_EXPERIENCE }, (_, index) => {
+    const point = before + index + 1;
     const state = stateOf(point);
     const brings = LEVELS_AT.some((needed) => needed === point);
     return brings ? { state, level: levelFor(point) } : { state };

@@ -50,6 +50,20 @@ it("leaves out what an attack without damage can't do", () => {
   ).toBe("no damage, your attacks deal 30% less for 2 turns");
 });
 
+it("says together what needs an attack that gets through", () => {
+  expect(
+    describeMove({
+      name: "Web",
+      damage: 5,
+      shield: 0,
+      tires: 1,
+      seals: true,
+    }),
+  ).toBe(
+    "5 damage, you have 1 less energy next turn and your last skill is sealed for a turn if it gets through your shield",
+  );
+});
+
 it("says when a move does nothing", () => {
   expect(describeMove({ name: "Yawn", damage: 0, shield: 0 })).toBe(
     "no damage",

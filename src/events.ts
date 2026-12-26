@@ -69,6 +69,54 @@ export const EVENTS = {
       { label: "Rest in the light", results: [{ health: 0.15 }] },
     ],
   },
+  cart: {
+    title: "The Runaway Cart",
+    text: "A mine cart waits at the top of a steep track. The brake is gone, but the rails lead exactly where you are going.",
+    choices: [
+      {
+        label: "Jump in",
+        results: [
+          { health: 0.1, experience: 1 },
+          { health: -0.25, experience: 1 },
+        ],
+      },
+      { label: "Walk beside the rails", results: [{ health: 0.15 }] },
+    ],
+  },
+  forge: {
+    title: "The Forge That Remembers",
+    text: "An anvil glows although no fire burns under it. It hums when you come close, and it seems to know what you are good at.",
+    choices: [
+      {
+        label: "Lie down on the anvil",
+        results: [{ health: -0.2, training: true }],
+      },
+      { label: "Warm yourself", results: [{ health: 0.2 }] },
+    ],
+  },
+  pool: {
+    title: "The Glowing Pool",
+    text: "Blue light rises from still water. Something at the bottom looks like you, and it waves first.",
+    choices: [
+      { label: "Dive in", results: [{ health: 0.5 }, { health: -0.2 }] },
+      { label: "Wave back", results: [{ health: 0.15 }] },
+    ],
+  },
+  canary: {
+    title: "The Last Canary",
+    text: "A small yellow bird still sings in its cage, next to a row of empty helmets. It stops when the air is bad, and it just stopped.",
+    choices: [
+      {
+        label: "Carry it out through the gas",
+        results: [{ health: -0.15, experience: 1 }],
+      },
+      {
+        label: "Practise until it sings again",
+        results: [{ health: -0.15, training: true }],
+      },
+      { label: "Rest where it is quiet", results: [{ health: 0.15 }] },
+    ],
+  },
 } as const satisfies Readonly<Record<string, GameEvent>>;
 
 export type EventId = keyof typeof EVENTS;

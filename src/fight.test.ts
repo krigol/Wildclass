@@ -678,6 +678,65 @@ describe("tricks of enemies", () => {
     expect(dealt(endTurns(calm, 2))).toBe(10);
   });
 
+  it("costs energy next turn if it gets through", () => {
+    const start = fightWith([skill(["shield", 10])], withMove({ tires: 1 }));
+    const tired = endTurn(start);
+    expect(tired.energy).toBe(2);
+    expect(endTurn(useSkill(tired, FIRST)).energy).toBe(3);
+    expect(endTurn(fightWith([], withMove({ tires: 9 }))).energy).toBe(1);
+  });
+
+  it("seals the last skill for one turn, but never Guard", () => {
+    const [first, second] = [skill(["damage", 1]), skill(["damage", 2])];
+    const start = fightWith([first, second], withMove({ seals: true }));
+    const guard = 2;
+    const used = [0, 1, guard].reduce(useSkill, start);
+    const sealed = endTurn(used);
+    expect([0, 1, guard].map((index) => canUse(sealed, index))).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(canUse(endTurn(sealed), 1)).toBe(true);
+  });
+
+  it("keeps a hard shell until it is broken", () => {
+    const crawler = {
+      ...withMove({ damage: 0, shield: 8 }),
+      hardShell: true,
+    };
+    const start = fightWith([skill(["strip", 1])], crawler);
+    const thick = endTurns(start, 3);
+    expect(thick.enemy.shield).toBe(24);
+    expect(useSkill(thick, FIRST).enemy.shield).toBe(0);
+    const soft = fightWith([], withMove({ damage: 0, shield: 8 }));
+    expect(endTurns(soft, 3).enemy.shield).toBe(8);
+  });
+
+  it("fights differently below half health, from its first new move on", () => {
+    const boss: EnemyKind = {
+      ...withMove({ damage: 1 }),
+      secondPhase: {
+        text: "It cracks open!",
+        moves: [
+          { name: "Spit", damage: 2, shield: 0 },
+          { name: "Bite", damage: 3, shield: 0 },
+        ],
+      },
+    };
+    const start = endTurn(fightWith([skill(["damage", 25])], boss));
+    const half = useSkill(useSkill(start, FIRST), FIRST);
+    expect(nextMove(half).damage).toBe(1);
+    const cracked = useSkill(half, FIRST);
+    expect(cracked.log.at(-1)).toBe("It cracks open!");
+    expect(nextMove(cracked).damage).toBe(2);
+    expect(nextMove(endTurn(cracked)).damage).toBe(3);
+    // It doesn't start again when it is hit once more.
+    const later = endTurn(cracked);
+    expect(nextMove(useSkill(later, FIRST)).damage).toBe(3);
+    expect(nextMove(endTurn(later)).damage).toBe(2);
+  });
+
   it("heals itself, but not above full health", () => {
     const tree = withMove({ damage: 0, heals: 12 });
     expect(endTurn(hurt(fightWith([], tree), 50)).enemy.health).toBe(62);

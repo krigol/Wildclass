@@ -69,6 +69,8 @@ export interface Enemy {
   readonly curses: number;
   /** Extra damage for each of its attacks, for the rest of the fight. */
   readonly fury: number;
+  /** The number of moves made when its second phase began. */
+  readonly changedAt?: number;
 }
 
 /** Poison or fire on the hero. It ignores the shield. */
@@ -113,6 +115,8 @@ export interface Fight {
   readonly ailments: readonly Ailment[];
   /** Turns, counting this one, in which the hero's attacks are weaker. */
   readonly sappedTurns: number;
+  /** Energy that will be missing next turn. */
+  readonly tired: number;
   readonly waiting: readonly Waiting[];
   readonly energy: number;
   /** The hero's skills, then Guard. */
@@ -181,6 +185,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     allies: [],
     ailments: [],
     sappedTurns: 0,
+    tired: 0,
     waiting,
     energy: energyPerTurn(hero),
     skills,
@@ -218,8 +223,13 @@ export function canUse(fight: Fight, index: number): boolean {
 
 /** The next move as the enemy knows it, before fury, rage and weaken. */
 function plannedMove({ enemy, movesMade }: Fight): EnemyMove {
-  const { moves } = enemy.kind;
-  return moves[movesMade % moves.length] ?? moves[0];
+  const { kind, changedAt } = enemy;
+  const { secondPhase } = kind;
+  if (secondPhase && changedAt !== undefined) {
+    const { moves } = secondPhase;
+    return moves[(movesMade - changedAt) % moves.length] ?? moves[0];
+  }
+  return kind.moves[movesMade % kind.moves.length] ?? kind.moves[0];
 }
 
 /** What the enemy will do next, with fury, rage and weaken already counted. */
@@ -227,7 +237,8 @@ export function nextMove(fight: Fight): EnemyMove {
   const { enemy, turn } = fight;
   const move = plannedMove(fight);
   if (move.damage === 0) return move;
-  const rage = Math.max(0, turn - RAGE_TURN + 1) * RAGE_DAMAGE;
+  const rage =
+    Math.max(0, turn - RAGE_TURN + 1) * (enemy.kind.rage ?? RAGE_DAMAGE);
   // Fury and rage are split between the hits, but weaken counts for each of them.
   const angrier =
     move.damage + Math.ceil((enemy.fury + rage) / (move.hits ?? 1));
@@ -272,7 +283,19 @@ function hitEnemy(fight: Fight, damage: number, source: string): Fight {
   const next = say({ ...fight, enemy }, `${source}: ${damage} damage${note}.`);
   return enemy.health === 0
     ? say({ ...next, outcome: "won" }, `${enemy.kind.name} falls.`)
-    : next;
+    : changePhase(next);
+}
+
+/** Below half health, some enemies stop what they were doing and fight differently. */
+function changePhase(fight: Fight): Fight {
+  const { enemy, movesMade } = fight;
+  const { secondPhase, health } = enemy.kind;
+  if (!secondPhase || enemy.changedAt !== undefined) return fight;
+  if (enemy.health * 2 >= health) return fight;
+  return say(
+    { ...fight, enemy: { ...enemy, changedAt: movesMade } },
+    secondPhase.text,
+  );
 }
 
 /** The skills used this turn, in order. */
@@ -865,7 +888,7 @@ function enemyActs(fight: Fight): Fight {
     enemy: {
       ...healed(enemy, move.heals ?? 0),
       weakens,
-      shield: move.shield,
+      shield: (enemy.kind.hardShell ? enemy.shield : 0) + move.shield,
       resistsFreeze: false,
       fury: enemy.fury + (move.grows ?? 0),
     },
@@ -895,10 +918,23 @@ function healed(enemy: Enemy, amount: number): Enemy {
   return { ...enemy, health };
 }
 
+/** The last skill used this turn can't be used in the next one. Guard always works. */
+function sealLast(fight: Fight): Fight {
+  const last = usedThisTurn(fight)
+    .filter((skill) => skill !== GUARD)
+    .at(-1);
+  if (!last) return fight;
+  const cooldowns = fight.cooldowns.map((turns, index) =>
+    // The end of this turn takes one off.
+    fight.skills[index] === last ? Math.max(2, turns + 1) : turns,
+  );
+  return say({ ...fight, cooldowns }, `${last.name} is sealed for a turn.`);
+}
+
 /** What an attack does once it gets through the hero's shield. */
 function wounded(
   fight: Fight,
-  { ailment, drains }: EnemyMove,
+  { ailment, drains, tires = 0, seals }: EnemyMove,
   lost: number,
 ): Fight {
   const { enemy } = fight;
@@ -910,10 +946,18 @@ function wounded(
           `${enemy.kind.name} drinks ${fed.health - enemy.health} health.`,
         )
       : fight;
-  if (!ailment) return drained;
-  const ailments = [...drained.ailments, { ...ailment, turns: AILMENT_TURNS }];
+  const slowed =
+    tires > 0
+      ? say(
+          { ...drained, tired: drained.tired + tires },
+          `You will have ${tires} less energy next turn.`,
+        )
+      : drained;
+  const sealed = seals ? sealLast(slowed) : slowed;
+  if (!ailment) return sealed;
+  const ailments = [...sealed.ailments, { ...ailment, turns: AILMENT_TURNS }];
   return say(
-    { ...drained, ailments },
+    { ...sealed, ailments },
     `${capitalise(ailment.name)} takes ${ailment.amount} health a turn, for ${AILMENT_TURNS} turns.`,
   );
 }
@@ -984,7 +1028,8 @@ export function endTurn(fight: Fight): Fight {
     sappedTurns: Math.max(0, after.sappedTurns - 1),
     // Seeds and counterattacks count too, so this looks at the whole turn.
     momentum: after.attacked ? after.momentum : 0,
-    energy: energyPerTurn(after) + after.energy,
+    energy: Math.max(1, energyPerTurn(after) + after.energy - after.tired),
+    tired: 0,
     waiting: after.waiting
       .map((waiting) =>
         waiting.when === "thaw"

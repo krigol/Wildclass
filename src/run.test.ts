@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { actPlan, LAST_ACT } from "./acts";
 import { effectsAt } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { maxHealth } from "./fight";
@@ -14,10 +15,12 @@ import {
   dropsGear,
   experienceLeft,
   finishFight,
+  isActDone,
   levelUp,
   levelUpChoices,
   MAX_LEVEL,
   MAX_SKILLS,
+  nextAct,
   nextStops,
   type Run,
   rest,
@@ -169,20 +172,19 @@ describe("rests, training and events", () => {
 });
 
 describe("levelling up", () => {
-  it("needs 1, 2, 3, 5 and 7 experience", () => {
+  it("needs 1, 2, 3, 5 and 7 experience in the first act", () => {
     const levels = [0, 1, 2, 3, 4, 5, 6, 7, 20].map((experience) => {
       let run: Run = { ...start, experience };
       while (canLevelUp(run)) run = levelUp(run);
       return run.hero.level;
     });
     expect(levels).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 6]);
-    expect(levels.at(-1)).toBe(MAX_LEVEL);
   });
 
   it("says how much experience is missing", () => {
     const hero = { ...start.hero, level: 4 };
     expect(experienceLeft({ ...start, hero, experience: 3 })).toBe(2);
-    const best = { ...hero, level: MAX_LEVEL };
+    const best = { ...hero, level: 6 };
     expect(experienceLeft({ ...start, hero: best })).toBeUndefined();
   });
 
@@ -383,5 +385,52 @@ describe("gear", () => {
   it("goes into every fight", () => {
     const run = travel(swallow(start, piece), 0);
     expect(startStopFight(run).gear).toEqual([piece]);
+  });
+});
+
+describe("the next act", () => {
+  const bossPath: Path = [[{ place: "boss", enemy: "reeve", next: [] }]];
+  const beaten: Run = {
+    ...travel({ ...withHealth(7), path: bossPath }, 0),
+    experience: 11,
+  };
+
+  it("follows an act's boss, with full health and a new path", () => {
+    expect(isActDone(beaten)).toBe(true);
+    const next = nextAct(beaten, () => 0);
+    expect(next).toMatchObject({ act: 2, route: [], experience: 7 });
+    expect(next.hero.health).toBe(maxHealth(next.hero));
+    const [first] = next.path[0] ?? [];
+    expect(first && "enemy" in first && first.enemy).toBeOneOf([
+      ...actPlan(2).enemies,
+    ]);
+    expect(nextStops(next)).toHaveLength(2);
+  });
+
+  it("doesn't come early, or after the last act", () => {
+    expect(() => nextAct(start, () => 0)).toThrow(RangeError);
+    const last = { ...beaten, act: LAST_ACT };
+    expect(isActDone(last)).toBe(false);
+    expect(() => nextAct(last, () => 0)).toThrow(RangeError);
+  });
+
+  it("brings gear from every boss but the last", () => {
+    expect(dropsGear(beaten)).toBe(true);
+    expect(dropsGear({ ...beaten, act: LAST_ACT })).toBe(false);
+  });
+
+  it("has its own levels, which the act before can't reach", () => {
+    const levelIn = (act: number, experience: number) => {
+      let run: Run = { ...start, act, experience };
+      while (canLevelUp(run)) run = levelUp(run);
+      return run.hero.level;
+    };
+    expect(levelIn(1, 20)).toBe(6);
+    expect(levelIn(2, 8)).toBe(7);
+    expect(levelIn(2, 14)).toBe(11);
+    const best = { ...start.hero, level: 6 };
+    const full = { ...start, hero: best, experience: 7 };
+    expect(experienceLeft(full)).toBeUndefined();
+    expect(experienceLeft({ ...full, act: 2 })).toBe(1);
   });
 });
