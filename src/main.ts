@@ -235,7 +235,7 @@ function showFight(run: Run, fight: Fight): void {
     scene.update({
       forest: stop.place === "fight" ? "twilight" : "dusk",
       enemy: stop.enemy,
-      hero: slimeLook(run.hero, run.usage),
+      hero: slimeLook(run.hero.level, run.usage),
     });
   }
   show(
