@@ -252,7 +252,10 @@ describe("level-up choices", () => {
 
   it("takes the third idea from the new type", async () => {
     for (let roll = 0; roll < 1; roll += 0.05) {
-      const choices = await levelUpChoices(onlyStrikes, null, () => roll);
+      // The same roll for every pick would match the type and the idea by chance.
+      let calls = 0;
+      const random = () => (calls++ % 2 === 0 ? roll : 0.99 - roll);
+      const choices = await levelUpChoices(onlyStrikes, null, random);
       const { types, idea } = choices[2]?.made.skill ?? {};
       expect(types?.[1]).toBe("physical");
       expect(IDEAS.find(({ id }) => id === idea)?.types).toContain(types?.[0]);
