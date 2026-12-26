@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BASE_SKILLS } from "./baseSkills";
 import { directionFor } from "./direction";
+import { gearRequest } from "./forge";
 import { IDEAS } from "./ideas";
 import {
   buildPrompt,
@@ -54,6 +56,26 @@ describe("ollamaModel", () => {
     expect(await ollamaModel.propose(request)).toEqual({
       answer: { name: "Rime Lance" },
     });
+  });
+
+  it("asks for gear with only the options the hero has", async () => {
+    fakeFetch.mockResolvedValueOnce(Response.json({ response: "{}" }));
+    const gear = gearRequest(
+      {
+        enemy: "ogre",
+        enemyName: "Ironbound Ogre",
+        skills: [BASE_SKILLS.fire],
+        gear: [],
+        level: 2,
+        lastFight: "Won.",
+      },
+      "wild",
+      () => 0,
+    );
+    expect(await ollamaModel.forge(gear)).toEqual({ answer: {} });
+    const body = JSON.parse(String(fakeFetch.mock.calls[0]?.[1]?.body));
+    expect(body.format.properties.types.items.enum).toEqual(["fire"]);
+    expect(body.format.properties.rule.enum).toHaveLength(3);
   });
 
   it("reports where the time went, in milliseconds", async () => {

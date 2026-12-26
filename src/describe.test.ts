@@ -72,7 +72,12 @@ it("says how hard an ally hits at the hero's level", () => {
     expect(describeSkill(summoner, level)).toEqual([
       `Summon an ally that deals ${damage} damage a turn, for 4 turns, growing stronger each turn`,
     ]);
-    const hero = { level, health: 1, skills: [{ ...summoner, cost: 0 }] };
+    const hero = {
+      level,
+      health: 1,
+      skills: [{ ...summoner, cost: 0 }],
+      gear: [],
+    };
     const dummy: EnemyKind = {
       name: "Dummy",
       health: 100,

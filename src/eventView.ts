@@ -8,7 +8,7 @@ export function eventView(
   hero: Hero,
   onChoose: (choice: EventChoice) => void,
 ): HTMLElement[] {
-  const full = maxHealth(hero.level);
+  const full = maxHealth(hero);
   const hasTrainable = hero.skills.some(canTrain);
   const isUseful = ({ results }: EventChoice) =>
     hasTrainable || results.some(({ training }) => !training);

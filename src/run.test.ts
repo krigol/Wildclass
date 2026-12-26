@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { effectsAt } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { maxHealth } from "./fight";
+import type { Gear } from "./gear";
 import { IDEAS } from "./ideas";
 import type { Path } from "./path";
 import {
@@ -10,6 +11,7 @@ import {
   canLevelUp,
   canReplace,
   canTrain,
+  dropsGear,
   experienceLeft,
   finishFight,
   levelUp,
@@ -22,6 +24,7 @@ import {
   rollResult,
   startRun,
   startStopFight,
+  swallow,
   train,
   travel,
 } from "./run";
@@ -66,7 +69,9 @@ describe("a run", () => {
   });
 
   it("recovers a little health and gains experience after a fight", () => {
-    expect(onlyStrikes.hero.health).toBe(20 + maxHealth(1) / 10);
+    expect(onlyStrikes.hero.health).toBe(
+      20 + maxHealth({ level: 1, gear: [] }) / 10,
+    );
     expect(onlyStrikes.experience).toBe(1);
   });
 
@@ -109,8 +114,12 @@ describe("travelling", () => {
 
 describe("rests, training and events", () => {
   it("recovers 40% of full health, but never more than full", () => {
-    expect(rest(withHealth(10)).hero.health).toBe(10 + maxHealth(1) * 0.4);
-    expect(rest(withHealth(59)).hero.health).toBe(maxHealth(1));
+    expect(rest(withHealth(10)).hero.health).toBe(
+      10 + maxHealth({ level: 1, gear: [] }) * 0.4,
+    );
+    expect(rest(withHealth(59)).hero.health).toBe(
+      maxHealth({ level: 1, gear: [] }),
+    );
   });
 
   it("makes a trained skill 25% stronger, once", () => {
@@ -181,7 +190,7 @@ describe("levelling up", () => {
     const { hero } = levelUp(onlyStrikes, holy);
     expect(hero.level).toBe(2);
     expect(hero.health - onlyStrikes.hero.health).toBe(
-      maxHealth(2) - maxHealth(1),
+      maxHealth({ level: 2, gear: [] }) - maxHealth({ level: 1, gear: [] }),
     );
     expect(hero.skills).toEqual([strike, iceSpike, holy]);
   });
@@ -332,5 +341,47 @@ describe("level-up choices", () => {
     expect(requests[0]?.avoidNames).toEqual(["Strike"]);
     expect(requests[1]?.avoidNames).toHaveLength(2);
     expect(requests[2]?.avoidNames).toHaveLength(3);
+  });
+});
+
+describe("gear", () => {
+  const piece: Gear = {
+    name: "Iron Tooth",
+    flavour: "It turns.",
+    types: ["frost"],
+    health: 12,
+    effects: [],
+  };
+
+  it("drops from every elite and from the fight in step 2", () => {
+    const at = (steps: number, place: "fight" | "elite" | "rest"): boolean => {
+      const stop =
+        place === "rest"
+          ? { place, next: [0] }
+          : { place, enemy: "wolf" as const, next: [0] };
+      const path: Path = Array.from({ length: steps }, () => [stop]);
+      let run: Run = { ...start, path };
+      for (let step = 0; step < steps; step++) run = travel(run, 0);
+      return dropsGear(run);
+    };
+    expect(at(1, "fight")).toBe(false);
+    expect(at(2, "fight")).toBe(true);
+    expect(at(3, "fight")).toBe(false);
+    expect(at(4, "elite")).toBe(true);
+    expect(at(2, "rest")).toBe(false);
+  });
+
+  it("stays through a level-up and brings health", () => {
+    const fed = swallow(withHealth(40), piece);
+    expect(fed.hero.health).toBe(52);
+    const grown = levelUp(fed);
+    expect(grown.hero.gear).toEqual([piece]);
+    expect(grown.hero.health).toBe(62);
+    expect(maxHealth(grown.hero)).toBe(82);
+  });
+
+  it("goes into every fight", () => {
+    const run = travel(swallow(start, piece), 0);
+    expect(startStopFight(run).gear).toEqual([piece]);
   });
 });

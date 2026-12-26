@@ -6,6 +6,7 @@ import {
 } from "./balance";
 import { GUARD } from "./baseSkills";
 import { describeSkill } from "./describe";
+import { describeGear, type Gear } from "./gear";
 import {
   type Boost,
   DRAWBACKS,
@@ -44,6 +45,7 @@ export interface WishRequest {
   readonly wish: string;
   /** What the hero can do now, so a wish can build on it. */
   readonly skills: readonly Skill[];
+  readonly gear?: readonly Gear[];
   readonly level: number;
   /** How the last fight went, in one line. */
   readonly lastFight?: string;
@@ -53,7 +55,7 @@ export const MAX_WISH_LENGTH = 200;
 const MAX_TYPES = 3;
 const MAX_PLAN_LENGTH = 200;
 
-const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
+export const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
   physical: "weapons, steel, strength",
   fire: "flames, heat",
   frost: "ice, cold",
@@ -68,9 +70,9 @@ const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
  * model understands "each_time_ally_attacks" much better than "ally".
  */
 type Word<T extends string> = readonly [value: T, meaning: string];
-type Words<T extends string> = Readonly<Record<string, Word<T>>>;
+export type Words<T extends string> = Readonly<Record<string, Word<T>>>;
 
-const EFFECT_WORDS = {
+export const EFFECT_WORDS = {
   hurt_enemy: ["damage", "hits the enemy"],
   burn_enemy: ["burn", "hurts the enemy a little every turn: fire, poison"],
   freeze_enemy: ["freeze", "the enemy skips its next move: ice, sleep, stun"],
@@ -94,7 +96,7 @@ const EFFECT_WORDS = {
   give_energy: ["energy", "the hero can use more skills: speed, extra time"],
 } as const satisfies Words<EffectType>;
 
-const WHEN_WORDS = {
+export const WHEN_WORDS = {
   at_once: ["now", "when the skill is used"],
   when_ice_breaks: ["thaw", "when a frozen enemy thaws"],
   each_time_enemy_hits_hero: ["hit", "revenge, thorns, striking back"],
@@ -114,7 +116,7 @@ const WHEN_WORDS = {
   ],
 } as const satisfies Words<Trigger | "now">;
 
-const BOOST_WORDS = {
+export const BOOST_WORDS = {
   none: ["none", "always the same"],
   double_if_enemy_burns: ["burning", ""],
   triple_if_enemy_frozen: ["frozen", ""],
@@ -175,7 +177,7 @@ export const WISH_SCHEMA = {
 } as const;
 
 /** Turns the model's word into the game's own. */
-function fromWord<T extends string>(
+export function fromWord<T extends string>(
   words: Words<T>,
   value: unknown,
   field: string,
@@ -188,7 +190,7 @@ const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
   once: "works once per fight, but much stronger",
 };
 
-function meanings(
+export function meanings(
   title: string,
   words: Readonly<Record<string, Word<string> | string>>,
 ): string[] {
@@ -303,10 +305,21 @@ const WISH_EXAMPLES = [
   ),
 ];
 
+/** What works for the hero in every fight, so new things can build on it. */
+export function gearLines(gear: readonly Gear[], level: number): string[] {
+  return [
+    "The hero's equipment, which always works by itself:",
+    ...gear.map(
+      (piece) => `- ${piece.name}: ${describeGear(piece, level).join(". ")}.`,
+    ),
+  ];
+}
+
 /** The rules come first and never change, so Ollama can reuse its work on them. */
 export function wishPrompt({
   wish,
   skills,
+  gear = [],
   level,
   lastFight,
 }: WishRequest): string {
@@ -340,6 +353,7 @@ export function wishPrompt({
     ...WISH_EXAMPLES,
     "The hero's skills:",
     ...known,
+    ...(gear.length > 0 ? ["", ...gearLines(gear, level)] : []),
     ...(lastFight ? ["", `The last fight: ${lastFight}`] : []),
     "",
     `Wish: ${JSON.stringify(wish)}`,
@@ -398,7 +412,7 @@ const NO_BOOST: ReadonlySet<EffectType> = new Set([
   "refresh",
 ]);
 
-function allowedTrigger(
+export function allowedTrigger(
   type: EffectType,
   when: Trigger | undefined,
 ): Trigger | undefined {
@@ -421,7 +435,7 @@ function allowedTrigger(
   return when;
 }
 
-function allowedBoost(type: EffectType, boost: Boost): boolean {
+export function allowedBoost(type: EffectType, boost: Boost): boolean {
   if (NO_BOOST.has(type)) return false;
   if (type === "summon") return boost === "grow";
   if (boost === "grow") return false;
@@ -485,7 +499,11 @@ function readEffects(value: unknown): WeightedEffect[] {
  * What has to be there before an effect can do anything. A boost that uses up the
  * shield needs nothing, because every hero can guard.
  */
-function setupFor({ type, when, boost }: EffectPlan): EffectType | undefined {
+export function setupFor({
+  type,
+  when,
+  boost,
+}: EffectPlan): EffectType | undefined {
   if (when === "thaw" || boost === "frozen") return "freeze";
   if (when === "heal") return "heal";
   if (when === "ally" || boost === "pack") return "summon";
@@ -495,7 +513,7 @@ function setupFor({ type, when, boost }: EffectPlan): EffectType | undefined {
   return undefined;
 }
 
-function brings({ type }: EffectPlan, setup: EffectType): boolean {
+export function brings({ type }: EffectPlan, setup: EffectType): boolean {
   return type === setup || (setup === "heal" && type === "drain");
 }
 

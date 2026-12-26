@@ -5,6 +5,7 @@ import { directionFor } from "./direction";
 import { enemyAt } from "./enemies";
 import { type EventChoice, type Result, shareOf } from "./events";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
+import type { Gear } from "./gear";
 import { pickIdea } from "./ideas";
 import { levelUpTypes, type Random, type TypeMix } from "./levelUp";
 import { EXPERIENCE, makePath, type Path, type Stop } from "./path";
@@ -60,8 +61,9 @@ export function startRun(types: readonly SpellClass[], random: Random): Run {
   return {
     hero: {
       level: 1,
-      health: maxHealth(1),
+      health: maxHealth({ level: 1, gear: [] }),
       skills: types.map((type) => BASE_SKILLS[type]),
+      gear: [],
     },
     usage: NO_USAGE,
     experience: 0,
@@ -105,7 +107,7 @@ export function startStopFight(run: Run): Fight {
 
 /** Changes health by a share of full health. This alone never kills the hero. */
 function changeHealth(hero: Hero, share: number): Hero {
-  const full = maxHealth(hero.level);
+  const full = maxHealth(hero);
   const change = Math.sign(share) * shareOf(full, Math.abs(share));
   const health = Math.max(1, Math.min(full, hero.health + change));
   return { ...hero, health };
@@ -120,6 +122,31 @@ export function finishFight(run: Run, fight: Fight): Run {
     hero: changeHealth(hero, RECOVERY_AFTER_FIGHT),
     usage: addFight(run.usage, fight.turns),
     experience: run.experience + EXPERIENCE[place],
+  };
+}
+
+/** The step whose fight always drops gear, so that every run finds some early. */
+const FIRST_GEAR_STEP = 2;
+
+/** Whether winning here brings a piece of gear. */
+export function dropsGear(run: Run): boolean {
+  const place = currentStop(run)?.place;
+  return (
+    place === "elite" ||
+    (place === "fight" && run.route.length === FIRST_GEAR_STEP)
+  );
+}
+
+/** Takes the gear for good, with the health that it brings. */
+export function swallow(run: Run, piece: Gear): Run {
+  const { hero } = run;
+  return {
+    ...run,
+    hero: {
+      ...hero,
+      gear: [...hero.gear, piece],
+      health: hero.health + piece.health,
+    },
   };
 }
 
@@ -216,8 +243,9 @@ export function levelUp(run: Run, skill?: Skill, replaced?: number): Run {
   return {
     ...run,
     hero: {
+      ...hero,
       level,
-      health: hero.health + maxHealth(level) - maxHealth(hero.level),
+      health: hero.health + maxHealth({ ...hero, level }) - maxHealth(hero),
       skills: skill ? learned(skill) : hero.skills,
     },
   };

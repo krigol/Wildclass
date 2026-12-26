@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss. At each level-up you wish for a skill in your own words, or choose one of three offers.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. So far you can play the first act: a branching path of fights, elites, rests and events, up to a boss. At each level-up you wish for a skill in your own words, or choose one of three offers. Strong enemies leave gear, which your slime swallows for good.
 
     npm install
     npm run dev      # play locally
@@ -26,6 +26,16 @@ At a level-up the player can also describe the skill they want, and gets three t
 3. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, adds a type that an effect needs, such as frost for a freeze, and sets a fair price. A strong wish costs more energy or works once per fight.
 
 The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does. Without a model there are no wishes, only the three offers.
+
+### Gear
+
+The fight in step 2 and every elite leave two pieces of gear, and the slime swallows one. Gear works by itself, has no slots and stacks for the whole run. One piece builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades".
+
+1. `src/gear.ts` holds what a piece is and the rules it can bend. `src/fight.ts` makes them true.
+2. `src/forge.ts` picks which options the AI sees, asks it to make a piece from the beaten enemy, the fight and the hero's skills, then checks the answer and sets the numbers. Every piece is worth about the same. Without a model it uses hand-made pieces.
+3. `src/art/slimeMoment.ts` plays short scenes with the living slime, and `src/art/eating.ts` is the one in which it eats.
+
+Gear makes heroes far stronger than the enemies on the way. The boss is tuned to beat most of them anyway.
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 

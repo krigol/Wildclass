@@ -1,5 +1,6 @@
 import { capitalise, describeCooldown, describeSkill } from "./describe";
 import type { Fight } from "./fight";
+import { describeGear } from "./gear";
 import type { Run } from "./run";
 import { type TimedSkill, timingReport } from "./timing";
 
@@ -62,6 +63,10 @@ export function runReport(finished: FinishedRun): string[] {
       ];
       return `Skill: ${skill.name} (${about.join(", ")}): ${describeSkill(skill, hero.level).join(". ")}`;
     }),
+    ...hero.gear.map(
+      (piece) =>
+        `Gear: ${piece.name} (${piece.types.map(capitalise).join(" + ")}${piece.byAi ? ", by AI" : ""}): ${describeGear(piece, hero.level).join(". ")}`,
+    ),
     ...finished.story,
     ...timingReport(finished.timedSkills),
   ];

@@ -18,6 +18,15 @@ import {
 } from "./balance";
 import { GUARD } from "./baseSkills";
 import type { EnemyKind, EnemyMove } from "./enemies";
+import {
+  asSkill,
+  BLEND_FACTOR,
+  EXTRA_TURNS,
+  type Gear,
+  hasLaw,
+  SPARK_ENERGY,
+  UNDYING_HEALTH,
+} from "./gear";
 import type { Boost, Effect, EffectType, Skill, Trigger } from "./skill";
 
 export const ENERGY_PER_TURN = 3;
@@ -29,6 +38,7 @@ export interface Hero {
   readonly level: number;
   readonly health: number;
   readonly skills: readonly Skill[];
+  readonly gear: readonly Gear[];
 }
 
 /** An effect that repeats for a number of turns. */
@@ -62,6 +72,8 @@ export interface Waiting {
    * and a seed blooms at the end of its last turn. It can last the whole fight.
    */
   readonly turns: number;
+  /** Set if it comes from gear, which waits in every fight. */
+  readonly fromGear?: boolean;
 }
 
 /** Which skills were ready in a turn, and which were used. */
@@ -72,6 +84,7 @@ export interface TurnRecord {
 
 export interface Fight {
   readonly level: number;
+  readonly gear: readonly Gear[];
   readonly health: number;
   readonly shield: number;
   /** Extra damage for the next attack. */
@@ -95,13 +108,23 @@ export interface Fight {
   readonly turn: number;
   /** Every turn so far. The last one is still being played. */
   readonly turns: readonly TurnRecord[];
+  /** Whether gear already saved the hero from a deadly hit. */
+  readonly revived: boolean;
   readonly outcome: "fighting" | "won" | "lost";
   /** What happened since the last turn ended, in plain words. */
   readonly log: readonly string[];
 }
 
-export function maxHealth(level: number): number {
-  return 60 + 10 * (level - 1);
+export function maxHealth({
+  level,
+  gear,
+}: Pick<Hero, "level" | "gear">): number {
+  const fromGear = gear.reduce((sum, { health }) => sum + health, 0);
+  return 60 + 10 * (level - 1) + fromGear;
+}
+
+export function energyPerTurn({ gear }: Pick<Hero, "gear">): number {
+  return ENERGY_PER_TURN + (hasLaw(gear, "spark") ? SPARK_ENERGY : 0);
 }
 
 function readySkills(
@@ -113,8 +136,25 @@ function readySkills(
 
 export function startFight(hero: Hero, kind: EnemyKind): Fight {
   const skills = [...hero.skills, GUARD];
-  return {
+  const waiting = hero.gear.flatMap((piece) => {
+    const skill = asSkill(piece);
+    return effectsAt(skill, hero.level).flatMap((effect): Waiting[] =>
+      effect.when
+        ? [
+            {
+              skill,
+              effect,
+              when: effect.when,
+              turns: Number.POSITIVE_INFINITY,
+              fromGear: true,
+            },
+          ]
+        : [],
+    );
+  });
+  const fight: Fight = {
     level: hero.level,
+    gear: hero.gear,
     health: hero.health,
     shield: 0,
     empower: 0,
@@ -122,8 +162,8 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     attacked: false,
     keepsShield: false,
     allies: [],
-    waiting: [],
-    energy: ENERGY_PER_TURN,
+    waiting,
+    energy: energyPerTurn(hero),
     skills,
     cooldowns: skills.map(() => 0),
     enemy: {
@@ -139,9 +179,11 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     movesMade: 0,
     turn: 1,
     turns: [{ ready: skills, used: [] }],
+    revived: false,
     outcome: "fighting",
     log: [],
   };
+  return trigger(fight, "start");
 }
 
 export function canUse(fight: Fight, index: number): boolean {
@@ -237,7 +279,7 @@ function boostedAmount(
 }
 
 function factorOf(boost: Boost, before: Fight, caster: string): number {
-  const { enemy, health, level, allies } = before;
+  const { enemy, health, allies } = before;
   switch (boost) {
     case "burning":
       return enemy.burns.length > 0 ? DOUBLED : 1;
@@ -246,7 +288,7 @@ function factorOf(boost: Boost, before: Fight, caster: string): number {
     case "finish":
       return enemy.health * 2 < enemy.kind.health ? DOUBLED : 1;
     case "wounded":
-      return health * 2 < maxHealth(level) ? DOUBLED : 1;
+      return health * 2 < maxHealth(before) ? DOUBLED : 1;
     case "chain":
       return Math.max(1, usedThisTurn(before).length);
     case "pack":
@@ -254,7 +296,7 @@ function factorOf(boost: Boost, before: Fight, caster: string): number {
     case "ramp":
       return 1 + RAMP_GROWTH * earlierUses(before, caster);
     case "missing":
-      return 2 - health / maxHealth(level);
+      return 2 - health / maxHealth(before);
     default:
       return 1;
   }
@@ -284,7 +326,7 @@ function boosted(
     }
     case "wounded":
       return [
-        before.health * 2 < maxHealth(before.level) ? amount * DOUBLED : amount,
+        before.health * 2 < maxHealth(before) ? amount * DOUBLED : amount,
       ];
     case "pack":
       return [amount, ...before.allies.map(() => amount)];
@@ -352,7 +394,10 @@ function applyAll(
   );
 }
 
-/** Runs the effects that waited for this. Those waiting for a thaw are used up. */
+/**
+ * Runs the effects that waited for this. A skill's effects that wait for a thaw are
+ * used up, and gear always stays.
+ */
 function trigger(
   fight: Fight,
   when: Trigger,
@@ -363,7 +408,9 @@ function trigger(
   );
   const rest =
     when === "thaw"
-      ? fight.waiting.filter((waiting) => !due.includes(waiting))
+      ? fight.waiting.filter(
+          (waiting) => waiting.fromGear || !due.includes(waiting),
+        )
       : fight.waiting;
   return due.reduce(
     (state, { skill, effect }) => applyEffect(state, effect, skill.name, state),
@@ -388,7 +435,7 @@ function restore(
   source: string,
   overflows = false,
 ): Fight {
-  const health = Math.min(maxHealth(fight.level), fight.health + amount);
+  const health = Math.min(maxHealth(fight), fight.health + amount);
   const restored = health - fight.health;
   const extra = overflows ? amount - restored : 0;
   const note = extra > 0 ? `, and ${extra} shield from the rest` : "";
@@ -406,6 +453,10 @@ function heal(
 ): Fight {
   const healed = restore(fight, amount, source, overflows);
   return healed.health > fight.health ? trigger(healed, "heal") : healed;
+}
+
+function burnTurns({ gear }: Fight): number {
+  return BURN_TURNS + (hasLaw(gear, "wildfire") ? EXTRA_TURNS : 0);
 }
 
 function applyEffect(
@@ -488,7 +539,7 @@ function applyEffect(
         `${source}: ${amount} energy.`,
       );
     case "burn": {
-      const burns = [...enemy.burns, { amount, turns: BURN_TURNS }];
+      const burns = [...enemy.burns, { amount, turns: burnTurns(fight) }];
       return say(
         { ...fight, enemy: { ...enemy, burns } },
         `${source}: the enemy burns.`,
@@ -527,7 +578,7 @@ function applyEffect(
     case "summon": {
       const ally = {
         amount: allyDamage(fight.level),
-        turns: amount,
+        turns: amount + (hasLaw(fight.gear, "pack") ? EXTRA_TURNS : 0),
         growth: effect.boost === "grow" ? scaled(ALLY_GROWTH, fight.level) : 0,
       };
       return say(
@@ -557,7 +608,8 @@ export function mixBonus(fight: Fight, skill: Skill): number {
     .filter(({ types }) => types.length > 0)
     .at(-1);
   if (!last || skill.types.every((type) => last.types.includes(type))) return 0;
-  return mixDamage(fight.level);
+  const factor = hasLaw(fight.gear, "blend") ? BLEND_FACTOR : 1;
+  return mixDamage(fight.level) * factor;
 }
 
 const MIXING = "Mixing types";
@@ -604,7 +656,7 @@ export function useSkill(fight: Fight, index: number): Fight {
     health: fight.health - price,
     energy: fight.energy - skill.cost,
     cooldowns: fight.cooldowns.map((turns, other) =>
-      other === index ? cooldownAfterUse(skill) : turns,
+      other === index ? cooldownAfterUse(skill, fight.gear) : turns,
     ),
     log:
       price > 0
@@ -638,7 +690,12 @@ export function useSkill(fight: Fight, index: number): Fight {
     now.filter((effect) => effect.type !== "echo"),
   ];
   const echoed = applyAll({ ...paid, waiting }, echoes, skill.name);
-  const used = applyAll(recordUse(echoed, skill), others, skill.name);
+  const once = applyAll(recordUse(echoed, skill), others, skill.name);
+  const isFirst = usedThisTurn(fight).length === 0;
+  const used =
+    isFirst && hasLaw(fight.gear, "encore")
+      ? happensAgain(once, others, skill)
+      : once;
   const followed = trigger(
     addMixBonus(used, skill, mixBonus(fight, skill)),
     "skill",
@@ -650,6 +707,16 @@ export function useSkill(fight: Fight, index: number): Fight {
   return now.some(({ type }) => type === "damage" || type === "drain")
     ? trigger(followed, "attack", (other) => other.skill !== skill)
     : followed;
+}
+
+/** Like an echo, it never makes skills ready, or there could be no end. */
+function happensAgain(
+  fight: Fight,
+  effects: readonly Effect[],
+  { name }: Skill,
+): Fight {
+  const again = effects.filter(({ type }) => type !== "refresh");
+  return applyAll(fight, again, `${name} again`, name);
 }
 
 function waitingTurns({ when, lasts }: Effect): number {
@@ -668,10 +735,15 @@ function recordUse(fight: Fight, skill: Skill): Fight {
   };
 }
 
-function cooldownAfterUse({ cooldown, drawback }: Skill): number {
+function cooldownAfterUse(
+  { cooldown, drawback }: Skill,
+  gear: readonly Gear[],
+): number {
   if (drawback === "once") return Number.POSITIVE_INFINITY;
-  // One more than the cooldown, because this turn's end takes one off.
-  return cooldown > 0 ? cooldown + 1 : 0;
+  if (cooldown === 0) return 0;
+  // One more than the cooldown, because this turn's end takes one off. Even with
+  // haste it is at least one, so no skill with a cooldown works twice in a turn.
+  return cooldown + (hasLaw(gear, "haste") ? 0 : 1);
 }
 
 function alliesAttack(fight: Fight): Fight {
@@ -768,9 +840,20 @@ function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
     { ...fight, health, shield },
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
-  if (health === 0) return say({ ...struck, outcome: "lost" }, "You fall.");
-  const answered = trigger(struck, "hit");
+  if (health === 0 && (fight.revived || !hasLaw(fight.gear, "undying"))) {
+    return say({ ...struck, outcome: "lost" }, "You fall.");
+  }
+  const alive = health === 0 ? revive(struck) : struck;
+  const answered = trigger(alive, "hit");
   return blocked > 0 ? trigger(answered, "block") : answered;
+}
+
+function revive(fight: Fight): Fight {
+  const health = Math.round(maxHealth(fight) * UNDYING_HEALTH);
+  return say(
+    { ...fight, health, revived: true },
+    `You refuse to fall, and stand up with ${health} health.`,
+  );
 }
 
 /** A cursed attack also hits the enemy itself, and its shield doesn't help. */
@@ -798,12 +881,13 @@ export function endTurn(fight: Fight): Fight {
   const cooldowns = after.cooldowns.map((turns) => Math.max(0, turns - 1));
   return {
     ...after,
-    shield: after.keepsShield ? after.shield : 0,
+    shield:
+      after.keepsShield || hasLaw(after.gear, "bulwark") ? after.shield : 0,
     keepsShield: false,
     attacked: false,
     // Seeds and counterattacks count too, so this looks at the whole turn.
     momentum: after.attacked ? after.momentum : 0,
-    energy: ENERGY_PER_TURN + after.energy,
+    energy: energyPerTurn(after) + after.energy,
     waiting: after.waiting
       .map((waiting) =>
         waiting.when === "thaw"

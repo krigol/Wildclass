@@ -1,4 +1,5 @@
 import { type Direction, directionFor } from "./direction";
+import { type GearModel, gearPrompt, gearSchema } from "./forge";
 import {
   type Drawback,
   type EffectType,
@@ -20,6 +21,7 @@ const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 
 const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
 const MAX_SKILL_TOKENS = 400;
 const MAX_WISH_TOKENS = 500;
+const MAX_GEAR_TOKENS = 400;
 const FLAVOUR_WORDS = 15;
 
 export type Connection =
@@ -317,7 +319,7 @@ async function ask(question: Question, maxTokens: number): Promise<Proposal> {
   };
 }
 
-export const ollamaModel: SkillModel & WishModel = {
+export const ollamaModel: SkillModel & WishModel & GearModel = {
   propose: (request) => ask(skillQuestion(request), MAX_SKILL_TOKENS),
   // Colder than the other skills, because it has to follow the wish.
   grant: (request) =>
@@ -328,5 +330,14 @@ export const ollamaModel: SkillModel & WishModel = {
         temperature: 0.7,
       },
       MAX_WISH_TOKENS,
+    ),
+  forge: (request) =>
+    ask(
+      {
+        prompt: gearPrompt(request),
+        format: gearSchema(request),
+        temperature: 0.9,
+      },
+      MAX_GEAR_TOKENS,
     ),
 };
