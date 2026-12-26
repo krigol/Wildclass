@@ -1,3 +1,7 @@
+@font-face {
+  font-family: Fondamento;
+  src: url("./art/fonts/fondamento.woff2") format("woff2");
+}
 :root {
   color-scheme: dark;
   font:
@@ -53,8 +57,8 @@ code {
 .panel h2 {
   margin: 0.4rem 0;
 }
-/* A fight needs the space, so that the scene and the skills fit on one screen. */
-main:has(.scene) :is(h1, #tagline) {
+/* A fight and the map need the space, so that they fit on one screen. */
+main:has(.scene, .map) :is(h1, #tagline) {
   display: none;
 }
 #ai {
@@ -158,75 +162,131 @@ main:has(.scene) #ai {
 .option button {
   margin-top: auto;
 }
+/* The map is wider than the text, as far as it fits in the window. */
 .map-scroller {
+  --wide: max(100%, min(76rem, 100vw - 4.5rem, (100vh - 10rem) * 1.9));
+  width: var(--wide);
+  margin-left: calc((100% - var(--wide)) / 2);
   overflow-x: auto;
 }
+/* From here on, 1cqw is a hundredth of the map's width. */
 .map {
   position: relative;
-  min-width: 56rem;
-  height: 19rem;
-  border-radius: 0.8rem;
-  background: #24402f;
+  min-width: 64rem;
+  aspect-ratio: 1216 / 640;
+  container-type: inline-size;
 }
-.map svg {
+.map-paper {
+  pointer-events: none;
   position: absolute;
   width: 100%;
   height: 100%;
 }
-.map line {
-  stroke: #b8925a;
-  stroke-width: 4;
-  stroke-dasharray: 3 9;
-  stroke-linecap: round;
-}
-.map .walked {
-  stroke: #ffc94d;
-  stroke-dasharray: none;
+.map h2 {
+  position: absolute;
+  top: 5.2%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: #ffeec4;
+  font:
+    2.4cqw / 1 Fondamento,
+    serif;
+  text-shadow: 0 0.16cqw 0 #5a1524;
+  white-space: nowrap;
 }
 .stop {
-  --place: #d8c9a3;
   position: absolute;
-  box-sizing: border-box;
-  display: grid;
-  width: 5.2rem;
-  min-height: 3.4rem;
-  align-content: center;
-  padding: 0.3rem;
-  transform: translate(-50%, -50%);
-  border: 0.2rem solid #1a2a20;
-  background: var(--place);
-  font-size: 0.75rem;
-  line-height: 1.15;
-}
-.stop span {
-  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 8.2cqw;
+  padding: 0;
+  transform: translate(-50%, -3.6cqw);
+  background: none;
+  color: #3a1c14;
+  font:
+    1.22cqw / 1.05 Fondamento,
+    serif;
 }
 .stop:disabled {
-  /* A see-through stop would show the road behind it. */
   opacity: 1;
-  background: color-mix(in srgb, var(--place) 55%, #24402f);
 }
-.stop:enabled {
-  border-color: #fff6dc;
-  box-shadow: 0 0 1rem #ffe39a;
+.stop :is(strong, span) {
+  white-space: nowrap;
+  font-weight: 400;
+  /* Keeps the names readable where a road or a fold runs behind them. */
+  text-shadow:
+    0 0 0.25cqw #eccb90,
+    0 0 0.25cqw #eccb90,
+    0 0 0.5cqw #eccb90;
 }
-.stop.visited {
-  border-color: #ffc94d;
+.stop strong {
+  font-size: 1.5cqw;
 }
-.stop[aria-current] {
-  outline: 0.2rem solid #fff6dc;
+.stop:is([data-place="elite"], [data-place="boss"]) strong {
+  color: #a3231f;
 }
-[data-place="elite"] {
-  --place: #ff9f7a;
+.figure {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 6.7cqw;
+  margin-bottom: 0.35cqw;
 }
-[data-place="boss"] {
-  --place: #ff7a8a;
+.figure :is(img, canvas) {
+  width: var(--width);
 }
-[data-place="event"] {
-  --place: #b9b4ff;
+.stop[data-place="boss"] {
+  width: 12cqw;
+  transform: translate(-50%, -7.2cqw);
 }
-[data-place="rest"] {
-  --place: #9fe08a;
+[data-place="boss"] .figure {
+  height: 13.2cqw;
+}
+/* Stops out of reach are only ink on the paper. The next ones come to life. */
+.stop:disabled .figure > * {
+  filter: grayscale(1) brightness(1.5) contrast(0.8) sepia(0.85) saturate(1.25);
+}
+.stop.missed {
+  opacity: 0.42;
+}
+.stop.visited .figure > * {
+  opacity: 0.45;
+}
+.stop:enabled .figure {
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 0.1cqw #fff4cf) drop-shadow(0 0 0.45cqw #fff0b8)
+    drop-shadow(0 0 0.9cqw #ffd768);
+  animation: beckon 1.5s ease-in-out infinite;
+}
+.stop:enabled:is(:hover, :focus-visible) .figure {
+  transform: scale(1.14);
+  animation: none;
+}
+.stop:focus-visible {
+  outline: 0.25cqw dashed #a3231f;
+  outline-offset: 0.3cqw;
+}
+@keyframes beckon {
+  50% {
+    transform: translateY(-0.4cqw) scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop:enabled .figure {
+    animation: none;
+  }
+}
+/* The hero stands where the drawing of the stop was. */
+.has-hero .stop[aria-current] .figure > * {
+  visibility: hidden;
+}
+.map-hero {
+  position: absolute;
+  width: 11.5cqw;
+  transform: translate(-50%, -66%);
+  pointer-events: none;
 }
 #log {
   min-height: 6rem;

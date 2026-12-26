@@ -49,9 +49,21 @@ async function load(path: string, url: string): Promise<void> {
   images.set(path.replace("./images/", "").replace(".webp", ""), image);
 }
 
+let loading: Promise<unknown> | undefined;
+
 /** Loads every painting once. Call it before drawing anything. */
 export async function loadImages(): Promise<void> {
-  await Promise.all(Object.entries(urls).map(([path, url]) => load(path, url)));
+  loading ??= Promise.all(
+    Object.entries(urls).map(([path, url]) => load(path, url)),
+  );
+  await loading;
+}
+
+/** Where a painting is, to show it in the page without drawing it. */
+export function urlOf(name: ImageName): string {
+  const url = urls[`./images/${name}.webp`];
+  if (!url) throw new Error(`There is no painting ${name}`);
+  return url;
 }
 
 export function imageOf(name: ImageName): HTMLImageElement {
