@@ -94,6 +94,12 @@ export function describeEffect(
   return capitalise(trigger + describeResult(effect, level));
 }
 
+export function describeCooldown({ cooldown, drawback }: Skill): string {
+  if (drawback === "once") return "once per fight";
+  if (cooldown === 0) return "no cooldown";
+  return `cooldown ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
+}
+
 /** Everything the skill does at this level, one line each. */
 export function describeSkill(skill: Skill, level: number): string[] {
   const { drawback, types } = skill;

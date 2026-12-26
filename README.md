@@ -19,6 +19,12 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 
+## Playtest feedback
+
+The end screen has a "Give feedback" button. It opens a Google Form in the owner's account and fills in the run's details from `src/feedback.ts`: the result, path, skills, AI use and game version. The details are part of the link, so opening the form already sends them to Google. No answer is saved until the player submits it, and they don't need an account.
+
+The form's questions can be changed freely in Google Forms, except the last one. The game fills it in by its id, so deleting it means updating `RUN_FIELD`.
+
 ## Independent review
 
 `reviewer/` asks Google's Gemini to review every new pull request, and `.github/workflows/review.yml` runs it. The reviewer sees the code but not the pull request's description, and it is told to assume the author is not very good. It only comments, so it never blocks a merge.

@@ -61,7 +61,11 @@ export async function makeSkill(
     const proposal = await model.propose(request);
     work = proposal.work;
     const skill = buildNew(proposal.answer, request);
-    return { skill, source: "ai", timing: timing() };
+    return {
+      skill: { ...skill, byAi: true },
+      source: "ai",
+      timing: timing(),
+    };
   } catch (error) {
     const problem =
       error instanceof InvalidSkillError

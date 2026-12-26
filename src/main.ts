@@ -7,6 +7,7 @@ import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
+import { feedbackUrl } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { ollamaModel, warmUp } from "./ollama";
@@ -344,7 +345,24 @@ function choiceCard(
   );
 }
 
-function showEnd({ hero, route, path }: Run, fight: Fight): void {
+/** Opens in a new tab, so the run's end screen stays. */
+function feedbackLink(run: Run, fight: Fight): HTMLElement {
+  const link = create("a", "button", "Give feedback");
+  link.href = feedbackUrl({
+    run,
+    fight,
+    aiReady,
+    timedSkills,
+    // Set when the game is published.
+    version: import.meta.env.VITE_VERSION ?? "local",
+  });
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
+function showEnd(run: Run, fight: Fight): void {
+  const { hero, route, path } = run;
   const won = fight.outcome === "won";
   show(
     create("h2", "", won ? "You won the run!" : "Your hero has fallen"),
@@ -359,6 +377,12 @@ function showEnd({ hero, route, path }: Run, fight: Fight): void {
       "div",
       "actions",
       button("New run", () => showStart()),
+      feedbackLink(run, fight),
+    ),
+    create(
+      "p",
+      "",
+      "Feedback opens a short Google Form with this run's details filled in. You don't need an account.",
     ),
     create("h2", "", "Your hero's skills"),
     create(
