@@ -17,8 +17,8 @@ import { THIRD_TYPES } from "./thirdType";
 
 export interface SlimeLook {
   readonly rank: Rank;
-  /** Up to three types, the strongest one first. */
-  readonly types: readonly [SpellClass, SpellClass?, SpellClass?];
+  /** Up to three types, the strongest one first. A plain slime has none. */
+  readonly types: readonly SpellClass[];
 }
 
 let layers: { readonly skin: Context; readonly face: Context } | undefined;
@@ -109,7 +109,7 @@ function haloOf(
   const { radius, head } = body;
   const isBig = rank === 3;
   const horned = strongest === "shadow";
-  const flat = ["frost", "fire", "nature"].includes(strongest);
+  const flat = strongest && ["frost", "fire", "nature"].includes(strongest);
   const aboveHead = isBig
     ? radius * (flat ? -0.06 : 0.2)
     : radius * (strongest === "physical" ? 0.44 : 0.3);
@@ -138,18 +138,24 @@ export function drawSlime(
   look: SlimeLook,
   time: number,
 ): void {
-  const { rank, types } = look;
-  const [strongest, second, third] = types;
-  const painting: SlimeBody = `body-${rank}-${strongest}`;
+  const [strongest, second, third] = look.types;
+  // Every rank 3 body belongs to a type, so a plain slime stays at rank 2.
+  const rank = look.rank === 3 && !strongest ? 2 : look.rank;
+  const painting: SlimeBody =
+    rank === 3 && strongest
+      ? `body-3-${strongest}`
+      : `body-${rank === 1 ? 1 : 2}-${strongest ?? "plain"}`;
   const body = bodyOf(rank, painting);
   const slime: Slime = { context, body, time };
   const scale = (body.size * size) / body.radius;
-  const isStiff = rank === 3 && ["frost", "physical"].includes(strongest);
+  const isStiff =
+    rank === 3 && (strongest === "frost" || strongest === "physical");
   const breath = Math.sin(time * 2.6) * (isStiff ? 0.007 : 0.02);
   const sway = Math.sin(time * 2.6 + 1) * 0.06;
   const secondType = second && SECOND_TYPES[second];
   const thirdType = third && THIRD_TYPES[third];
-  const crown = rank === 3 ? undefined : { plan: CROWNS[strongest], rank };
+  const crown =
+    rank === 3 || !strongest ? undefined : { plan: CROWNS[strongest], rank };
   const halo = third === "holy" ? haloOf(slime, look) : undefined;
 
   isolated(context, () => {
