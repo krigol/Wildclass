@@ -72,13 +72,19 @@ main:has(.scene, .map) :is(h1, #tagline) {
   flex: 1 1 14rem;
   margin: 0;
 }
+body:has(.scene) {
+  max-width: 80rem;
+  padding-block: 0.8rem;
+}
 main:has(.scene) #ai {
   margin: 0 0 0.7rem;
 }
 .scene {
   display: block;
   width: 100%;
-  height: clamp(11rem, 36vh, 30rem);
+  /* All the height that the rest of the fight screen leaves free. */
+  height: clamp(17rem, 100vh - 27rem, 45rem);
+  margin-top: 0.7rem;
   border-radius: 0.8rem;
 }
 .scene[hidden] {
@@ -145,6 +151,130 @@ main:has(.scene) #ai {
   margin-top: auto;
   background: #1d2440;
   color: #f6f1e3;
+}
+.skill-bar {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.7rem;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.slot {
+  position: relative;
+  width: 6rem;
+  text-align: center;
+}
+.slot .name {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.icon {
+  --main: #cfc6b0;
+  --accent: #a89f86;
+  position: relative;
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto;
+  padding: 0;
+  border: 0.25rem solid var(--accent);
+  border-radius: 1rem;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--main) 75%, #14172a),
+    color-mix(in srgb, var(--main) 25%, #14172a)
+  );
+}
+.icon canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.icon:focus-visible {
+  outline: 0.2rem solid #fff;
+  outline-offset: 0.15rem;
+}
+.icon[aria-disabled="true"] {
+  cursor: default;
+}
+.icon[aria-disabled="true"] canvas {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+.icon span {
+  position: absolute;
+  min-width: 1.5rem;
+  border-radius: 0.75rem;
+  background: #14172a;
+  color: #ffe08a;
+  font-size: 0.9rem;
+  line-height: 1.5rem;
+}
+.icon .cost {
+  top: -0.55rem;
+  left: -0.55rem;
+}
+.icon .bonus {
+  right: -0.55rem;
+  bottom: -0.45rem;
+  padding: 0 0.3rem;
+  background: #8ff0a0;
+  color: #14172a;
+}
+.icon .wait {
+  inset: 0;
+  background: none;
+  color: #fff;
+  font-size: 2rem;
+  line-height: 4.5rem;
+  text-shadow: 0 0 0.4rem #000;
+}
+.slot .skill {
+  position: absolute;
+  bottom: calc(100% + 0.8rem);
+  left: 0;
+  z-index: 1;
+  width: 17rem;
+  box-sizing: border-box;
+  visibility: hidden;
+  text-align: left;
+  box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.slot:is(.open, :has(.icon:focus-visible)) .skill {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .slot:hover .skill {
+    visibility: visible;
+    z-index: 2;
+  }
+}
+.skill .use {
+  margin: 0;
+  font-weight: 700;
+}
+.skill .tap-hint {
+  display: none;
+}
+.slot.open .tap-hint {
+  display: block;
+  margin: 0;
+}
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  white-space: nowrap;
 }
 .change {
   padding: 0 0.3rem;
@@ -372,5 +502,31 @@ main:has(.scene) #ai {
   }
   .skill {
     padding: 0.5rem 0.7rem;
+  }
+  .scene {
+    height: clamp(13rem, 100vh - 33rem, 24rem);
+  }
+  .skill-bar {
+    flex-direction: column-reverse;
+  }
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+  .slot {
+    position: static;
+    width: auto;
+  }
+  .icon {
+    width: 4.2rem;
+    height: 4.2rem;
+  }
+  .icon .wait {
+    line-height: 3.7rem;
+  }
+  /* The card is as wide as the bar, so that it always fits. */
+  .slot .skill {
+    width: 100%;
   }
 }

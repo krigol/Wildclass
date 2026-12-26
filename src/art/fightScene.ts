@@ -19,7 +19,7 @@ interface Forest {
   readonly edge: number;
   /** Laid over plants and rocks, so they stay quieter than the fighters. */
   readonly tone: string;
-  /** Darkens the lower half of the fighters. */
+  /** Darkens the lower half of the enemy. The slime keeps its bright colours. */
   readonly shade: string;
   /** The thin edge of light on the fighters. */
   readonly rim: string;
@@ -83,8 +83,18 @@ interface Stage {
   readonly forest: Forest;
 }
 
-/** More pixels than this cost time, but can't be seen. */
-const MAX_DENSITY = 2;
+/**
+ * Canvas dots for each CSS pixel. Fewer look soft on a normal screen, because the
+ * canvas rarely lines up with the screen's own dots. More can't be seen.
+ */
+const DENSITY = 2;
+/** For computers that can't keep up with the many dots. */
+const LOW_DENSITY = 1;
+/** Below about 35 pictures a second, in milliseconds. */
+const SLOW_FRAME = 28;
+/** A longer gap means that the page was hidden, not that drawing is slow. */
+const PAUSE = 250;
+const MAX_SLOW_FRAMES = 60;
 
 let fighterLayers: { readonly fighter: Context; readonly rim: Context };
 
@@ -102,10 +112,11 @@ function clear(layer: Context, { canvas }: Context): void {
   layer.clearRect(0, 0, canvas.width, canvas.height);
 }
 
-/** Draws one fighter with the forest's shade on it, and a thin edge of light. */
+/** Draws one fighter with a thin edge of light, and with a shade if given. */
 function drawLit(
   { context, width, height, forest }: Stage,
   paint: (layer: Context) => void,
+  shade?: string,
 ): void {
   fighterLayers ??= { fighter: newLayer(1, 1), rim: newLayer(1, 1) };
   const { fighter, rim } = fighterLayers;
@@ -129,16 +140,18 @@ function drawLit(
   rim.drawImage(canvas, -forest.lightFrom * thickness, thickness * 0.8);
 
   fighter.globalCompositeOperation = "source-atop";
-  const shade = fighter.createLinearGradient(
-    0,
-    height * 0.3 * density,
-    0,
-    height * forest.feet * density,
-  );
-  shade.addColorStop(0, "rgba(0,0,0,0)");
-  shade.addColorStop(1, forest.shade);
-  fighter.fillStyle = shade;
-  fighter.fillRect(0, 0, canvas.width, canvas.height);
+  if (shade) {
+    const gradient = fighter.createLinearGradient(
+      0,
+      height * 0.3 * density,
+      0,
+      height * forest.feet * density,
+    );
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(1, shade);
+    fighter.fillStyle = gradient;
+    fighter.fillRect(0, 0, canvas.width, canvas.height);
+  }
   fighter.globalAlpha = 0.8;
   fighter.drawImage(rim.canvas, 0, 0);
   context.drawImage(canvas, 0, 0, width, height);
@@ -229,13 +242,17 @@ function drawEnemy(
   const width = (height * image.width) / image.height;
   const breath = Math.sin(time * 1.9) * 0.008;
   drawShadow(stage, [x + width * 0.03, y], width * 0.56, 0.5);
-  drawLit(stage, (layer) => {
-    layer.save();
-    layer.translate(x, y);
-    layer.scale(1 - breath * 0.4, 1 + breath);
-    layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
-    layer.restore();
-  });
+  drawLit(
+    stage,
+    (layer) => {
+      layer.save();
+      layer.translate(x, y);
+      layer.scale(1 - breath * 0.4, 1 + breath);
+      layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
+      layer.restore();
+    },
+    stage.forest.shade,
+  );
 }
 
 function drawFight(
@@ -318,14 +335,26 @@ export function createFightScene(): FightScene {
   const stillness = matchMedia("(prefers-reduced-motion: reduce)");
   let picture: FightPicture | undefined;
   let isRunning = false;
+  let density = DENSITY;
+  let lastFrame = 0;
+  let slowFrames = 0;
+
+  /** Draws fewer dots if most of the recent pictures came too late. */
+  const watchSpeed = (milliseconds: number) => {
+    const gap = milliseconds - lastFrame;
+    lastFrame = milliseconds;
+    if (gap > PAUSE) return;
+    slowFrames = Math.max(0, slowFrames + (gap > SLOW_FRAME ? 1 : -1));
+    if (slowFrames > MAX_SLOW_FRAMES) density = LOW_DENSITY;
+  };
 
   const draw = (milliseconds: number) => {
     // It stops when the canvas leaves the page, and `update` starts it again.
     isRunning = canvas.isConnected && context !== null;
     if (!isRunning || !context || !picture) return;
+    watchSpeed(milliseconds);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const density = Math.min(MAX_DENSITY, devicePixelRatio);
     const pixelWidth = Math.round(width * density);
     const pixelHeight = Math.round(height * density);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
