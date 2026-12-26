@@ -1,0 +1,60 @@
+import type { SpellClass } from "../skill";
+
+const urls = import.meta.glob<string>("./images/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+export type SlimeBody =
+  `body-${1 | 2}-${SpellClass | "plain"}` | `body-3-${SpellClass}`;
+
+export type ImageName =
+  | SlimeBody
+  | `gem-${1 | 2 | 3 | 4 | 5}`
+  | "bloom"
+  | "bolt"
+  | "enemy-wolf"
+  | "fire-orb"
+  | "flame"
+  | "flame-lick"
+  | "flame-wide"
+  | "flower"
+  | "forest-dusk"
+  | "forest-twilight"
+  | "grass"
+  | "helmet"
+  | "horn"
+  | "leaf-left"
+  | "leaf-right"
+  | "mushrooms"
+  | "rock"
+  | "shard"
+  | "shield"
+  | "smoke"
+  | "snowflake"
+  | "sprout"
+  | "storm-cloud"
+  | "sun-rays"
+  | "tentacle"
+  | "vine-loop";
+
+const images = new Map<string, HTMLImageElement>();
+
+async function load(path: string, url: string): Promise<void> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  images.set(path.replace("./images/", "").replace(".webp", ""), image);
+}
+
+/** Loads every painting once. Call it before drawing anything. */
+export async function loadImages(): Promise<void> {
+  await Promise.all(Object.entries(urls).map(([path, url]) => load(path, url)));
+}
+
+export function imageOf(name: ImageName): HTMLImageElement {
+  const image = images.get(name);
+  if (!image) throw new Error(`The painting ${name} is not loaded`);
+  return image;
+}
