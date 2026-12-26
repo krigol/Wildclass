@@ -28,7 +28,7 @@ export function stopLine(
   changes: readonly string[] = [],
 ): string {
   const place = capitalise(currentStop(run)?.place ?? "start");
-  return [`${run.route.length} ${place}: ${what}`, ...changes].join(". ");
+  return [`${run.route.length} ${place}: ${what}.`, ...changes].join(" ");
 }
 
 function describeOffer({ kind, made: { skill } }: Choice): string {

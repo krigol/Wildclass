@@ -67,9 +67,12 @@ export function runReport(finished: FinishedRun): string[] {
   ];
 }
 
-/** Commas and colons are fine in an address, and leaving them saves space. */
+/**
+ * Commas and colons are fine in an address, and leaving them saves space. AI text
+ * can hold half an emoji, which encodeURIComponent would throw on.
+ */
 function encode(text: string): string {
-  return encodeURIComponent(text)
+  return encodeURIComponent(text.replace(/\p{Surrogate}/gu, "\ufffd"))
     .replaceAll("%20", "+")
     .replaceAll("%2C", ",")
     .replaceAll("%3A", ":");

@@ -31,9 +31,11 @@ it("says how close a lost fight was", () => {
 });
 
 it("says what came of a stop", () => {
-  expect(stopLine(run, "Rested", ["You recover 9 health."])).toBe(
-    "1 Fight: Rested. You recover 9 health.",
+  const changes = ["You lose 6 health.", "You gain 1 experience."];
+  expect(stopLine(run, "Follow the tracks", changes)).toBe(
+    "1 Fight: Follow the tracks. You lose 6 health. You gain 1 experience.",
   );
+  expect(stopLine(run, "Rested")).toBe("1 Fight: Rested.");
 });
 
 it("lists what a level-up offered, not only what was taken", () => {

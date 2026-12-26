@@ -91,6 +91,12 @@ describe("the feedback link", () => {
     expect(filledIn(url)).toBe(report.join("\n"));
   });
 
+  it("survives half an emoji in the AI's text", () => {
+    expect(filledIn(feedbackUrl(["Ember \ud83d", "Whole 🔥"]))).toBe(
+      "Ember \ufffd\nWhole 🔥",
+    );
+  });
+
   it("drops the last lines when Google would refuse the link", () => {
     const report = Array.from(
       { length: 200 },
