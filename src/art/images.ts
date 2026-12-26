@@ -63,6 +63,13 @@ export async function loadImages(): Promise<void> {
   await loading;
 }
 
+/** Where a painting is, to show it in the page without drawing it. */
+export function urlOf(name: ImageName): string {
+  const url = urls[`./images/${name}.webp`];
+  if (!url) throw new Error(`There is no painting ${name}`);
+  return url;
+}
+
 export function imageOf(name: ImageName): HTMLImageElement {
   const image = images.get(name);
   if (!image) throw new Error(`The painting ${name} is not loaded`);
