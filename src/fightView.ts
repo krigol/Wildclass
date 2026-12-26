@@ -107,7 +107,7 @@ export function fightView(
   const end = button("End turn", onEndTurn);
   end.dataset.key = "end-turn";
   return [
-    create("div", "sides", enemyPanel(fight), heroPanel(fight)),
+    create("div", "sides", heroPanel(fight), enemyPanel(fight)),
     create("div", "actions", end, create("span", "", `Turn ${fight.turn}`)),
     create("div", "cards", ...cards),
   ];
