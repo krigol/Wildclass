@@ -1,5 +1,5 @@
 import { create } from "../dom";
-import type { EnemyId } from "../enemies";
+import { ENEMIES, type EnemyId } from "../enemies";
 import {
   type ColorStop,
   type Context,
@@ -55,9 +55,19 @@ const FORESTS = {
   },
 } as const satisfies Readonly<Record<string, Forest>>;
 
-/** Enemies without a painting are not in the picture yet. */
-const ENEMY_IMAGES: Readonly<Partial<Record<EnemyId, ImageName>>> = {
-  wolf: "enemy-wolf",
+interface EnemyPlan {
+  /** From the ground to its highest point, as a share of the scene. */
+  readonly height: number;
+  /** Where the ground is in the painting. Mist and paws can be lower. */
+  readonly feet: number;
+}
+
+const ENEMY_PLANS: Readonly<Record<EnemyId, EnemyPlan>> = {
+  wolf: { height: 0.575, feet: 0.98 },
+  sentinel: { height: 0.58, feet: 0.996 },
+  witch: { height: 0.56, feet: 0.937 },
+  ogre: { height: 0.74, feet: 0.996 },
+  reeve: { height: 0.83, feet: 0.997 },
 };
 
 export interface FightPicture {
@@ -208,20 +218,22 @@ function drawProp(
 
 function drawEnemy(
   stage: Stage,
-  name: ImageName,
+  enemy: EnemyId,
   [x, y]: Point,
-  width: number,
+  unit: number,
   time: number,
 ): void {
-  const image = imageOf(name);
-  const height = (width * image.height) / image.width;
+  const image = imageOf(`enemy-${enemy}`);
+  const plan = ENEMY_PLANS[enemy];
+  const height = (unit * plan.height) / plan.feet;
+  const width = (height * image.width) / image.height;
   const breath = Math.sin(time * 1.9) * 0.008;
   drawShadow(stage, [x + width * 0.03, y], width * 0.56, 0.5);
   drawLit(stage, (layer) => {
     layer.save();
     layer.translate(x, y);
     layer.scale(1 - breath * 0.4, 1 + breath);
-    layer.drawImage(image, -width / 2, -height * 0.98, width, height);
+    layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
     layer.restore();
   });
 }
@@ -236,11 +248,12 @@ function drawFight(
   const forest: Forest = FORESTS[picture.forest];
   const stage: Stage = { context, width, height, forest };
   const background = imageOf(forest.image);
-  // The forest fills the stage, and the ground always stays visible.
+  // The forest fills the stage. A flat stage cuts off its top and bottom, but
+  // the ground stays at the same height, so there is room for tall enemies.
   const scale = Math.max(width / background.width, height / background.height);
   const forestWidth = background.width * scale;
   const forestHeight = background.height * scale;
-  const forestTop = height - forestHeight;
+  const forestTop = (height - forestHeight) * forest.feet;
   context.drawImage(
     background,
     (width - forestWidth) / 2,
@@ -275,11 +288,7 @@ function drawFight(
     unit * 0.05,
   );
 
-  const enemy = ENEMY_IMAGES[picture.enemy];
-  if (enemy) {
-    const enemyWidth = unit * (isNarrow ? 0.68 : 0.7);
-    drawEnemy(stage, enemy, [enemyX, ground], enemyWidth, time);
-  }
+  drawEnemy(stage, picture.enemy, [enemyX, ground], unit, time);
   drawShadow(stage, [heroX, ground + unit * 0.006], unit * 0.21, 0.42);
   drawLit(stage, (layer) => {
     const size = unit * (isNarrow ? 0.49 : 0.55);
@@ -305,7 +314,6 @@ export function createFightScene(): FightScene {
   const canvas = create("canvas", "scene");
   canvas.hidden = true;
   canvas.role = "img";
-  canvas.ariaLabel = "Your slime faces the enemy in a forest clearing";
   const context = canvas.getContext("2d");
   const stillness = matchMedia("(prefers-reduced-motion: reduce)");
   let picture: FightPicture | undefined;
@@ -349,6 +357,8 @@ export function createFightScene(): FightScene {
     element: canvas,
     update: (next) => {
       picture = next;
+      const { name } = ENEMIES[next.enemy];
+      canvas.ariaLabel = `Your slime faces ${name} in a forest clearing`;
       start();
     },
   };

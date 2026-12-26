@@ -180,7 +180,7 @@ export function drawSlime(
     // From here on, everything is placed as in the 640 by 640 paintings.
     context.translate(-body.middle[0], -body.ground);
 
-    secondType?.behind?.(slime, thirdType?.taken ?? []);
+    secondType?.behind?.(slime, thirdType?.taken(body) ?? []);
     thirdType?.behind?.(slime);
     if (halo) drawHalo(context, halo, "back");
     crown?.plan.behind?.(slime, crown.rank, sway);

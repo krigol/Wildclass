@@ -58,12 +58,12 @@ const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
 
+const scene = createFightScene();
+
 /**
  * Replaces the screen, and keeps the keyboard focus on the same control. If that
  * control is gone, the focus moves to the new screen's heading.
  */
-const scene = createFightScene();
-
 function show(...content: HTMLElement[]): void {
   const focused = document.activeElement;
   const hadFocus = screen.contains(focused);

@@ -1,3 +1,4 @@
+import type { EnemyId } from "../enemies";
 import type { SpellClass } from "../skill";
 
 const urls = import.meta.glob<string>("./images/*.webp", {
@@ -14,7 +15,7 @@ export type ImageName =
   | `gem-${1 | 2 | 3 | 4 | 5}`
   | "bloom"
   | "bolt"
-  | "enemy-wolf"
+  | `enemy-${EnemyId}`
   | "fire-orb"
   | "flame"
   | "flame-lick"

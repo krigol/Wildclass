@@ -1,11 +1,12 @@
 import type { SpellClass } from "../../skill";
 import { mix, type Point, place, scatter } from "../draw";
+import type { Body } from "./body";
 import { drawFireOrb, drawImp, drawStormCloud } from "./orbs";
 import { beside, type Slime } from "./parts";
 
 export interface ThirdType {
   /** The angles it needs, so that the second type leaves them free. */
-  readonly taken: readonly number[];
+  readonly taken: (body: Body) => readonly number[];
   readonly behind?: (slime: Slime) => void;
   readonly inFront?: (slime: Slime) => void;
 }
@@ -96,12 +97,12 @@ function drawWhirl(
 /** How each type looks as the third strongest one: always one kind of prop. */
 export const THIRD_TYPES: Readonly<Record<SpellClass, ThirdType>> = {
   frost: {
-    taken: [],
+    taken: () => [],
     behind: (slime) => drawWhirl(slime, "behind"),
     inFront: (slime) => drawWhirl(slime, "in front"),
   },
   fire: {
-    taken: [-62, 62],
+    taken: ({ side }) => (side ? [-side, 0, side] : [-62, 62]),
     inFront: (slime) => {
       const { context, body, time } = slime;
       const { side } = body;
@@ -122,7 +123,7 @@ export const THIRD_TYPES: Readonly<Record<SpellClass, ThirdType>> = {
     },
   },
   storm: {
-    taken: [-60, 60],
+    taken: ({ side = 60 }) => [-side, side],
     inFront: (slime) => {
       const { context, body, time } = slime;
       const side = body.side ?? 60;
@@ -134,7 +135,7 @@ export const THIRD_TYPES: Readonly<Record<SpellClass, ThirdType>> = {
     },
   },
   nature: {
-    taken: [],
+    taken: () => [],
     // It sits at the brow, always on the body, so it never floats beside a head.
     inFront: ({ context, body, time }) => {
       const { middle, width, height } = body.face;
@@ -144,7 +145,7 @@ export const THIRD_TYPES: Readonly<Record<SpellClass, ThirdType>> = {
     },
   },
   shadow: {
-    taken: [62],
+    taken: ({ side = 62 }) => [side],
     inFront: (slime) => {
       const { context, body, time } = slime;
       const [x, y] = beside(slime, body.side ?? 58, body.radius * 0.44);
@@ -156,9 +157,9 @@ export const THIRD_TYPES: Readonly<Record<SpellClass, ThirdType>> = {
     },
   },
   // The halo has two halves around the whole slime, so slime.ts draws it.
-  holy: { taken: [0] },
+  holy: { taken: () => [0] },
   physical: {
-    taken: [],
+    taken: () => [],
     inFront: ({ context, body }) => {
       const [x, y] = body.belly.middle;
       const { width } = body.belly;
