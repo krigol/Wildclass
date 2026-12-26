@@ -19,14 +19,14 @@ const { health } = run.hero;
 it("counts what was used in a won fight", () => {
   const won = { ...fight, outcome: "won", turn: 3, health: 21, turns } as const;
   expect(fightLine(run, won)).toBe(
-    `1 Fight: ${enemy}, won in turn 3, health ${health} to 21. Used ${fire.name} 3, ${frost.name} 1, ${GUARD.name} 1`,
+    `1 Fight: ${enemy}, won in turn 3, health ${health} to 21. Used ${fire.name} 3, ${frost.name} 1, ${GUARD.name} 1.`,
   );
 });
 
 it("says how close a lost fight was", () => {
   const lost = { ...fight, outcome: "lost", turn: 2, health: 0 } as const;
   expect(fightLine(run, lost)).toBe(
-    `1 Fight: ${enemy}, lost in turn 2, enemy had ${fight.enemy.health} left, health ${health} to 0. Used nothing`,
+    `1 Fight: ${enemy}, lost in turn 2, enemy had ${fight.enemy.health} left, health ${health} to 0. Used nothing.`,
   );
 });
 
