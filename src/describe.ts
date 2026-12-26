@@ -70,19 +70,21 @@ function describeResult(
 ): string {
   const turns = amount === 1 ? "turn" : "turns";
   const extra = boost ? BOOST_TEXT[boost] : "";
+  // Comes before the time, so it is clear that the amount grows and not the time.
+  const middle = extra && `${extra},`;
   switch (type) {
     case "damage":
       return `deal ${shown} damage${extra}`;
     case "burn":
-      return `burn for ${shown} damage a turn, for ${BURN_TURNS} turns${extra}`;
+      return `burn for ${shown} damage a turn${middle || ","} for ${BURN_TURNS} turns`;
     case "freeze":
       return "freeze the enemy, so it skips its next move";
     case "shield":
-      return `gain ${shown} shield until your next turn${extra}`;
+      return `gain ${shown} shield${middle} until your next turn`;
     case "heal":
       return `heal ${shown} health${extra}`;
     case "weaken":
-      return `each enemy hit deals ${shown} less damage for ${WEAKEN_TURNS} turns${extra}`;
+      return `each enemy hit deals ${shown} less damage${middle} for ${WEAKEN_TURNS} turns`;
     case "empower":
       return `add ${shown} damage to your next attack${extra}`;
     case "summon":

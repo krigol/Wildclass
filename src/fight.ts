@@ -230,13 +230,13 @@ function earlierUses(fight: Fight, name: string): number {
 function boostedAmount(
   { type, amount, boost }: Effect,
   before: Fight,
-  source: string,
+  caster: string,
 ): number {
   if (!boost || type === "damage" || type === "summon") return amount;
-  return Math.round(amount * factorOf(boost, before, source));
+  return Math.round(amount * factorOf(boost, before, caster));
 }
 
-function factorOf(boost: Boost, before: Fight, source: string): number {
+function factorOf(boost: Boost, before: Fight, caster: string): number {
   const { enemy, health, level, allies } = before;
   switch (boost) {
     case "burning":
@@ -252,7 +252,7 @@ function factorOf(boost: Boost, before: Fight, source: string): number {
     case "pack":
       return 1 + allies.length;
     case "ramp":
-      return 1 + RAMP_GROWTH * earlierUses(before, source);
+      return 1 + RAMP_GROWTH * earlierUses(before, caster);
     case "missing":
       return 2 - health / maxHealth(level);
     default:
@@ -264,7 +264,7 @@ function factorOf(boost: Boost, before: Fight, source: string): number {
 function boosted(
   { amount, boost }: Effect,
   before: Fight,
-  source: string,
+  caster: string,
 ): number[] {
   switch (boost) {
     case "burning":
@@ -292,7 +292,7 @@ function boosted(
       return [amount + Math.round(before.shield * SPEND_BONUS)];
     case "ramp":
     case "missing":
-      return [Math.round(amount * factorOf(boost, before, source))];
+      return [Math.round(amount * factorOf(boost, before, caster))];
     default:
       return [amount];
   }
@@ -328,17 +328,26 @@ function echo(fight: Fight, source: string): Fight {
   if (repeated.length === 0) {
     return say(fight, `${source}: ${skill.name} has nothing to repeat.`);
   }
-  return applyAll(fight, repeated, `${source} repeats ${skill.name}`);
+  return applyAll(
+    fight,
+    repeated,
+    `${source} repeats ${skill.name}`,
+    skill.name,
+  );
 }
 
-/** Boosts look at the fight as it was before the first of these effects. */
+/**
+ * Boosts look at the fight as it was before the first of these effects. `source` is
+ * for the log, and `caster` is the skill that the effects belong to.
+ */
 function applyAll(
   fight: Fight,
   effects: readonly Effect[],
   source: string,
+  caster = source,
 ): Fight {
   return inOrder(effects).reduce(
-    (state, effect) => applyEffect(state, effect, source, fight),
+    (state, effect) => applyEffect(state, effect, source, fight, caster),
     fight,
   );
 }
@@ -372,7 +381,8 @@ function attack(fight: Fight, damage: number, source: string): Fight {
   );
 }
 
-function heal(
+/** Skips what waits for a heal, so that the caller can finish first. */
+function restore(
   fight: Fight,
   amount: number,
   source: string,
@@ -382,11 +392,20 @@ function heal(
   const restored = health - fight.health;
   const extra = overflows ? amount - restored : 0;
   const note = extra > 0 ? `, and ${extra} shield from the rest` : "";
-  const healed = say(
+  return say(
     { ...fight, health, shield: fight.shield + extra },
     `${source}: ${restored} health restored${note}.`,
   );
-  return restored > 0 ? trigger(healed, "heal") : healed;
+}
+
+function heal(
+  fight: Fight,
+  amount: number,
+  source: string,
+  overflows = false,
+): Fight {
+  const healed = restore(fight, amount, source, overflows);
+  return healed.health > fight.health ? trigger(healed, "heal") : healed;
 }
 
 function applyEffect(
@@ -394,15 +413,16 @@ function applyEffect(
   effect: Effect,
   source: string,
   before: Fight,
+  caster = source,
 ): Fight {
   const { type } = effect;
-  const amount = boostedAmount(effect, before, source);
+  const amount = boostedAmount(effect, before, caster);
   if (fight.outcome !== "fighting") return fight;
   const { enemy } = fight;
   switch (type) {
     case "damage": {
       const spent = effect.boost === "spend" ? before.shield : 0;
-      return boosted(effect, before, source).reduce(
+      return boosted(effect, before, caster).reduce(
         (state, damage) => attack(state, damage, source),
         { ...fight, shield: Math.max(0, fight.shield - spent) },
       );
@@ -410,7 +430,9 @@ function applyEffect(
     case "drain": {
       const lost = enemy.health - attack(fight, amount, source).enemy.health;
       // Heals first, so the log still ends with the enemy's fall.
-      return attack(heal(fight, lost, source), amount, source);
+      const healed = restore(fight, lost, source);
+      const hit = attack(healed, amount, source);
+      return healed.health > fight.health ? trigger(hit, "heal") : hit;
     }
     case "momentum":
       return say(

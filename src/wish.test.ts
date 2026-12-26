@@ -135,6 +135,23 @@ describe("buildWish", () => {
     }
   });
 
+  it("joins two effects that do the same at the same time", () => {
+    const { effects } = build([
+      effect("shield_hero", { when: "each_time_enemy_hits_hero", weight: 1 }),
+      effect("shield_hero", { when: "every_turn", lasts: "whole_fight" }),
+    ]);
+    expect(effects).toMatchObject([
+      { type: "shield", when: "turn", lasts: "fight" },
+    ]);
+  });
+
+  it("looks like a summon only if it summons", () => {
+    const shape = "summon";
+    expect(build([effect("hurt_enemy")], { shape }).shape).toBe("burst");
+    const wolves = [effect("summon_ally", { when: "when_ice_breaks" })];
+    expect(build(wolves).shape).toBe("summon");
+  });
+
   it("counts stealing life as healing", () => {
     const { effects } = build([
       effect("steal_life"),
@@ -192,6 +209,7 @@ describe("buildWish", () => {
     ["no effects", proposal([])],
     ["an unknown type", proposal([effect("hurt_enemy")], { types: ["time"] })],
     ["a taken name", proposal([effect("hurt_enemy")], { name: "ice spike" })],
+    ["the name of Guard", proposal([effect("hurt_enemy")], { name: "guard" })],
     ["no object", "a skill"],
   ])("refuses %s", (_, answer) => {
     expect(() => buildWish(answer, request)).toThrow();
@@ -264,6 +282,74 @@ describe("wished rules in a fight", () => {
     let fight = useSkill(fightWith(refresh, again), 0);
     fight = useSkill(fight, 1);
     expect(() => useSkill(fight, 1)).toThrow();
+  });
+
+  it("keeps the growth of a skill that is echoed", () => {
+    const boost = "more_each_time_it_is_used";
+    const growing = build([effect("hurt_enemy", { boost })], { cost: 1 });
+    const again = build([effect("repeat_last_skill")], { name: "Again" });
+    let fight = useSkill(fightWith(growing, again), 0);
+    fight = endTurn(endTurn(fight));
+    const before = fight.enemy.health;
+    fight = useSkill(fight, 0);
+    const dealt = before - fight.enemy.health;
+    // The log shows the echo alone, without the bonus for mixing types.
+    expect(useSkill(fight, 1).log).toContain(
+      `Again repeats ${growing.name}: ${dealt} damage.`,
+    );
+  });
+
+  it("heals for what the stolen life really took", () => {
+    const drain = build([effect("steal_life")], { name: "Leech" });
+    const answer = build(
+      [effect("hurt_enemy", { when: "each_time_hero_heals" })],
+      { name: "Answer" },
+    );
+    const start = { ...fightWith(drain, answer), health: 20, energy: 9 };
+    const ready = { ...useSkill(start, 1), health: 20, empower: 5 };
+    const [stolen] = drain.effects;
+    const after = useSkill(ready, 0);
+    const amount = (stolen?.amount ?? 0) + 5;
+    expect(after.health).toBe(20 + amount);
+    expect(after.log.some((line) => line.includes(`${amount} damage`))).toBe(
+      true,
+    );
+  });
+
+  it("destroys the enemy's shield", () => {
+    const start = fightWith(build([effect("break_enemy_armour")]));
+    const shielded = { ...start, enemy: { ...start.enemy, shield: 9 } };
+    expect(useSkill(shielded, 0).enemy.shield).toBe(0);
+  });
+
+  it("doubles the burn", () => {
+    const skill = build([effect("burn_enemy"), effect("double_the_burn")]);
+    const { enemy } = useSkill(fightWith(skill), 0);
+    expect(enemy.burns[0]?.amount).toBe((skill.effects[0]?.amount ?? 0) * 2);
+  });
+
+  it("makes other skills ready, except those that work once", () => {
+    const hit = [effect("hurt_enemy")];
+    const start = fightWith(
+      build([effect("ready_all_skills")]),
+      build(hit, { name: "Hit", cost: 1 }),
+      build(hit, { name: "Last Hit", cost: 1, drawback: "once" }),
+    );
+    let fight: Fight = { ...start, energy: 9 };
+    for (const index of [1, 2, 0]) fight = useSkill(fight, index);
+    expect(fight.cooldowns[0]).toBeGreaterThan(0);
+    expect(fight.cooldowns[1]).toBe(0);
+    expect(fight.cooldowns[2]).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("hits harder the less health the hero has", () => {
+    const skill = build([
+      effect("hurt_enemy", { boost: "more_the_less_health_hero_has" }),
+    ]);
+    const start = fightWith(skill);
+    const healthy = useSkill(start, 0);
+    const hurt = useSkill({ ...start, health: 10 }, 0);
+    expect(hurt.enemy.health).toBeLessThan(healthy.enemy.health);
   });
 
   it("calls an ally when the ice breaks", () => {

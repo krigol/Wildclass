@@ -258,7 +258,9 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
     : "Preparing your choices…";
   const wished: Skill[] = [];
   let choices: readonly Choice[] = [];
+  let isFinished = false;
   const finish = (skill?: Skill, replaced?: number): void => {
+    isFinished = true;
     const forgotten =
       replaced === undefined ? undefined : run.hero.skills[replaced];
     story.push(levelUpLine(level, choices, skill, forgotten, wished));
@@ -288,6 +290,8 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
             },
             ollamaModel,
           );
+          // The player moved on, and this may already be another run.
+          if (isFinished) return result;
           const failed = "problem" in result;
           if (!failed) wished.push(result.skill);
           timedSkills.push({

@@ -4,6 +4,7 @@ import {
   cooldownFor,
   type WeightedEffect,
 } from "./balance";
+import { GUARD } from "./baseSkills";
 import { describeSkill } from "./describe";
 import {
   type Boost,
@@ -429,6 +430,19 @@ function allowedBoost(type: EffectType, boost: Boost): boolean {
   return true;
 }
 
+/** Joins effects that do the same at the same time. The more important one stays. */
+function withoutTwins(effects: readonly WeightedEffect[]): WeightedEffect[] {
+  const joined = new Map<string, WeightedEffect>();
+  for (const effect of effects) {
+    const key = `${effect.type} ${effect.when}`;
+    const twin = joined.get(key);
+    const best = twin && twin.weight >= effect.weight ? twin : effect;
+    const lasts = effect.lasts ?? twin?.lasts;
+    joined.set(key, { ...best, ...(lasts ? { lasts } : {}) });
+  }
+  return [...joined.values()];
+}
+
 function readEffects(value: unknown): WeightedEffect[] {
   if (
     !Array.isArray(value) ||
@@ -464,10 +478,7 @@ function readEffects(value: unknown): WeightedEffect[] {
       ...(lasts ? { lasts: "fight" as const } : {}),
     };
   });
-  const keys = effects.map(({ type, when }) => `${type} ${when}`);
-  return effects.filter(
-    (_, index) => keys.indexOf(keys[index] ?? "") === index,
-  );
+  return withoutTwins(effects);
 }
 
 /**
@@ -650,17 +661,20 @@ export function buildWish(
     skills,
   );
   const name = text(proposal.name, MAX_NAME_LENGTH, "Name");
-  if (skills.some((skill) => skill.name.toLowerCase() === name.toLowerCase())) {
+  const taken = [...skills, GUARD].map((skill) => skill.name.toLowerCase());
+  if (taken.includes(name.toLowerCase())) {
     throw new InvalidSkillError("The name is already taken");
   }
   const flavour = readFlavour(proposal.flavour);
-  const now = effects.some(({ type, when }) => type === "summon" && !when);
+  const summons = effects.some(({ type }) => type === "summon");
+  const shape = pick(proposal.shape, SHAPES, "shape");
+  const otherShape = shape === "summon" ? "burst" : shape;
   return {
     name,
     // A sentence that promises too much would confuse, and the wish is on the card.
     flavour: isHonest(flavour, effects) ? flavour : "Your words took shape.",
     types: readTypes(proposal.types, effects),
-    shape: now ? "summon" : pick(proposal.shape, SHAPES, "shape"),
+    shape: summons ? "summon" : otherShape,
     cost,
     cooldown: cooldownFor(cost),
     ...(drawback ? { drawback } : {}),
