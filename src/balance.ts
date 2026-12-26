@@ -159,11 +159,23 @@ export function drawbackHealth(
 }
 
 export function effectsAt(skill: Skill, level: number): readonly Effect[] {
-  const trained = skill.trained ? TRAINED_POWER : 1;
-  return skill.effects.map((effect) =>
-    growsWithTraining(effect)
-      ? { ...effect, amount: scaled(effect.amount * trained, level) }
-      : effect,
+  const grown = (power: number) =>
+    skill.effects.map((effect) =>
+      growsWithTraining(effect)
+        ? { ...effect, amount: scaled(effect.amount * power, level) }
+        : effect,
+    );
+  const normal = grown(1);
+  if (!skill.trained) return normal;
+
+  const trained = grown(TRAINED_POWER);
+  if (trained.some(({ amount }, index) => amount !== normal[index]?.amount)) {
+    return trained;
+  }
+  // Small amounts can round back to what they were, but training always helps.
+  const first = normal.findIndex(growsWithTraining);
+  return normal.map((effect, index) =>
+    index === first ? { ...effect, amount: effect.amount + 1 } : effect,
   );
 }
 

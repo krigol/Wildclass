@@ -75,9 +75,12 @@ export type EventId = keyof typeof EVENTS;
 
 function describeResult(
   { health = 0, experience = 0, training }: Result,
-  fullHealth: number,
+  current: number,
+  full: number,
 ): string {
-  const amount = shareOf(fullHealth, Math.abs(health));
+  // An event stops at full health, and it never kills the hero.
+  const limit = health > 0 ? full - current : current - 1;
+  const amount = Math.min(limit, shareOf(full, Math.abs(health)));
   const parts = [
     ...(health < 0 ? [`lose ${amount} health`] : []),
     ...(health > 0 ? [`recover ${amount} health`] : []),
@@ -92,12 +95,16 @@ export function shareOf(fullHealth: number, share: number): number {
   return Math.round(fullHealth * share);
 }
 
-/** Says what a choice can do, so that no result is a hidden trap. */
+/**
+ * Says what a choice can do to a hero with this much health, so that no result
+ * is a hidden trap.
+ */
 export function describeChoice(
   { results }: EventChoice,
-  fullHealth: number,
+  current: number,
+  full: number,
 ): string {
-  const lines = results.map((result) => describeResult(result, fullHealth));
+  const lines = results.map((result) => describeResult(result, current, full));
   const text = lines.join(", or ");
   const odds = results.length > 1 ? ". Each is equally likely" : "";
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}${odds}.`;

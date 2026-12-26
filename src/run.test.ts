@@ -122,6 +122,19 @@ describe("rests, training and events", () => {
     expect(() => train(run, 9)).toThrow(RangeError);
   });
 
+  it("always makes a trained skill stronger, even with small amounts", () => {
+    const small: Skill = {
+      ...holy,
+      effects: [{ type: "heal", amount: 2 }],
+    };
+    for (let level = 1; level <= MAX_LEVEL; level++) {
+      const amountOf = (skill: Skill) => effectsAt(skill, level)[0]?.amount;
+      expect(amountOf({ ...small, trained: true })).toBeGreaterThan(
+        amountOf(small) ?? 0,
+      );
+    }
+  });
+
   it("can't train a skill with nothing to make stronger", () => {
     const freeze: Skill = {
       ...iceSpike,
