@@ -400,18 +400,27 @@ function readPowers(value: unknown, request: GearRequest): WeightedEffect[] {
   );
 }
 
-/** A power too big for its time happens at the start, and the last one goes first. */
-function priced(powers: readonly WeightedEffect[], budget: number): Effect[] {
-  if (powers.length === 0) return [];
+/**
+ * Gives the powers their numbers, and says what is left of the budget. A power too
+ * big for its time happens at the start, and the last one goes first.
+ */
+function priced(
+  powers: readonly WeightedEffect[],
+  full: number,
+): { readonly effects: readonly Effect[]; readonly left: number } {
+  if (powers.length === 0) return { effects: [], left: full };
+  const defends = powers.some(({ type }) => DEFENCES.has(type));
+  const budget = full * (defends ? DEFENCE_SHARE : 1);
   const affordable = powers.map((power) => {
     const { lasts: _, ...effect } = power;
     return priceOf(power) > budget ? waitsFor(effect, "start") : power;
   });
   try {
-    return balance(affordable, budget, false);
+    const effects = balance(affordable, budget, false);
+    return { effects, left: Math.max(0, budget - powerOf(effects)) };
   } catch (error) {
     if (!(error instanceof InvalidSkillError)) throw error;
-    return priced(powers.slice(0, -1), budget);
+    return priced(powers.slice(0, -1), full);
   }
 }
 
@@ -421,11 +430,10 @@ type Parts = Pick<Gear, "name" | "flavour" | "types"> & {
 };
 
 function assemble({ law, powers, ...looks }: Parts): Gear {
-  const defends = powers.some(({ type }) => DEFENCES.has(type));
-  const full = GEAR_POWER - (law ? LAW_PRICES[law] : 0);
-  const budget = full * (defends ? DEFENCE_SHARE : 1);
-  const effects = priced(powers, budget);
-  const left = Math.max(0, budget - powerOf(effects));
+  const { effects, left } = priced(
+    powers,
+    GEAR_POWER - (law ? LAW_PRICES[law] : 0),
+  );
   return {
     ...looks,
     health: GEAR_HEALTH + Math.round(left),

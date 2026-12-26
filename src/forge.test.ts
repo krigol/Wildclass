@@ -154,6 +154,18 @@ describe("buildGear", () => {
     expect(Math.abs(worth(weak) - worth(strong))).toBeLessThan(1);
   });
 
+  it("gives an attack its full worth when a healing power had to go", () => {
+    const { effects, health } = buildGear(
+      proposal([
+        power("burn_enemy", "each_time_hero_attacks"),
+        power("heal_hero", "each_time_hero_attacks"),
+      ]),
+      open,
+    );
+    expect(effects.map(({ type }) => type)).toEqual(["burn"]);
+    expect(powerOf(effects) + health).toBeGreaterThan(31);
+  });
+
   it("moves a power that would be too much to a time that is fair", () => {
     const [freeze, curse, ally] = [
       ["freeze_enemy", "each_time_enemy_hits_hero"],
