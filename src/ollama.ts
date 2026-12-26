@@ -94,7 +94,7 @@ const EFFECT_MEANINGS: Readonly<Partial<Record<EffectType, string>>> = {
   drain: "hurts the enemy and heals the hero",
 };
 
-const TRIGGER_MEANINGS: Readonly<Record<Trigger, string>> = {
+const TRIGGER_MEANINGS: Readonly<Partial<Record<Trigger, string>>> = {
   hit: "each time the enemy attacks the hero",
   skill: "each time the hero uses another skill of these types",
   thaw: "when the frozen enemy thaws",

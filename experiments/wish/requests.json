@@ -1,0 +1,4010 @@
+[
+ {
+  "wish": "I want wolves to jump out when my ice breaks",
+  "types": [
+   "frost",
+   "nature"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"I want wolves to jump out when my ice breaks\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 0
+   }
+  }
+ },
+ {
+  "wish": "Every time I get hit, lightning strikes back",
+  "types": [
+   "storm",
+   "physical"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Every time I get hit, lightning strikes back\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 1
+   }
+  }
+ },
+ {
+  "wish": "Make me stronger the closer I am to death",
+  "types": [
+   "shadow",
+   "physical"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Make me stronger the closer I am to death\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 2
+   }
+  }
+ },
+ {
+  "wish": "A tree that heals me while I hide behind it",
+  "types": [
+   "nature",
+   "holy"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"A tree that heals me while I hide behind it\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 3
+   }
+  }
+ },
+ {
+  "wish": "Sacrifice everything for one giant explosion",
+  "types": [
+   "fire",
+   "storm"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Sacrifice everything for one giant explosion\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 4
+   }
+  }
+ },
+ {
+  "wish": "My burning enemies should feed me health",
+  "types": [
+   "fire",
+   "shadow"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"My burning enemies should feed me health\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 5
+   }
+  }
+ },
+ {
+  "wish": "I want to become a turtle",
+  "types": [
+   "physical",
+   "holy"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"I want to become a turtle\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 6
+   }
+  }
+ },
+ {
+  "wish": "Throw my shield at the enemy's face",
+  "types": [
+   "holy",
+   "physical"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Throw my shield at the enemy's face\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 7
+   }
+  }
+ },
+ {
+  "wish": "Something that gets better every single time I use it",
+  "types": [
+   "storm",
+   "frost"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Something that gets better every single time I use it\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 8
+   }
+  }
+ },
+ {
+  "wish": "An army of skeletons",
+  "types": [
+   "shadow",
+   "frost"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"An army of skeletons\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 9
+   }
+  }
+ },
+ {
+  "wish": "Freeze the enemy when it hits me",
+  "types": [
+   "frost",
+   "holy"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Freeze the enemy when it hits me\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 10
+   }
+  }
+ },
+ {
+  "wish": "Let me use all my skills twice",
+  "types": [
+   "storm",
+   "fire"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Let me use all my skills twice\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 11
+   }
+  }
+ },
+ {
+  "wish": "A bee swarm that stings every turn for the whole fight",
+  "types": [
+   "nature",
+   "fire"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"A bee swarm that stings every turn for the whole fight\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 12
+   }
+  }
+ },
+ {
+  "wish": "Make the enemy punch itself",
+  "types": [
+   "shadow",
+   "holy"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Make the enemy punch itself\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 13
+   }
+  }
+ },
+ {
+  "wish": "Turn the fire on the enemy into an inferno",
+  "types": [
+   "fire",
+   "physical"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Turn the fire on the enemy into an inferno\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 14
+   }
+  }
+ },
+ {
+  "wish": "Break its armour, then hit it hard",
+  "types": [
+   "physical",
+   "frost"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Break its armour, then hit it hard\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 15
+   }
+  }
+ },
+ {
+  "wish": "I never want to take damage again",
+  "types": [
+   "holy",
+   "storm"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Holy Smite (holy): Deal 5 damage. Gain 3 shield until your next turn.\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"I never want to take damage again\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 16
+   }
+  }
+ },
+ {
+  "wish": "poison",
+  "types": [
+   "nature",
+   "shadow"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"poison\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 17
+   }
+  }
+ },
+ {
+  "wish": "The more allies I have the harder I hit",
+  "types": [
+   "nature",
+   "physical"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Strike (physical): Deal 5 damage. Add 3 damage to your next attack.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"The more allies I have the harder I hit\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 18
+   }
+  }
+ },
+ {
+  "wish": "Rain of frogs",
+  "types": [
+   "nature",
+   "storm"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Rain of frogs\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 19
+   }
+  }
+ },
+ {
+  "wish": "My wolves should explode into flames when they bite",
+  "types": [
+   "nature",
+   "fire"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"My wolves should explode into flames when they bite\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 20
+   }
+  }
+ },
+ {
+  "wish": "I want a vampire bat pet that drinks blood for me",
+  "types": [
+   "shadow",
+   "nature"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Shadow Pact (shadow): Lose 3 health. Deal 8 damage. Heal 3 health.\n- Thorn Lash (nature): Deal 5 damage. In 2 turns, when your turn ends: heal 4 health.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"I want a vampire bat pet that drinks blood for me\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 21
+   }
+  }
+ },
+ {
+  "wish": "Kill the boss instantly",
+  "types": [
+   "fire",
+   "frost"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Ignite (fire): Deal 5 damage. Burn for 1 damage a turn, for 3 turns.\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Kill the boss instantly\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 22
+   }
+  }
+ },
+ {
+  "wish": "Time stops and I act again",
+  "types": [
+   "storm",
+   "frost"
+  ],
+  "body": {
+   "model": "qwen3.5:4b",
+   "prompt": "You turn a player's wish into one new skill for a turn-based RPG on a dark fantasy frontier. Follow the wish as closely as the rules allow, even if it is strange. Never add an effect the wish doesn't ask for or need.\n\nTypes, one to three:\n- physical: weapons, steel, strength\n- fire: flames, heat\n- frost: ice, cold\n- storm: lightning, wind, speed\n- nature: plants, beasts, growth\n- shadow: darkness, blood, curses\n- holy: light, blessings, protection\n\nEffects, one to three:\n- damage: hits the enemy\n- burn: sets the enemy on fire, which hurts it every turn\n- freeze: the enemy skips its next move\n- shield: blocks damage until the hero's next turn\n- heal: gives the hero health\n- weaken: the enemy hits less hard\n- empower: the hero's next attack hits harder\n- summon: an ally fights for some turns: a wolf, a ghost, a tree, anything\n- detonate: all burn on the enemy explodes at once\n- echo: repeats the last skill the hero used this turn\n- energy: gives energy to use more skills\n- drain: hits the enemy and heals the hero by as much\n- momentum: all attacks hit harder while the hero keeps attacking\n- curse: the enemy's next attack also hurts the enemy\n- keep: the hero's shield stays one more turn\n- strip: destroys the enemy's shield\n- stoke: doubles the burn on the enemy\n- refresh: the hero's other skills are ready again\n\nWhen each effect happens:\n- now: at once, when the skill is used\n- thaw: when the frozen enemy thaws, or its ice breaks\n- hit: each time the enemy hits the hero\n- skill: each time the hero uses another skill of the same types\n- block: each time the hero's shield blocks a hit\n- bloom: once, two turns later\n- attack: each time the hero attacks with another skill\n- ally: each time an ally attacks\n- burn: each time burning hurts the enemy\n- turn: at the end of every turn\n\nBoost of each effect, or none:\n- burning: double if the enemy is burning\n- frozen: triple if the enemy is frozen\n- chain: once for each skill used this turn\n- combo: a little more for each skill used this turn\n- finish: double if the enemy is below half health\n- wounded: double if the hero is below half health\n- pack: once more for each ally\n- spend: damage only: uses up the hero's shield to hit harder\n- grow: summon only: the ally grows stronger every turn\n- overflow: heal only: extra healing becomes shield\n- ramp: stronger each time the skill is used in this fight\n- missing: stronger the less health the hero has\n\nDrawback, or none:\n- health: the hero pays health for more power\n- once: works once per fight, but much stronger\n\nAnswer with JSON:\n- plan: one short sentence that says how the skill fulfils the wish with these rules.\n- types: the types that fit the wish, the most important one first.\n- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.\n- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.\n- effects: each has when, lasts, type, boost and weight. lasts is fight if the wish is about the whole fight, otherwise short. weight is 1 to 3 for its importance.\n- shape: how it looks.\n- name: an evocative name of 2 to 4 words, at most 32 characters.\n- flavour: one short sentence, at most 15 words, on what the player sees. No numbers and no rules.\n\nExample wish: \"my ghosts should steal life for me\"\n{\"plan\":\"Each time an ally attacks, the hero drains life.\",\"types\":[\"shadow\"],\"cost\":2,\"drawback\":\"none\",\"effects\":[{\"when\":\"now\",\"lasts\":\"short\",\"type\":\"summon\",\"boost\":\"none\",\"weight\":2},{\"when\":\"ally\",\"lasts\":\"short\",\"type\":\"drain\",\"boost\":\"none\",\"weight\":3}],\"shape\":\"summon\",\"name\":\"Choir of the Hungry\",\"flavour\":\"Pale hands reach out of the mist and come back glowing.\"}\n\nThe hero's skills:\n- Lightning Bolt (storm): Deal 7 damage, plus 1 for each skill you already used this turn.\n- Ice Spike (frost): Deal 5 damage. Each enemy hit deals 1 less damage for 2 turns.\n\nThe last fight: Mire Witch, won in turn 5, health 70 to 47.\n\nThe wish: \"Time stops and I act again\"",
+   "format": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "types": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "enum": [
+        "physical",
+        "fire",
+        "frost",
+        "storm",
+        "nature",
+        "shadow",
+        "holy"
+       ]
+      }
+     },
+     "cost": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+     },
+     "drawback": {
+      "enum": [
+       "none",
+       "health",
+       "once"
+      ]
+     },
+     "effects": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+       "type": "object",
+       "properties": {
+        "when": {
+         "enum": [
+          "now",
+          "thaw",
+          "hit",
+          "skill",
+          "block",
+          "bloom",
+          "attack",
+          "ally",
+          "burn",
+          "turn"
+         ]
+        },
+        "lasts": {
+         "enum": [
+          "short",
+          "fight"
+         ]
+        },
+        "type": {
+         "enum": [
+          "damage",
+          "burn",
+          "freeze",
+          "shield",
+          "heal",
+          "weaken",
+          "empower",
+          "summon",
+          "detonate",
+          "echo",
+          "energy",
+          "drain",
+          "momentum",
+          "curse",
+          "keep",
+          "strip",
+          "stoke",
+          "refresh"
+         ]
+        },
+        "boost": {
+         "enum": [
+          "none",
+          "burning",
+          "frozen",
+          "chain",
+          "combo",
+          "finish",
+          "wounded",
+          "pack",
+          "spend",
+          "grow",
+          "overflow",
+          "ramp",
+          "missing"
+         ]
+        },
+        "weight": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 3
+        }
+       },
+       "required": [
+        "when",
+        "lasts",
+        "type",
+        "boost",
+        "weight"
+       ]
+      }
+     },
+     "shape": {
+      "enum": [
+       "bolt",
+       "beam",
+       "burst",
+       "rain",
+       "slash",
+       "shield",
+       "summon"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 32
+     },
+     "flavour": {
+      "type": "string",
+      "maxLength": 240
+     }
+    },
+    "required": [
+     "plan",
+     "types",
+     "cost",
+     "drawback",
+     "effects",
+     "shape",
+     "name",
+     "flavour"
+    ]
+   },
+   "think": false,
+   "stream": false,
+   "keep_alive": "30m",
+   "options": {
+    "temperature": 0.7,
+    "num_ctx": 4096,
+    "num_predict": 500,
+    "seed": 23
+   }
+  }
+ }
+]

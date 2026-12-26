@@ -10,6 +10,7 @@ import {
   effectsAt,
   FROZEN_BONUS,
   mixDamage,
+  RAMP_GROWTH,
   SPEND_BONUS,
   scaled,
   TRIGGER_TURNS,
@@ -17,7 +18,7 @@ import {
 } from "./balance";
 import { GUARD } from "./baseSkills";
 import type { EnemyKind, EnemyMove } from "./enemies";
-import type { Effect, EffectType, Skill, Trigger } from "./skill";
+import type { Boost, Effect, EffectType, Skill, Trigger } from "./skill";
 
 export const ENERGY_PER_TURN = 3;
 /** From this turn on, the enemy hits harder every turn, so no fight lasts forever. */
@@ -58,7 +59,7 @@ export interface Waiting {
   readonly when: Trigger;
   /**
    * Turns left, counting this one. One that waits for a thaw stays until then,
-   * and a seed blooms at the end of its last turn.
+   * and a seed blooms at the end of its last turn. It can last the whole fight.
    */
   readonly turns: number;
 }
@@ -216,8 +217,55 @@ function usedThisTurn(fight: Fight): readonly Skill[] {
   return fight.turns.at(-1)?.used ?? [];
 }
 
+/** How many times the skill was used before in this fight. */
+function earlierUses(fight: Fight, name: string): number {
+  const uses = fight.turns
+    .flatMap(({ used }) => used)
+    .filter((skill) => skill.name === name).length;
+  // The use that is happening now is already recorded.
+  return Math.max(0, uses - 1);
+}
+
+/** Makes an effect that isn't damage stronger. It looks at `before`. */
+function boostedAmount(
+  { type, amount, boost }: Effect,
+  before: Fight,
+  source: string,
+): number {
+  if (!boost || type === "damage" || type === "summon") return amount;
+  return Math.round(amount * factorOf(boost, before, source));
+}
+
+function factorOf(boost: Boost, before: Fight, source: string): number {
+  const { enemy, health, level, allies } = before;
+  switch (boost) {
+    case "burning":
+      return enemy.burns.length > 0 ? DOUBLED : 1;
+    case "frozen":
+      return enemy.frozen ? FROZEN_BONUS : 1;
+    case "finish":
+      return enemy.health * 2 < enemy.kind.health ? DOUBLED : 1;
+    case "wounded":
+      return health * 2 < maxHealth(level) ? DOUBLED : 1;
+    case "chain":
+      return Math.max(1, usedThisTurn(before).length);
+    case "pack":
+      return 1 + allies.length;
+    case "ramp":
+      return 1 + RAMP_GROWTH * earlierUses(before, source);
+    case "missing":
+      return 2 - health / maxHealth(level);
+    default:
+      return 1;
+  }
+}
+
 /** How often, and how hard, boosted damage hits. It looks at `before`. */
-function boosted({ amount, boost }: Effect, before: Fight): number[] {
+function boosted(
+  { amount, boost }: Effect,
+  before: Fight,
+  source: string,
+): number[] {
   switch (boost) {
     case "burning":
       return [before.enemy.burns.length > 0 ? amount * DOUBLED : amount];
@@ -242,6 +290,9 @@ function boosted({ amount, boost }: Effect, before: Fight): number[] {
       return [amount, ...before.allies.map(() => amount)];
     case "spend":
       return [amount + Math.round(before.shield * SPEND_BONUS)];
+    case "ramp":
+    case "missing":
+      return [Math.round(amount * factorOf(boost, before, source))];
     default:
       return [amount];
   }
@@ -340,13 +391,14 @@ function applyEffect(
   source: string,
   before: Fight,
 ): Fight {
-  const { type, amount } = effect;
+  const { type } = effect;
+  const amount = boostedAmount(effect, before, source);
   if (fight.outcome !== "fighting") return fight;
   const { enemy } = fight;
   switch (type) {
     case "damage": {
       const spent = effect.boost === "spend" ? before.shield : 0;
-      return boosted(effect, before).reduce(
+      return boosted(effect, before, source).reduce(
         (state, damage) => attack(state, damage, source),
         { ...fight, shield: Math.max(0, fight.shield - spent) },
       );
@@ -370,6 +422,35 @@ function applyEffect(
       return say(
         { ...fight, keepsShield: true },
         `${source}: your shield will hold for another turn.`,
+      );
+    case "strip":
+      return say(
+        { ...fight, enemy: { ...enemy, shield: 0 } },
+        `${source}: the enemy's shield is gone.`,
+      );
+    case "stoke": {
+      const burns = enemy.burns.map((burn) => ({
+        ...burn,
+        amount: burn.amount * 2,
+      }));
+      return say(
+        { ...fight, enemy: { ...enemy, burns } },
+        burns.length > 0
+          ? `${source}: the burn doubles.`
+          : `${source}: there is no burn to double.`,
+      );
+    }
+    case "refresh":
+      return say(
+        {
+          ...fight,
+          cooldowns: fight.cooldowns.map((turns, index) =>
+            Number.isFinite(turns) && fight.skills[index]?.name !== source
+              ? 0
+              : turns,
+          ),
+        },
+        `${source}: your other skills are ready again.`,
       );
     case "detonate":
       return detonate(fight, source);
@@ -519,7 +600,7 @@ export function useSkill(fight: Fight, index: number): Fight {
               skill,
               effect,
               when: effect.when,
-              turns: effect.when === "bloom" ? BLOOM_TURNS : TRIGGER_TURNS,
+              turns: waitingTurns(effect),
             },
           ],
     ),
@@ -532,13 +613,22 @@ export function useSkill(fight: Fight, index: number): Fight {
   ];
   const echoed = applyAll({ ...paid, waiting }, echoes, skill.name);
   const used = applyAll(recordUse(echoed, skill), others, skill.name);
-  return trigger(
+  const followed = trigger(
     addMixBonus(used, skill, mixBonus(fight, skill)),
     "skill",
     (other) =>
       other.skill !== skill &&
       other.skill.types.some((type) => skill.types.includes(type)),
   );
+  // Once for each skill, and never for a waiting attack, or it could go on forever.
+  return now.some(({ type }) => type === "damage" || type === "drain")
+    ? trigger(followed, "attack", (other) => other.skill !== skill)
+    : followed;
+}
+
+function waitingTurns({ when, lasts }: Effect): number {
+  if (lasts) return Number.POSITIVE_INFINITY;
+  return when === "bloom" ? BLOOM_TURNS : TRIGGER_TURNS;
 }
 
 function recordUse(fight: Fight, skill: Skill): Fight {
@@ -562,11 +652,13 @@ function alliesAttack(fight: Fight): Fight {
   const attacked = fight.allies.reduce(
     (state, ally) =>
       state.outcome === "fighting"
-        ? hitEnemy(state, ally.amount, "Your ally")
+        ? trigger(hitEnemy(state, ally.amount, "Your ally"), "ally")
         : state,
     fight,
   );
-  return { ...attacked, allies: passTurn(fight.allies) };
+  // An attack can call new allies, and they stay for their full time.
+  const called = attacked.allies.slice(fight.allies.length);
+  return { ...attacked, allies: [...passTurn(fight.allies), ...called] };
 }
 
 /** Burning and curses ignore shields. */
@@ -584,7 +676,10 @@ function enemyBurns(fight: Fight): Fight {
   const { burns } = fight.enemy;
   if (burns.length === 0 || fight.outcome !== "fighting") return fight;
   const burned = hurtPastShield(fight, total(burns), "Burning");
-  return { ...burned, enemy: { ...burned.enemy, burns: passTurn(burns) } };
+  return trigger(
+    { ...burned, enemy: { ...burned.enemy, burns: passTurn(burns) } },
+    "burn",
+  );
 }
 
 function enemyActs(fight: Fight): Fight {
@@ -668,8 +763,10 @@ export function endTurn(fight: Fight): Fight {
   if (fight.outcome !== "fighting") {
     throw new RangeError("The fight is over");
   }
-  const ended: Fight = { ...fight, log: [] };
-  const bloomed = trigger(ended, "bloom", ({ turns }) => turns === 1);
+  // Unspent energy is lost, but energy gained from here on counts for the next turn.
+  const ended: Fight = { ...fight, log: [], energy: 0 };
+  const passed = trigger(ended, "turn");
+  const bloomed = trigger(passed, "bloom", ({ turns }) => turns === 1);
   const after = enemyActs(enemyBurns(alliesAttack(bloomed)));
   if (after.outcome !== "fighting") return after;
   const cooldowns = after.cooldowns.map((turns) => Math.max(0, turns - 1));
@@ -680,7 +777,7 @@ export function endTurn(fight: Fight): Fight {
     attacked: false,
     // Seeds and counterattacks count too, so this looks at the whole turn.
     momentum: after.attacked ? after.momentum : 0,
-    energy: ENERGY_PER_TURN,
+    energy: ENERGY_PER_TURN + after.energy,
     waiting: after.waiting
       .map((waiting) =>
         waiting.when === "thaw"
