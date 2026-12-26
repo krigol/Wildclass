@@ -21,7 +21,7 @@ Players set up the AI from the game's "Set up AI" page. For local development, i
 
 ## Playtest feedback
 
-The end screen has a "Give feedback" button. It opens a Google Form in the owner's account and fills in the run's details from `src/feedback.ts`: the result, path, skills, AI use and game version. Nothing is sent until the player submits the form, and they don't need an account.
+The end screen has a "Give feedback" button. It opens a Google Form in the owner's account and fills in the run's details from `src/feedback.ts`: the result, path, skills, AI use and game version. The details are part of the link, so opening the form already sends them to Google. No answer is saved until the player submits it, and they don't need an account.
 
 The form's questions can be changed freely in Google Forms, except the last one. The game fills it in by its id, so deleting it means updating `RUN_FIELD`.
 
