@@ -7,7 +7,7 @@ export function restView(
   hero: Hero,
   actions: { readonly onRest: () => void; readonly onTrain: () => void },
 ): HTMLElement[] {
-  const full = maxHealth(hero.level);
+  const full = maxHealth(hero);
   const recovered = Math.min(
     full - hero.health,
     Math.round(full * REST_RECOVERY),

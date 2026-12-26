@@ -2,14 +2,15 @@ import { skillIcon } from "./art/skillIcon";
 import { button, create } from "./dom";
 import {
   canUse,
-  ENERGY_PER_TURN,
   type Enemy,
+  energyPerTurn,
   type Fight,
   maxHealth,
   mixBonus,
   mixBonusType,
   nextMove,
 } from "./fight";
+import { gearRow } from "./gearView";
 import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
 
@@ -70,16 +71,33 @@ function heroPanel(fight: Fight): HTMLElement {
     "section",
     "panel hero",
     create("h2", "", `You, level ${fight.level}`),
-    healthBar("Your hero", fight.health, maxHealth(fight.level)),
-    create("p", "energy", `${fight.energy} of ${ENERGY_PER_TURN} energy left`),
-    statusLine([
-      fight.shield > 0 &&
-        `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
-      fight.momentum > 0 && `Momentum +${fight.momentum}`,
-      fight.empower > 0 && `Next attack +${fight.empower}`,
-      fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
-      ...new Set(fight.waiting.map(({ skill }) => `${skill.name} is active`)),
-    ]),
+    healthBar("Your hero", fight.health, maxHealth(fight)),
+    create(
+      "div",
+      "hero-state",
+      create(
+        "div",
+        "",
+        create(
+          "p",
+          "energy",
+          `${fight.energy} of ${energyPerTurn(fight)} energy left`,
+        ),
+        statusLine([
+          fight.shield > 0 &&
+            `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
+          fight.momentum > 0 && `Momentum +${fight.momentum}`,
+          fight.empower > 0 && `Next attack +${fight.empower}`,
+          fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
+          ...new Set(
+            fight.waiting
+              .filter(({ fromGear }) => !fromGear)
+              .map(({ skill }) => `${skill.name} is active`),
+          ),
+        ]),
+      ),
+      ...gearRow(fight.gear, fight.level),
+    ),
   );
 }
 

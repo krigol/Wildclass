@@ -1,5 +1,7 @@
 import { capitalise, describeSkill } from "./describe";
 import type { Fight } from "./fight";
+import type { ForgedGear } from "./forge";
+import { describeGear, type Gear } from "./gear";
 import { type Choice, currentStop, type Run } from "./run";
 import type { Skill } from "./skill";
 
@@ -29,6 +31,24 @@ export function stopLine(
 ): string {
   const place = capitalise(currentStop(run)?.place ?? "start");
   return [`${run.route.length} ${place}: ${what}.`, ...changes].join(" ");
+}
+
+function describePiece(gear: Gear, level: number): string {
+  const types = gear.types.map(capitalise).join("/");
+  return `${gear.name} (${types}${gear.byAi ? ", by AI" : ""}): ${describeGear(gear, level).join(". ")}`;
+}
+
+/** Both pieces, because the one left behind shows what the AI came up with too. */
+export function gearLine(
+  forged: readonly ForgedGear[],
+  taken: Gear,
+  level: number,
+): string {
+  const others = forged.filter(({ gear }) => gear !== taken);
+  return [
+    `Gear: swallowed ${describePiece(taken, level)}`,
+    ...others.map(({ gear }) => `Left ${describePiece(gear, level)}`),
+  ].join(". ");
 }
 
 function describeOffer({ kind, made: { skill } }: Choice): string {

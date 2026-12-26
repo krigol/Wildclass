@@ -30,11 +30,13 @@ const BOOST_TEXT: Readonly<Record<Boost, string>> = {
   overflow: ", and healing above full health becomes shield",
 };
 
-function describeTrigger(
+/** Gear always works, so its text names no time and no other skill. */
+export function describeTrigger(
   when: Trigger,
   types: readonly SpellClass[],
-  lasts?: "fight",
+  lasts?: "fight" | "always",
 ): string {
+  if (lasts === "always") return describeAlways(when, types);
   const time = lasts
     ? "For the rest of the fight"
     : `For ${TRIGGER_TURNS} turns`;
@@ -57,13 +59,31 @@ function describeTrigger(
       return `${time}, each time you heal: `;
     case "turn":
       return `${time}, when your turn ends: `;
+    case "start":
+      return "When the fight begins: ";
     case "bloom":
       return `In ${BLOOM_TURNS - 1} turns, when your turn ends: `;
   }
 }
 
+function describeAlways(when: Trigger, types: readonly SpellClass[]): string {
+  switch (when) {
+    case "thaw":
+      return "Each time the enemy thaws: ";
+    case "skill":
+      return `Each time you use a ${types.map(capitalise).join(" or ")} skill: `;
+    case "attack":
+      return "Each time you use an attack skill: ";
+    default:
+      // "For the rest of the fight, each time …" without the time.
+      return capitalise(
+        describeTrigger(when, types, "fight").replace(/^For [^,]*, /, ""),
+      );
+  }
+}
+
 /** `shown` is the amount as the player reads it. */
-function describeResult(
+export function describeResult(
   { type, amount, boost }: Effect,
   level: number,
   shown: string,

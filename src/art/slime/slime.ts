@@ -127,6 +127,69 @@ function haloOf(
   };
 }
 
+/** Every rank 3 body belongs to a type, so a plain slime stays at rank 2. */
+function bodyFor({ rank: wanted, types: [strongest] }: SlimeLook) {
+  const rank = wanted === 3 && !strongest ? 2 : wanted;
+  const painting: SlimeBody =
+    rank === 3 && strongest
+      ? `body-3-${strongest}`
+      : `body-${rank === 1 ? 1 : 2}-${strongest ?? "plain"}`;
+  return { rank, painting, body: bodyOf(rank, painting) };
+}
+
+/** Low in the face, where the paintings have their mouths. */
+function mouthIn({ face }: Body): Point {
+  return [face.middle[0], face.middle[1] + face.height * 0.75];
+}
+
+export interface SlimeParts {
+  readonly mouth: Point;
+  readonly belly: Point;
+  /** The top of the skull, without a crown. */
+  readonly head: Point;
+}
+
+/** Where its parts are, measured from the feet of a slime at rest. */
+export function partsOf(look: SlimeLook, size: number): SlimeParts {
+  const { body } = bodyFor(look);
+  const scale = (body.size * size) / body.radius;
+  const fromFeet = ([x, y]: Point): Point => [
+    (x - body.middle[0]) * scale,
+    (y - body.ground) * scale,
+  ];
+  return {
+    mouth: fromFeet(mouthIn(body)),
+    belly: fromFeet(body.belly.middle),
+    head: fromFeet([body.middle[0], body.head]),
+  };
+}
+
+/** A wide open mouth over the painted one. */
+function drawMouth(context: Context, body: Body, open: number): void {
+  const { width, height } = body.face;
+  isolated(context, () => {
+    context.translate(...mouthIn(body));
+    context.beginPath();
+    context.ellipse(
+      0,
+      0,
+      width * (0.35 + 0.35 * open),
+      height * (0.1 + 1.1 * open),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    context.fillStyle = "#3a1030";
+    context.fill();
+    context.lineWidth = 9;
+    context.strokeStyle = "#241226";
+    context.stroke();
+    context.clip();
+    const tongue: Point = [0, height * (0.2 + 1.1 * open)];
+    fillCircle(context, tongue, width * 0.42, "#e8698a");
+  });
+}
+
 /**
  * Draws the hero with its feet on a point. The strongest type decides the body,
  * the second one covers it, and the third one adds a prop.
@@ -137,15 +200,11 @@ export function drawSlime(
   size: number,
   look: SlimeLook,
   time: number,
+  /** How far the mouth is open, from 0 to 1. At 0 it stays as painted. */
+  mouth = 0,
 ): void {
   const [strongest, second, third] = look.types;
-  // Every rank 3 body belongs to a type, so a plain slime stays at rank 2.
-  const rank = look.rank === 3 && !strongest ? 2 : look.rank;
-  const painting: SlimeBody =
-    rank === 3 && strongest
-      ? `body-3-${strongest}`
-      : `body-${rank === 1 ? 1 : 2}-${strongest ?? "plain"}`;
-  const body = bodyOf(rank, painting);
+  const { rank, painting, body } = bodyFor(look);
   const slime: Slime = { context, body, time };
   const scale = (body.size * size) / body.radius;
   const isStiff =
@@ -202,5 +261,6 @@ export function drawSlime(
     secondType?.inFront?.(slime);
     thirdType?.inFront?.(slime);
     if (halo) drawHalo(context, halo, "front");
+    if (mouth > 0) drawMouth(context, body, mouth);
   });
 }

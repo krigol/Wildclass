@@ -48,7 +48,7 @@ const build = (effects: object[], more?: object) =>
 /** A fight against an enemy that hits for 5 and has plenty of health. */
 function fightWith(...skills: Skill[]): Fight {
   return startFight(
-    { level: 1, health: 60, skills },
+    { level: 1, health: 60, skills, gear: [] },
     {
       name: "Dummy",
       health: 500,

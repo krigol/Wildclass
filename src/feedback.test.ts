@@ -5,6 +5,7 @@ import {
   MAX_URL_LENGTH,
   runReport,
 } from "./feedback";
+import type { Gear } from "./gear";
 import { startRun, startStopFight, travel } from "./run";
 
 const run = travel(
@@ -40,6 +41,24 @@ describe("the run report", () => {
     const won = { ...lost, fight: { ...fight, outcome: "won", health: 12 } };
     expect(runReport(won as FinishedRun)[0]).toBe(
       `Result: Won against ${fight.enemy.kind.name} with 12 health left`,
+    );
+  });
+
+  it("lists the gear after the skills", () => {
+    const gear: Gear[] = [
+      {
+        name: "Iron Tooth",
+        flavour: "It turns.",
+        types: ["frost"],
+        health: 6,
+        law: "spark",
+        effects: [],
+        byAi: true,
+      },
+    ];
+    const hero = { ...run.hero, gear };
+    expect(runReport({ ...lost, run: { ...run, hero } })).toContain(
+      "Gear: Iron Tooth (Frost, by AI): You have 1 more energy every turn. 6 more full health",
     );
   });
 

@@ -86,6 +86,7 @@ const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
   burn: 1.6,
   turn: 1.8,
   heal: 1.5,
+  start: 0.6, // Only gear waits for this, and it happens once in a fight.
 };
 
 /** How much more often a waiting effect happens if it lasts the whole fight. */

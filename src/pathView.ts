@@ -31,7 +31,7 @@ const PLACES: Readonly<Record<Stop["place"], string>> = {
 };
 const HINTS: readonly (readonly [Stop["place"], string])[] = [
   ["fight", "1 experience."],
-  ["elite", "a hard fight for 2 experience."],
+  ["elite", "a hard fight for 2 experience and gear."],
   ["event", "a surprise with a choice."],
   ["rest", "recover health or train a skill."],
 ];
@@ -219,7 +219,7 @@ export function pathView(
     create(
       "p",
       "energy",
-      `Level ${hero.level} · ${hero.health} of ${maxHealth(hero.level)} health · ${describeExperience(run)}`,
+      `Level ${hero.level} · ${hero.health} of ${maxHealth(hero)} health · ${describeExperience(run)}`,
     ),
     scroller,
     create(

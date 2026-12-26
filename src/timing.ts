@@ -14,12 +14,14 @@ export interface SkillTiming {
   readonly work?: ModelWork;
 }
 
-/** One skill the model was asked for. */
+/** One skill or piece of gear that the model was asked for. */
 export interface TimedSkill extends SkillTiming {
   /** The skill's name, or which choice it was for if the answer wasn't usable. */
   readonly name: string;
   /** The level the hero reached with this level-up. */
   readonly level: number;
+  /** Set for gear, which comes between level-ups. */
+  readonly isGear?: boolean;
   /** False if the answer couldn't be used, so the player got a hand-made skill. */
   readonly used: boolean;
   /** Why the answer couldn't be used. */
@@ -51,13 +53,18 @@ export function timingReport(skills: readonly TimedSkill[]): string[] {
   const times = skills.map(({ ms }) => ms);
   // The skills of one level-up are made one after the other.
   const waits = new Map<number, number>();
-  for (const { level, ms } of skills) {
+  for (const { level, ms, isGear } of skills) {
+    if (isGear) continue;
     waits.set(level, (waits.get(level) ?? 0) + ms);
   }
   const levelUps = [...waits.values()];
   return [
-    `AI time per skill: ${inSeconds(average(times))} on average, ${inSeconds(Math.max(...times))} at most.`,
-    `AI time per level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
+    `AI time per answer: ${inSeconds(average(times))} on average, ${inSeconds(Math.max(...times))} at most.`,
+    ...(levelUps.length > 0
+      ? [
+          `AI time per level-up: ${inSeconds(average(levelUps))} on average, ${inSeconds(Math.max(...levelUps))} at most.`,
+        ]
+      : []),
     ...skills.map(
       (skill) =>
         `AI time at level ${skill.level}, ${skill.name}: ${inSeconds(skill.ms)}${describeWork(skill)}${skill.used ? "" : `, but the answer wasn't usable${skill.problem ? `. ${skill.problem}` : ""}`}`,

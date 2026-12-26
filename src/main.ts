@@ -10,6 +10,8 @@ import { eventView } from "./eventView";
 import { feedbackUrl, runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
+import { type ForgedGear, forgeGear } from "./forge";
+import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
 import { ollamaModel, warmUp } from "./ollama";
 import { pathView } from "./pathView";
 import { restView, trainingView } from "./restView";
@@ -19,6 +21,7 @@ import {
   canLevelUp,
   canReplace,
   currentStop,
+  dropsGear,
   finishFight,
   levelUp,
   levelUpChoices,
@@ -29,10 +32,11 @@ import {
   STARTING_SKILLS,
   startRun,
   startStopFight,
+  swallow,
   train,
   travel,
 } from "./run";
-import { fightLine, levelUpLine, stopLine } from "./runLog";
+import { fightLine, gearLine, levelUpLine, stopLine } from "./runLog";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
@@ -130,7 +134,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `Choose your way through the forest, up to The Hollow Reeve. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
+      `Choose your way through the forest, up to The Hollow Reeve. On the way you swallow gear that makes you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
@@ -229,7 +233,9 @@ function showFight(run: Run, fight: Fight): void {
     }
     const finished = finishFight(run, fight);
     const left = { ...run, hero: { ...run.hero, health: fight.health } };
-    continueRun(finished, [...fight.log, ...whatChanged(left, finished)]);
+    const news = [...fight.log, ...whatChanged(left, finished)];
+    if (dropsGear(finished)) void showDrop(finished, fight, news);
+    else continueRun(finished, news);
     return;
   }
   if (aiReady) wakeAi();
@@ -246,6 +252,70 @@ function showFight(run: Run, fight: Fight): void {
       onUse: (index) => showFight(run, useSkill(fight, index)),
       onEndTurn: () => showFight(run, endTurn(fight)),
     }),
+  );
+}
+
+/** Remembers how long the AI took for each piece, for the report. */
+function timeGear(forged: readonly ForgedGear[], level: number): void {
+  for (const { gear, timing, problem } of forged) {
+    if (!timing) continue;
+    timedSkills.push({
+      ...timing,
+      name: gear.byAi ? gear.name : "Gear",
+      level,
+      isGear: true,
+      used: gear.byAi === true,
+      ...(problem ? { problem } : {}),
+    });
+  }
+}
+
+/** The beaten enemy leaves two pieces of gear, and the slime eats one. */
+async function showDrop(
+  run: Run,
+  fight: Fight,
+  news: readonly string[],
+): Promise<void> {
+  const stop = currentStop(run);
+  if (!stop || !("enemy" in stop)) return;
+  const { hero } = run;
+  const { name } = fight.enemy.kind;
+  showLog(news);
+  show(
+    dropTitle(name),
+    create(
+      "p",
+      "",
+      aiReady
+        ? "The AI looks at how you fought, and makes something out of the remains…"
+        : "Something in the remains still glows…",
+    ),
+  );
+  const forged = await forgeGear(
+    {
+      enemy: stop.enemy,
+      enemyName: name,
+      skills: hero.skills,
+      gear: hero.gear,
+      level: hero.level,
+      lastFight: story.at(-1) ?? "",
+    },
+    aiReady ? ollamaModel : null,
+    Math.random,
+  );
+  timeGear(forged, hero.level);
+  show(
+    ...dropView(name, hero.level, forged, (gear) => {
+      story.push(gearLine(forged, gear, hero.level));
+      showLog([]);
+      const after = swallow(run, gear);
+      show(
+        ...eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
+          continueRun(after, news),
+        ),
+      );
+    }),
+    ...gearRow(hero.gear, hero.level),
   );
 }
 
@@ -285,6 +355,7 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
             {
               wish,
               skills: run.hero.skills,
+              gear: run.hero.gear,
               level,
               ...(lastFight ? { lastFight } : {}),
             },
@@ -307,7 +378,8 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
       })
     : create("p", "", "Connect the AI to make a wish at your next level-up.");
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
-  const showAll = (): void => show(title, wishes, area);
+  const showAll = (): void =>
+    show(title, ...gearRow(run.hero.gear, level), wishes, area);
   showAll();
   choices = await levelUpChoices(
     run,
@@ -456,6 +528,16 @@ function showEnd(run: Run, fight: Fight): void {
       "cards",
       ...hero.skills.map((skill) => skillCard(skill, hero.level)),
     ),
+    ...(hero.gear.length > 0
+      ? [
+          create("h2", "", "What your slime swallowed"),
+          create(
+            "div",
+            "cards",
+            ...hero.gear.map((piece) => gearCard(piece, hero.level)),
+          ),
+        ]
+      : []),
   );
 }
 

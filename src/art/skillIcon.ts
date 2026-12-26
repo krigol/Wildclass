@@ -34,7 +34,8 @@ const PAINTINGS: Readonly<
 /** Draws one type's sign around a point. 0 degrees is upright. */
 type DrawSign = (at: Point, size: number, degrees?: number) => void;
 
-function drawSign(
+/** Draws one type's sign around a point. It needs the paintings to be loaded. */
+export function drawSign(
   context: Context,
   type: SpellClass,
   at: Point,

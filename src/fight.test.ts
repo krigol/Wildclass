@@ -5,7 +5,6 @@ import {
   canUse,
   endTurn,
   type Fight,
-  maxHealth,
   mixBonus,
   mixBonusType,
   nextMove,
@@ -13,6 +12,7 @@ import {
   startFight,
   useSkill,
 } from "./fight";
+import type { Gear } from "./gear";
 import type { Effect, EffectType, Skill } from "./skill";
 
 const dummy: EnemyKind = {
@@ -37,8 +37,12 @@ function special(effects: Effect[], rest: Partial<Skill> = {}): Skill {
 }
 
 /** The skills take the first places, and Guard comes last. */
-function fightWith(skills: Skill[], kind = dummy): Fight {
-  return startFight({ level: 1, health: maxHealth(1), skills }, kind);
+function fightWith(
+  skills: Skill[],
+  kind = dummy,
+  gear: readonly Gear[] = [],
+): Fight {
+  return startFight({ level: 1, health: 60, skills, gear }, kind);
 }
 
 function endTurns(fight: Fight, count: number): Fight {

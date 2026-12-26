@@ -92,6 +92,15 @@ main:has(.scene) #ai {
 .scene[hidden] {
   display: none;
 }
+.moment {
+  display: block;
+  width: 100%;
+  height: clamp(16rem, 100vh - 26rem, 32rem);
+  border-radius: 0.8rem;
+}
+.moment[hidden] {
+  display: none;
+}
 .sides,
 .cards {
   display: grid;
@@ -286,6 +295,52 @@ main:has(.scene) #ai {
 .slot.open .tap-hint {
   display: block;
   margin: 0;
+}
+.hero-state {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.gear-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.gear-slot {
+  position: relative;
+}
+.gear-piece {
+  display: block;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+}
+.gear-piece .gear-icon {
+  display: block;
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.gear-piece:focus-visible {
+  outline: 0.2rem solid #fff;
+}
+.gear > .gear-icon {
+  width: 6rem;
+  height: 6rem;
+  margin: 0.2rem auto 0.6rem;
+}
+.gear-slot > .gear {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 3;
+  width: 17rem;
+  box-sizing: border-box;
+  visibility: hidden;
+  box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.gear-slot:is(:hover, :focus-within) > .gear {
+  visibility: visible;
 }
 .turn {
   display: flex;

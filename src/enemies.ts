@@ -57,14 +57,17 @@ export const ENEMIES = {
       { name: "Demolish", damage: 27, shield: 0 },
     ],
   },
-  /** The boss. */
+  /**
+   * The boss. Gear makes heroes very strong on the way, so it is far above the
+   * other enemies: a Final verdict on low health has to be stopped or blocked.
+   */
   reeve: {
     name: "The Hollow Reeve",
-    health: 88,
+    health: 141,
     moves: [
-      { name: "Reaping cut", damage: 11, shield: 0 },
-      { name: "Bone ward", damage: 7, shield: 9 },
-      { name: "Final verdict", damage: 23, shield: 0 },
+      { name: "Reaping cut", damage: 23, shield: 0 },
+      { name: "Bone ward", damage: 15, shield: 14 },
+      { name: "Final verdict", damage: 48, shield: 0 },
     ],
   },
 } as const satisfies Readonly<Record<string, EnemyKind>>;
