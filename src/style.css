@@ -53,6 +53,33 @@ code {
 .panel h2 {
   margin: 0.4rem 0;
 }
+/* A fight needs the space, so that the scene and the skills fit on one screen. */
+main:has(.scene) :is(h1, #tagline) {
+  display: none;
+}
+#ai {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.6rem 1rem;
+}
+#ai p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+main:has(.scene) #ai {
+  margin: 0 0 0.7rem;
+}
+.scene {
+  display: block;
+  width: 100%;
+  height: clamp(11rem, 36vh, 30rem);
+  border-radius: 0.8rem;
+}
+.scene[hidden] {
+  display: none;
+}
 .sides,
 .cards {
   display: grid;
@@ -60,7 +87,14 @@ code {
   gap: 1rem;
 }
 .sides .panel {
-  margin: 0.5rem 0;
+  margin: 0.7rem 0 0;
+  padding: 0.3rem 1rem 0.6rem;
+}
+.sides :is(h2, p) {
+  margin: 0.2rem 0;
+}
+.sides h2 {
+  font-size: 1.2rem;
 }
 .health progress {
   display: block;

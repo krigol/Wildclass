@@ -1,4 +1,5 @@
 import "./style.css";
+import { createFightScene } from "./art/fightScene";
 import { mixDamage } from "./balance";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
@@ -32,6 +33,7 @@ import {
 } from "./run";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
+import { slimeLook } from "./slimeLook";
 import { stayAwake } from "./stayAwake";
 import { inSeconds, type TimedSkill, timingReport } from "./timing";
 
@@ -55,6 +57,8 @@ let aiReady = false;
 const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
+
+const scene = createFightScene();
 
 /**
  * Replaces the screen, and keeps the keyboard focus on the same control. If that
@@ -216,7 +220,16 @@ function showFight(run: Run, fight: Fight): void {
     return;
   }
   if (aiReady) wakeAi();
+  const stop = currentStop(run);
+  if (stop && "enemy" in stop) {
+    scene.update({
+      forest: stop.place === "fight" ? "twilight" : "dusk",
+      enemy: stop.enemy,
+      hero: slimeLook(run.hero, run.usage),
+    });
+  }
   show(
+    scene.element,
     ...fightView(fight, {
       onUse: (index) => showFight(run, useSkill(fight, index)),
       onEndTurn: () => showFight(run, endTurn(fight)),
