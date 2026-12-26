@@ -59,8 +59,8 @@ code {
 .panel h2 {
   margin: 0.4rem 0;
 }
-/* A fight and the map need the space, so that they fit on one screen. */
-main:has(.scene, .map) :is(h1, #tagline) {
+/* These pictures need the space, so that everything fits on one screen. */
+main:has(.scene, .map, .moment) :is(h1, #tagline) {
   display: none;
 }
 #ai {
@@ -97,6 +97,11 @@ main:has(.scene) #ai {
   width: 100%;
   height: clamp(16rem, 100vh - 26rem, 32rem);
   border-radius: 0.8rem;
+}
+/* It makes room for the choices, and the slime stays above them. */
+.moment.over {
+  height: 13rem;
+  transition: height 0.5s ease-in-out;
 }
 .moment[hidden] {
   display: none;
@@ -527,6 +532,9 @@ main:has(.scene) #ai {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .moment.over {
+    transition: none;
+  }
   .experience-steps .new,
   .stop:enabled .figure {
     animation: none;
