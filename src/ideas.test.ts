@@ -35,10 +35,10 @@ describe("pickIdea", () => {
     expect(pickIdea({ mix: ["fire"], known: all }, first)).toBeDefined();
   });
 
-  it("doesn't repeat the idea offered next to it, even if all are known", () => {
-    const [id = "", ...rest] = idsOf("fire");
-    const known = knowing(id, ...rest);
-    const offered = knowing(id);
+  it("doesn't repeat any idea offered next to it, even if all are known", () => {
+    const [id = "", second = "", ...rest] = idsOf("fire");
+    const known = knowing(id, second, ...rest);
+    const offered = knowing(id, second);
     const idea = pickIdea({ mix: ["fire"], known, offered }, first);
     expect(rest).toContain(idea?.id);
   });
