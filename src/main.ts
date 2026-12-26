@@ -216,7 +216,10 @@ function whatChanged(before: Run, after: Run): string[] {
   ];
 }
 
-/** Level-ups come first, then the path, which shows the experience just gained. */
+/**
+ * Level-ups come first, then the path. The path only shows the experience just
+ * gained when there was no level-up, because a level-up already celebrates it.
+ */
 function continueRun(run: Run, news: readonly string[], gained = 0): void {
   if (canLevelUp(run)) void showLevelUp(run, news);
   else showPath(run, news, gained);

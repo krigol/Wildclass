@@ -160,7 +160,8 @@ function heroOn(map: HTMLElement, run: Run, at: Point): void {
 
 /**
  * The whole map, with a button for every stop that the hero can reach now. Above
- * it is the way to the next level, with the experience that was just gained.
+ * it is the way to the next level, with the experience gained since the last stop
+ * if that brought no level-up.
  */
 export function pathView(
   run: Run,
