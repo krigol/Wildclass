@@ -1,14 +1,8 @@
 import { BASE_SKILLS } from "./baseSkills";
 import { CONCEPTS } from "./concepts";
-import { capitalise, describeSkill } from "./describe";
+import { capitalise, describeCooldown, describeSkill } from "./describe";
 import { create } from "./dom";
 import type { Skill, SpellClass } from "./skill";
-
-function describeCooldown({ cooldown, drawback }: Skill): string {
-  if (drawback === "once") return "once per fight";
-  if (cooldown === 0) return "no cooldown";
-  return `cooldown ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
-}
 
 /** Shows a skill with its strength at this level. Extra lines go at the bottom. */
 export function skillCard(

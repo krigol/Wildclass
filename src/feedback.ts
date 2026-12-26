@@ -1,7 +1,6 @@
-import { capitalise, describeSkill } from "./describe";
+import { capitalise, describeCooldown, describeSkill } from "./describe";
 import type { Fight } from "./fight";
 import type { Run } from "./run";
-import type { Skill } from "./skill";
 import type { TimedSkill } from "./timing";
 
 /** A Google Form in the owner's account. Players don't need an account for it. */
@@ -39,11 +38,9 @@ function describeAi({ aiReady, timedSkills }: FinishedRun): string {
 
 /** Plain lines about the run, for the form's last question. */
 export function runReport(finished: FinishedRun): string {
-  const { run, timedSkills, version } = finished;
+  const { run, version } = finished;
   const { hero, path, route } = run;
   const places = route.map(({ step, index }) => path[step]?.[index]?.place);
-  const isFromAi = (skill: Skill) =>
-    timedSkills.some(({ name, used }) => used && name === skill.name);
   return [
     `Result: ${describeResult(finished)}`,
     `Level: ${hero.level}`,
@@ -52,7 +49,9 @@ export function runReport(finished: FinishedRun): string {
     ...hero.skills.map((skill) => {
       const about = [
         skill.types.map(capitalise).join(" + "),
-        ...(isFromAi(skill) ? ["by AI"] : []),
+        `${skill.cost} energy`,
+        describeCooldown(skill),
+        ...(skill.byAi ? ["by AI"] : []),
         ...(skill.trained ? ["trained"] : []),
       ];
       return `Skill: ${skill.name} (${about.join(", ")}): ${describeSkill(skill, hero.level).join(". ")}`;

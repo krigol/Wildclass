@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { type FinishedRun, feedbackUrl, runReport } from "./feedback";
-import { MAX_SKILLS, startRun, startStopFight, travel } from "./run";
-import { MAX_FLAVOUR_LENGTH, MAX_NAME_LENGTH } from "./skill";
+import {
+  MAX_LEVEL,
+  MAX_SKILLS,
+  nextStops,
+  startRun,
+  startStopFight,
+  travel,
+} from "./run";
+import { MAX_EFFECTS, MAX_NAME_LENGTH, type Skill } from "./skill";
 
 const run = travel(
   startRun(["physical", "frost"], () => 0),
@@ -39,18 +46,25 @@ describe("the run report", () => {
   });
 
   it("marks trained skills and the ones the AI designed", () => {
-    const skills = [{ ...strike, trained: true }, iceSpike];
+    const skills = [
+      { ...strike, trained: true },
+      { ...iceSpike, byAi: true },
+    ];
     const report = runReport({
       ...lost,
       run: { ...run, hero: { ...run.hero, skills } },
       aiReady: true,
       timedSkills: [
-        { name: iceSpike.name, level: 2, ms: 2000, used: true },
+        { name: "Frozen Echo", level: 2, ms: 2000, used: true },
         { name: "Twist", level: 2, ms: 3000, used: false },
       ],
     });
-    expect(report).toContain(`${strike.name} (Physical, trained)`);
-    expect(report).toContain(`${iceSpike.name} (Frost, by AI)`);
+    expect(report).toContain(
+      `${strike.name} (Physical, 1 energy, no cooldown, trained)`,
+    );
+    expect(report).toContain(
+      `${iceSpike.name} (Frost, 1 energy, no cooldown, by AI)`,
+    );
     expect(report).toContain("AI: 1 of 2 answers were usable");
   });
 
@@ -70,20 +84,32 @@ describe("the feedback link", () => {
     expect(url.searchParams.get("entry.92291061")).toBe(runReport(odd));
   });
 
-  it("stays short enough to open with full skill slots", () => {
-    const skill = {
+  it("stays short enough to open after the longest run", () => {
+    const skill: Skill = {
       ...strike,
       name: "W".repeat(MAX_NAME_LENGTH),
-      flavour: "W".repeat(MAX_FLAVOUR_LENGTH),
-      effects: Array.from({ length: 3 }, () => ({
-        type: "summon" as const,
-        amount: 3,
-        when: "skill" as const,
-        boost: "burning" as const,
+      types: ["physical", "nature", "shadow"],
+      drawback: "health",
+      byAi: true,
+      trained: true,
+      effects: Array.from({ length: MAX_EFFECTS }, () => ({
+        type: "damage",
+        amount: 10,
+        when: "skill",
+        boost: "combo",
       })),
     };
+    let last = startRun(["physical", "frost"], () => 0);
+    while (last.route.length < last.path.length) {
+      last = travel(last, nextStops(last)[0]?.index ?? 0);
+    }
     const skills = Array.from({ length: MAX_SKILLS }, () => skill);
-    const long = { ...lost, run: { ...run, hero: { ...run.hero, skills } } };
-    expect(feedbackUrl(long).length).toBeLessThan(8000);
+    const long = {
+      ...lost,
+      run: { ...last, hero: { ...last.hero, level: MAX_LEVEL, skills } },
+      version: "a".repeat(40),
+    };
+    // The form was tried with 7,500 characters.
+    expect(feedbackUrl(long).length).toBeLessThan(7500);
   });
 });

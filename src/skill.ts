@@ -97,6 +97,8 @@ export interface Skill {
   readonly drawback?: Drawback;
   /** The id of the idea it is built on, if any. */
   readonly idea?: string;
+  /** Set if the AI designed it. */
+  readonly byAi?: boolean;
   /** Set once the player has trained it. effectsAt adds the extra strength. */
   readonly trained?: boolean;
   /** The strength at level 1. effectsAt gives the strength at other levels. */
