@@ -23,7 +23,11 @@ export function skillCard(
     "skill",
     create("h3", "", skill.name),
     create("p", "kind", `${types} · ${capitalise(skill.shape)}`),
-    create("p", "kind", `${skill.cost} energy · ${describeCooldown(skill)}`),
+    create(
+      "p",
+      "kind",
+      `${skill.cost} energy · ${describeCooldown(skill)}${skill.trained ? " · trained" : ""}`,
+    ),
     create(
       "ul",
       "",

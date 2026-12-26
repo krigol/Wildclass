@@ -170,7 +170,7 @@ describe("effects", () => {
 
 describe("how a fight goes", () => {
   it("follows the enemy's shown moves in order", () => {
-    const wolf = ENEMIES[0] as EnemyKind;
+    const wolf = ENEMIES.wolf;
     let fight = fightWith([], wolf);
     const shown = [0, 1, 2, 3].map(() => {
       const move = nextMove(fight);
@@ -207,7 +207,7 @@ describe("how a fight goes", () => {
   });
 
   it("can be won against the first enemy by attacking alone", () => {
-    let fight = fightWith([BASE_SKILLS.physical], ENEMIES[0]);
+    let fight = fightWith([BASE_SKILLS.physical], ENEMIES.wolf);
     while (fight.outcome === "fighting") {
       fight = canUse(fight, FIRST) ? useSkill(fight, FIRST) : endTurn(fight);
     }

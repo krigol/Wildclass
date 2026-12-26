@@ -22,6 +22,7 @@ export const BASE_POWER = 6;
 const DESIGNED_BONUS = 1.3;
 /** Extra strength for each level after the first. */
 const GROWTH_PER_LEVEL = 0.15;
+const TRAINED_POWER = 1.25;
 
 /** Extra damage for following a skill with one of another type. */
 const MIX_DAMAGE = 3;
@@ -133,6 +134,11 @@ export function scaled(amount: number, level: number): number {
   return Math.round(amount * (1 + GROWTH_PER_LEVEL * (level - 1)));
 }
 
+/** Whether training makes this effect stronger. */
+export function growsWithTraining({ type }: EffectPlan): boolean {
+  return !FIXED_EFFECTS.includes(type);
+}
+
 /** What an ally deals in its first attack. */
 export function allyDamage(level: number): number {
   return scaled(ALLY_DAMAGE, level);
@@ -153,10 +159,11 @@ export function drawbackHealth(
 }
 
 export function effectsAt(skill: Skill, level: number): readonly Effect[] {
+  const trained = skill.trained ? TRAINED_POWER : 1;
   return skill.effects.map((effect) =>
-    FIXED_EFFECTS.includes(effect.type)
-      ? effect
-      : { ...effect, amount: scaled(effect.amount, level) },
+    growsWithTraining(effect)
+      ? { ...effect, amount: scaled(effect.amount * trained, level) }
+      : effect,
   );
 }
 
