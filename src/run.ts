@@ -46,7 +46,7 @@ export interface Run {
 }
 
 export interface Choice {
-  readonly kind: Goal | "new";
+  readonly kind: Goal;
   readonly made: MadeSkill;
 }
 
@@ -225,76 +225,64 @@ function isSameMix(one: TypeMix, other: TypeMix): boolean {
   );
 }
 
-/** Strengthen and Twist are designed by the model. Something new is a base skill. */
+/**
+ * All three are designed by the model, one after the other, because each one
+ * should differ from the ones before.
+ */
 export async function levelUpChoices(
   { hero, usage }: Pick<Run, "hero" | "usage">,
   model: SkillModel | null,
   random: Random,
 ): Promise<Choice[]> {
   const types = levelUpTypes(usage, hero.skills, random);
-  // Only names from the same types. "Ice Spike" could lead a small model to
-  // add frost to a fire skill, even when told to avoid the name.
-  const namesWithin = (mix: TypeMix, skills: readonly Skill[]) =>
-    skills
-      .filter((skill) => skill.types.every((type) => mix.includes(type)))
-      .map((skill) => skill.name);
+  const choices: Choice[] = [];
+  const design = async (
+    goal: Goal,
+    mix: TypeMix,
+    focus: readonly SpellClass[],
+    differentFrom?: Skill,
+  ): Promise<Skill> => {
+    const offered = choices.map(({ made }) => made.skill);
+    const known = [...hero.skills, ...offered];
+    const idea = pickIdea({ mix, known: hero.skills, offered, focus }, random);
+    const made = await makeSkill(
+      {
+        goal,
+        direction: directionFor(mix, {
+          known: hero.skills,
+          idea,
+          cost: pickCost({ idea, skills: known }, random),
+          differentFrom,
+        }),
+        // Only names from the same types. "Ice Spike" could lead a small model to
+        // add frost to a fire skill, even when told to avoid the name.
+        avoidNames: known
+          .filter((skill) => skill.types.every((type) => mix.includes(type)))
+          .map((skill) => skill.name),
+      },
+      model,
+    );
+    choices.push({ kind: goal, made });
+    return made.skill;
+  };
 
+  const { strengthen, twist, somethingNew } = types;
   // Without rare types, each choice takes its idea from the type it leads with.
   // Two ideas from the same type would leave no twist.
-  const sameMix = isSameMix(types.twist, types.strengthen);
-  const strengthenIdea = pickIdea(
-    {
-      mix: types.strengthen,
-      known: hero.skills,
-      focus: sameMix ? [types.strengthen[0]] : [],
-    },
-    random,
+  const sameMix = isSameMix(twist, strengthen);
+  const first = await design(
+    "strengthen",
+    strengthen,
+    sameMix ? [strengthen[0]] : [],
   );
-  const strengthen = await makeSkill(
-    {
-      goal: "strengthen",
-      direction: directionFor(types.strengthen, {
-        known: hero.skills,
-        idea: strengthenIdea,
-        cost: pickCost({ idea: strengthenIdea, skills: hero.skills }, random),
-      }),
-      avoidNames: namesWithin(types.strengthen, hero.skills),
-    },
-    model,
-  );
-  const known = [...hero.skills, strengthen.skill];
-  const twistIdea = pickIdea(
-    {
-      mix: types.twist,
-      known: hero.skills,
-      offered: strengthen.skill,
-      // The rare types should change how the skill works, not only its colour.
-      focus: sameMix
-        ? [types.twist[0]]
-        : types.twist.filter((type) => !types.strengthen.includes(type)),
-    },
-    random,
-  );
-  const twist = await makeSkill(
-    {
-      goal: "twist",
-      direction: directionFor(types.twist, {
-        known: hero.skills,
-        idea: twistIdea,
-        cost: pickCost({ idea: twistIdea, skills: known }, random),
-        differentFrom: sameMix ? strengthen.skill : undefined,
-      }),
-      avoidNames: namesWithin(types.twist, known),
-    },
-    model,
-  );
-  const choices: Choice[] = [
-    { kind: "strengthen", made: strengthen },
-    { kind: "twist", made: twist },
-  ];
-  if (types.somethingNew) {
-    const skill = BASE_SKILLS[types.somethingNew];
-    choices.push({ kind: "new", made: { skill, source: "handmade" } });
+  if (sameMix) {
+    await design("twist", twist, [twist[0]], first);
+  } else {
+    // The rare types should change how the skill works, not only its colour.
+    const rare = twist.filter((type) => !strengthen.includes(type));
+    await design("twist", twist, rare);
   }
+  // The new type has to show how it plays, so the idea comes from it.
+  if (somethingNew) await design("new", somethingNew, [somethingNew[0]]);
   return choices;
 }

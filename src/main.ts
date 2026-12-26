@@ -47,7 +47,7 @@ const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
 const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Built on what you use most.",
   twist: "Your style, taken somewhere unexpected.",
-  new: "A simple skill of a type you don't have yet.",
+  new: "A type you don't have yet, mixed with your favourite.",
 };
 
 const connectButton = byId("connect", HTMLButtonElement);
@@ -329,8 +329,7 @@ function showReplace(
   );
 }
 
-function describeOrigin({ kind, made }: Choice): string {
-  if (kind === "new") return "Base skill.";
+function describeOrigin({ made }: Choice): string {
   if (made.source === "handmade") return "Hand-made skill.";
   const time = made.timing ? ` in ${inSeconds(made.timing.ms)}` : "";
   return `Designed by AI on this computer${time}.`;

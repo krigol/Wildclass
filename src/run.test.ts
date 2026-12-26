@@ -214,7 +214,7 @@ describe("level-up choices", () => {
     const [strengthen, twist, fresh] = choices.map(({ made }) => made.skill);
     expect(strengthen?.types).toEqual(["physical"]);
     expect(twist?.types).toEqual(["physical", "frost"]);
-    expect(fresh).toBe(BASE_SKILLS.fire);
+    expect(fresh?.types).toEqual(["fire", "physical"]);
   });
 
   it("makes Twist a different skill when it keeps the same types", async () => {
@@ -247,6 +247,18 @@ describe("level-up choices", () => {
       );
       expect(ideas).toEqual(skills.map(({ types }) => [types[0]]));
       expect(skills[0]?.types[0]).not.toBe(skills[1]?.types[0]);
+    }
+  });
+
+  it("takes the third idea from the new type", async () => {
+    for (let roll = 0; roll < 1; roll += 0.05) {
+      // The same roll for every pick would match the type and the idea by chance.
+      let calls = 0;
+      const random = () => (calls++ % 2 === 0 ? roll : 0.99 - roll);
+      const choices = await levelUpChoices(onlyStrikes, null, random);
+      const { types, idea } = choices[2]?.made.skill ?? {};
+      expect(types?.[1]).toBe("physical");
+      expect(IDEAS.find(({ id }) => id === idea)?.types).toContain(types?.[0]);
     }
   });
 
@@ -298,10 +310,11 @@ describe("level-up choices", () => {
     expect(requests.map(({ direction }) => direction.drawbacks)).toEqual([
       ["once"],
       ["once"],
+      ["once"],
     ]);
   });
 
-  it("asks the model only for Strengthen and Twist", async () => {
+  it("asks the model for every choice", async () => {
     const requests: SkillRequest[] = [];
     const model: SkillModel = {
       propose: async (request) => {
@@ -313,9 +326,11 @@ describe("level-up choices", () => {
     expect(requests.map((request) => request.goal)).toEqual([
       "strengthen",
       "twist",
+      "new",
     ]);
     // Frost was never used, so its name must not reach the model.
     expect(requests[0]?.avoidNames).toEqual(["Strike"]);
     expect(requests[1]?.avoidNames).toHaveLength(2);
+    expect(requests[2]?.avoidNames).toHaveLength(3);
   });
 });

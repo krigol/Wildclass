@@ -74,9 +74,30 @@ describe("Something new", () => {
     for (const random of [lowest, highest]) {
       const { somethingNew } = levelUpTypes(usage, skills, random);
       expect(["frost", "storm", "nature", "shadow", "holy"]).toContain(
-        somethingNew,
+        somethingNew?.[0],
       );
     }
+  });
+
+  it("mixes the new type with the most used one, and leads with it", () => {
+    const skills = [BASE_SKILLS.physical, BASE_SKILLS.fire];
+    const usage = usageOf({ physical: 3, fire: 8 });
+    const { somethingNew } = levelUpTypes(usage, skills, lowest);
+    expect(somethingNew).toEqual(["frost", "fire"]);
+  });
+
+  it("never mixes a type with itself, even if its skills were all forgotten", () => {
+    const { physical, fire: _, ...others } = BASE_SKILLS;
+    const skills = [physical, ...Object.values(others)];
+    const forgotten = usageOf({ fire: 8, physical: 3 });
+    expect(levelUpTypes(forgotten, skills, lowest).somethingNew).toEqual([
+      "fire",
+      "physical",
+    ]);
+    const onlyFire = usageOf({ fire: 8 });
+    expect(levelUpTypes(onlyFire, skills, lowest).somethingNew).toEqual([
+      "fire",
+    ]);
   });
 
   it("is missing once every type is known", () => {

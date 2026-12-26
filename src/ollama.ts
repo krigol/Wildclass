@@ -72,6 +72,7 @@ const GOALS: Readonly<Record<Goal, string>> = {
   strengthen: "Design one new skill that strengthens how this player fights.",
   twist:
     "Design one new skill that takes how this player fights in a surprising direction.",
+  new: "Design one new skill that adds a new kind of power to how this player fights.",
 };
 
 const THEMES: Readonly<Record<SpellClass, string>> = {

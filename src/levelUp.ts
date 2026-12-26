@@ -17,8 +17,8 @@ export interface LevelUpTypes {
    * second type first.
    */
   readonly twist: TypeMix;
-  /** A type the hero has no skill for, if any is left. */
-  readonly somethingNew: SpellClass | undefined;
+  /** A type the hero has no skill for, if any is left, then the most used type. */
+  readonly somethingNew: TypeMix | undefined;
 }
 
 /** Returns a number from 0 up to, but not including, 1, like Math.random. */
@@ -77,9 +77,14 @@ export function levelUpTypes(
       : [...mix.slice(1), ...mix.slice(0, 1)];
   const known = new Set(skills.flatMap((skill) => skill.types));
   const unknown = SPELL_CLASSES.filter((type) => !known.has(type));
+  const [fresh] = pickSome(unknown, 1, random);
   return {
     strengthen: asMix(mix),
     twist: asMix(twist),
-    somethingNew: pickSome(unknown, 1, random)[0],
+    // The favourite can be a type whose skills are all forgotten by now.
+    somethingNew: fresh && [
+      fresh,
+      ...used.filter((type) => type !== fresh).slice(0, 1),
+    ],
   };
 }

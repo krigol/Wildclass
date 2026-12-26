@@ -281,8 +281,8 @@ interface IdeaRequest {
   readonly mix: TypeMix;
   /** The hero's skills. */
   readonly known: readonly Skill[];
-  /** The other choice. It isn't offered twice, and the hero may not take it. */
-  readonly offered?: Skill;
+  /** The choices so far. No idea is offered twice, and the hero may not take them. */
+  readonly offered?: readonly Skill[];
   /** Types that the idea should come from, if possible. */
   readonly focus?: readonly SpellClass[];
 }
@@ -308,7 +308,7 @@ function setsUp(
 
 /** Returns nothing for types that have no ideas yet. */
 export function pickIdea(
-  { mix, known, offered, focus = [] }: IdeaRequest,
+  { mix, known, offered = [], focus = [] }: IdeaRequest,
   random: Random,
 ): Idea | undefined {
   const fitting = IDEAS.filter(
@@ -316,7 +316,9 @@ export function pickIdea(
       types.every((type) => mix.includes(type)) &&
       (!needs || known.some((skill) => setsUp(skill, needs, minCost))),
   );
-  const others = fitting.filter(({ id }) => offered?.idea !== id);
+  const others = fitting.filter(
+    ({ id }) => !offered.some((skill) => skill.idea === id),
+  );
   const fresh = others.filter(
     ({ id }) => !known.some((skill) => skill.idea === id),
   );
