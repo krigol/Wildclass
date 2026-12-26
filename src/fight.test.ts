@@ -224,6 +224,15 @@ describe("effects that wait", () => {
     expect(endTurns(fight, 3).enemy.health).toBe(90);
   });
 
+  it("answers a hit even when the shield blocks all of it", () => {
+    const wall = special([
+      { type: "shield", amount: 50 },
+      { type: "empower", amount: 10, when: "hit" },
+    ]);
+    const next = endTurn(useSkill(fightWith([wall]), FIRST));
+    expect(next).toMatchObject({ health: maxHealth(1), empower: 10 });
+  });
+
   it("starts over when used again, instead of stacking", () => {
     const thorns = special([{ type: "damage", amount: 5, when: "hit" }]);
     const twice = useSkill(useSkill(fightWith([thorns]), FIRST), FIRST);

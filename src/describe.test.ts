@@ -34,6 +34,13 @@ it("shows amounts before and after training, and leaves the price alone", () => 
   ]);
 });
 
+it("says that blocked hits count as hits", () => {
+  const effects: Effect[] = [{ type: "empower", amount: 10, when: "hit" }];
+  expect(describeSkill({ ...skill, effects }, 1).at(-1)).toBe(
+    "For 2 turns, each time the enemy hits, even if you block it: add 10 damage to your next attack",
+  );
+});
+
 it("shows one number when training doesn't change it", () => {
   const effects: Effect[] = [
     { type: "damage", amount: 4 },

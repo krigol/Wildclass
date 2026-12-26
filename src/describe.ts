@@ -33,7 +33,7 @@ function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
     case "thaw":
       return "When the enemy next thaws: ";
     case "hit":
-      return `For ${TRIGGER_TURNS} turns, each time the enemy hits: `;
+      return `For ${TRIGGER_TURNS} turns, each time the enemy hits, even if you block it: `;
     case "skill":
       return `For ${TRIGGER_TURNS} turns, each time you use another ${types.map(capitalise).join(" or ")} skill: `;
     case "block":
