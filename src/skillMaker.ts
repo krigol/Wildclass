@@ -3,7 +3,7 @@ import { handmadeSkill } from "./handmade";
 import { buildSkill, InvalidSkillError, type Skill } from "./skill";
 import type { ModelWork, SkillTiming } from "./timing";
 
-export type Goal = "strengthen" | "twist";
+export type Goal = "strengthen" | "twist" | "new";
 
 export interface SkillRequest {
   readonly goal: Goal;

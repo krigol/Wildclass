@@ -38,7 +38,7 @@ describe("pickIdea", () => {
   it("doesn't repeat the idea offered next to it, even if all are known", () => {
     const [id = "", ...rest] = idsOf("fire");
     const known = knowing(id, ...rest);
-    const [offered] = knowing(id);
+    const offered = knowing(id);
     const idea = pickIdea({ mix: ["fire"], known, offered }, first);
     expect(rest).toContain(idea?.id);
   });
@@ -57,7 +57,7 @@ describe("pickIdea", () => {
       ...BASE_SKILLS.frost,
       effects: [{ type: "freeze", amount: 1 }],
     };
-    const offer = { mix, known: others, offered: freezing };
+    const offer = { mix, known: others, offered: [freezing] };
     expect(pickIdea(offer, first)?.id).not.toBe("shatter");
     const known = [...others, freezing];
     expect(pickIdea({ mix, known }, first)?.id).toBe("shatter");
