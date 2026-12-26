@@ -67,6 +67,10 @@ const ENEMY_PLANS: Readonly<Record<EnemyId, EnemyPlan>> = {
   sentinel: { height: 0.58, feet: 0.996 },
   witch: { height: 0.56, feet: 0.937 },
   ogre: { height: 0.74, feet: 0.996 },
+  toad: { height: 0.5, feet: 0.996 },
+  bat: { height: 0.5, feet: 1.15 },
+  boar: { height: 0.52, feet: 0.996 },
+  tree: { height: 0.78, feet: 0.996 },
   reeve: { height: 0.83, feet: 0.997 },
 };
 
