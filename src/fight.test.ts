@@ -629,9 +629,9 @@ describe("mixing types", () => {
 
   it.each<[string, Effect["type"][], string]>([
     ["damage", ["damage"], "damage"],
-    ["burn", ["burn"], "damage"],
-    ["drain", ["drain"], "damage"],
-    ["detonate", ["detonate"], "damage"],
+    ["burn before healing", ["heal", "burn"], "damage"],
+    ["drain before healing", ["heal", "drain"], "damage"],
+    ["detonate before shield", ["shield", "detonate"], "damage"],
     ["damage before healing", ["heal", "damage"], "damage"],
     ["healing before shield", ["shield", "heal"], "heal"],
     ["shield before the rest", ["empower", "shield"], "shield"],
