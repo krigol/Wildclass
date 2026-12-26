@@ -1,7 +1,7 @@
 import { button, create } from "./dom";
 import { type Hero, maxHealth } from "./fight";
 import { canTrain, REST_RECOVERY } from "./run";
-import { skillCard } from "./skillCard";
+import { skillCard, trainingCard } from "./skillCard";
 
 export function restView(
   hero: Hero,
@@ -64,12 +64,11 @@ export function trainingView(
     }
     const pick = button("Train this skill", () => actions.onTrain(index));
     pick.ariaLabel = `Train ${skill.name}`;
-    // The card shows what the skill will do, so the choice is easy to compare.
-    return skillCard({ ...skill, trained: true }, level, pick);
+    return trainingCard(skill, level, pick);
   });
   return [
     create("h2", "", "Train a skill"),
-    create("p", "", "Each card shows the skill as it will be after training."),
+    create("p", "", "Each card shows its numbers before and after training."),
     create("div", "cards", ...cards),
     create("div", "actions", button(actions.skipLabel, actions.onSkip)),
   ];

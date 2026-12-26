@@ -43,27 +43,29 @@ function describeTrigger(when: Trigger, types: readonly SpellClass[]): string {
   }
 }
 
+/** `shown` is the amount as the player reads it. */
 function describeResult(
   { type, amount, boost }: Effect,
   level: number,
+  shown: string,
 ): string {
   const turns = amount === 1 ? "turn" : "turns";
   const extra = boost ? BOOST_TEXT[boost] : "";
   switch (type) {
     case "damage":
-      return `deal ${amount} damage${extra}`;
+      return `deal ${shown} damage${extra}`;
     case "burn":
-      return `burn for ${amount} damage a turn, for ${BURN_TURNS} turns`;
+      return `burn for ${shown} damage a turn, for ${BURN_TURNS} turns`;
     case "freeze":
       return "freeze the enemy, so it skips its next move";
     case "shield":
-      return `gain ${amount} shield until your next turn`;
+      return `gain ${shown} shield until your next turn`;
     case "heal":
-      return `heal ${amount} health${extra}`;
+      return `heal ${shown} health${extra}`;
     case "weaken":
-      return `each enemy hit deals ${amount} less damage for ${WEAKEN_TURNS} turns`;
+      return `each enemy hit deals ${shown} less damage for ${WEAKEN_TURNS} turns`;
     case "empower":
-      return `add ${amount} damage to your next attack`;
+      return `add ${shown} damage to your next attack`;
     case "summon":
       return `summon an ally that deals ${allyDamage(level)} damage a turn, for ${amount} ${turns}${extra}`;
     case "detonate":
@@ -71,11 +73,11 @@ function describeResult(
     case "echo":
       return "repeat the last skill you used this turn, for free, except effects that wait";
     case "energy":
-      return `gain ${amount} energy`;
+      return `gain ${shown} energy`;
     case "drain":
-      return `deal ${amount} damage and heal by the health the enemy loses`;
+      return `deal ${shown} damage and heal by the health the enemy loses`;
     case "momentum":
-      return `your attacks deal ${amount} more damage until you go a turn without attacking`;
+      return `your attacks deal ${shown} more damage until you go a turn without attacking`;
     case "curse":
       return amount === 1
         ? "the enemy's next attack hurts the enemy just as much"
@@ -89,9 +91,10 @@ export function describeEffect(
   effect: Effect,
   types: readonly SpellClass[],
   level: number,
+  shown = `${effect.amount}`,
 ): string {
   const trigger = effect.when ? describeTrigger(effect.when, types) : "";
-  return capitalise(trigger + describeResult(effect, level));
+  return capitalise(trigger + describeResult(effect, level, shown));
 }
 
 export function describeCooldown({ cooldown, drawback }: Skill): string {
@@ -102,9 +105,26 @@ export function describeCooldown({ cooldown, drawback }: Skill): string {
 
 /** Everything the skill does at this level, one line each. */
 export function describeSkill(skill: Skill, level: number): string[] {
+  return describeAmounts(skill, level, ({ amount }) => `${amount}`);
+}
+
+/** Like `describeSkill`, but shows each amount before and after training. */
+export function describeTraining(skill: Skill, level: number): string[] {
+  const trained = effectsAt({ ...skill, trained: true }, level);
+  return describeAmounts(skill, level, ({ amount }, index) => {
+    const after = trained[index]?.amount ?? amount;
+    return after === amount ? `${amount}` : `${amount} → ${after}`;
+  });
+}
+
+function describeAmounts(
+  skill: Skill,
+  level: number,
+  show: (effect: Effect, index: number) => string,
+): string[] {
   const { drawback, types } = skill;
-  const lines = effectsAt(skill, level).map((effect) =>
-    describeEffect(effect, types, level),
+  const lines = effectsAt(skill, level).map((effect, index) =>
+    describeEffect(effect, types, level, show(effect, index)),
   );
   if (drawback === "health") {
     lines.unshift(`Lose ${drawbackHealth(skill, level)} health`);
