@@ -1,4 +1,4 @@
-import { capitalise } from "./describe";
+import { capitalise, describeSkill } from "./describe";
 import type { Fight } from "./fight";
 import { type Choice, currentStop, type Run } from "./run";
 import type { Skill } from "./skill";
@@ -36,14 +36,21 @@ function describeOffer({ kind, made: { skill } }: Choice): string {
   return `${kind} ${skill.name} (${types}${skill.byAi ? ", by AI" : ""})`;
 }
 
+/** Wishes show whether the AI understood what the player wanted. */
+function describeWish(skill: Skill): string {
+  const types = skill.types.map(capitalise).join("/");
+  return `. Wished "${skill.wish}", got ${skill.name} (${types}): ${describeSkill(skill, 1).join(". ")}`;
+}
+
 /** What was offered matters as much as what was taken. */
 export function levelUpLine(
   level: number,
   choices: readonly Choice[],
   taken?: Skill,
   forgotten?: Skill,
+  wished: readonly Skill[] = [],
 ): string {
   const result = taken ? `took ${taken.name}` : "took nothing";
   const swap = forgotten ? `, forgot ${forgotten.name}` : "";
-  return `Level ${level}: ${result}${swap}. Offered ${choices.map(describeOffer).join(", ")}`;
+  return `Level ${level}: ${result}${swap}. Offered ${choices.map(describeOffer).join(", ")}${wished.map(describeWish).join("")}`;
 }

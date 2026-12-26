@@ -58,6 +58,9 @@ function cardWith(
       ...lines.map((line) => create("li", "", ...[line].flat())),
     ),
     create("p", "flavour", skill.flavour),
+    ...(skill.wish
+      ? [create("p", "flavour", `Your wish: “${skill.wish}”`)]
+      : []),
     ...extra,
   );
   if (main) card.dataset.class = main;

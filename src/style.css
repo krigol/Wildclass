@@ -125,6 +125,21 @@ main:has(.scene) #ai {
 .origin {
   opacity: 0.85;
 }
+.wish form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.wish input {
+  flex: 1 1 20rem;
+  padding: 0.6rem 0.8rem;
+  border: 0.15rem solid #a89f86;
+  border-radius: 0.6rem;
+  background: #f6f1e3;
+  color: #14172a;
+  font: inherit;
+}
 .choice {
   display: flex;
   flex-direction: column;

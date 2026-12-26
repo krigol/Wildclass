@@ -38,6 +38,8 @@ import { skillCard, typeCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
 import { stayAwake } from "./stayAwake";
 import { inSeconds, type TimedSkill } from "./timing";
+import { grantWish } from "./wish";
+import { wishPanel } from "./wishView";
 
 const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
   strengthen: "Strengthen",
@@ -254,8 +256,56 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
   const status = aiReady
     ? "The AI is designing your choices…"
     : "Preparing your choices…";
-  show(title, create("p", "", status));
-  const choices = await levelUpChoices(
+  const wished: Skill[] = [];
+  let choices: readonly Choice[] = [];
+  const finish = (skill?: Skill, replaced?: number): void => {
+    const forgotten =
+      replaced === undefined ? undefined : run.hero.skills[replaced];
+    story.push(levelUpLine(level, choices, skill, forgotten, wished));
+    continueRun(levelUp(run, skill, replaced), []);
+  };
+  const isFull = run.hero.skills.length >= MAX_SKILLS;
+  const area = create("div", "", create("p", "", status));
+  const choose = (skill: Skill): void => {
+    if (isFull) showReplace(run, skill, finish, showAll);
+    else finish(skill);
+  };
+  let offersReady = (): void => {};
+  const offers = new Promise<void>((resolve) => {
+    offersReady = resolve;
+  });
+  const lastFight = story.findLast((line) => /^\d+ (Fight|Elite)/.test(line));
+  const wishes = aiReady
+    ? wishPanel(level, {
+        onWish: async (wish) => {
+          await offers;
+          const result = await grantWish(
+            {
+              wish,
+              skills: run.hero.skills,
+              level,
+              ...(lastFight ? { lastFight } : {}),
+            },
+            ollamaModel,
+          );
+          const failed = "problem" in result;
+          if (!failed) wished.push(result.skill);
+          timedSkills.push({
+            ...result.timing,
+            name: failed ? `Wish "${wish}"` : result.skill.name,
+            level,
+            used: !failed,
+            ...(failed ? { problem: result.problem } : {}),
+          });
+          return result;
+        },
+        onChoose: choose,
+      })
+    : create("p", "", "Connect the AI to make a wish at your next level-up.");
+  // The screen stays while the offers arrive, so a wish can be typed meanwhile.
+  const showAll = (): void => show(title, wishes, area);
+  showAll();
+  choices = await levelUpChoices(
     run,
     aiReady ? ollamaModel : null,
     Math.random,
@@ -273,35 +323,20 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
       });
     }
   }
-  const finish = (skill?: Skill, replaced?: number): void => {
-    const forgotten =
-      replaced === undefined ? undefined : run.hero.skills[replaced];
-    story.push(levelUpLine(level, choices, skill, forgotten));
-    continueRun(levelUp(run, skill, replaced), []);
-  };
-  const isFull = run.hero.skills.length >= MAX_SKILLS;
-  const showChoices = (): void => {
-    const cards = choices.map((choice) =>
-      choiceCard(choice, level, (skill) => {
-        if (isFull) showReplace(run, skill, finish, showChoices);
-        else finish(skill);
-      }),
-    );
-    const keep = button("Keep your skills", () => finish());
-    show(
-      title,
-      create(
-        "p",
-        "",
-        isFull
-          ? `Choose one skill. You already know ${MAX_SKILLS}, so it replaces another one.`
-          : "Choose one skill.",
-      ),
-      create("div", "cards", ...cards),
-      ...(isFull ? [create("div", "actions", keep)] : []),
-    );
-  };
-  showChoices();
+  const cards = choices.map((choice) => choiceCard(choice, level, choose));
+  const keep = button("Keep your skills", () => finish());
+  area.replaceChildren(
+    create(
+      "p",
+      "",
+      isFull
+        ? `Or choose one of these. You already know ${MAX_SKILLS} skills, so a new one replaces another.`
+        : "Or choose one of these.",
+    ),
+    create("div", "cards", ...cards),
+    ...(isFull ? [create("div", "actions", keep)] : []),
+  );
+  offersReady();
 }
 
 /** Asks which skill makes room for the new one. */

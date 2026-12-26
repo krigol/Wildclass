@@ -32,6 +32,8 @@ import {
   text,
   wholeNumber,
 } from "./skill";
+import type { Proposal } from "./skillMaker";
+import type { ModelWork, SkillTiming } from "./timing";
 
 /**
  * A skill the player asks for in their own words. Unlike the other choices, code
@@ -335,8 +337,8 @@ interface Priced {
 
 /**
  * Finds the price of the wish. If it is too big for its cost, it gets a higher
- * cost, then works only once per fight, and only then loses its least important
- * effect. The player should get what they asked for, and pay for it.
+ * cost, then works only once per fight, then lasts a few turns instead of the whole
+ * fight, and only then loses its least important effect. The player should get what they asked for, and pay for it.
  */
 function price(
   wanted: readonly WeightedEffect[],
@@ -353,6 +355,10 @@ function price(
         if (!(error instanceof InvalidSkillError)) throw error;
       }
     }
+  }
+  if (wanted.some(({ lasts }) => lasts)) {
+    const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
+    return price(shorter, cost, drawback);
   }
   const least = Math.min(...wanted.map(({ weight }) => weight));
   const index = wanted.findLastIndex(({ weight }) => weight === least);
@@ -398,4 +404,48 @@ export function buildWish(
     byAi: true,
     effects,
   };
+}
+
+/** The only way a wish reaches an AI model. */
+export interface WishModel {
+  grant(request: WishRequest): Promise<Proposal>;
+}
+
+export interface GrantedWish {
+  readonly skill: Skill;
+  /** How the model understood the wish. It is only the model's own words. */
+  readonly plan: string;
+  readonly timing: SkillTiming;
+}
+
+export interface FailedWish {
+  readonly problem: string;
+  readonly timing: SkillTiming;
+}
+
+/** There is no hand-made wish, so a bad answer is reported instead of hidden. */
+export async function grantWish(
+  request: WishRequest,
+  model: WishModel,
+): Promise<GrantedWish | FailedWish> {
+  const start = performance.now();
+  let work: ModelWork | undefined;
+  const timing = (): SkillTiming => ({
+    ms: performance.now() - start,
+    ...(work ? { work } : {}),
+  });
+  try {
+    const proposal = await model.grant(request);
+    work = proposal.work;
+    const { answer } = proposal;
+    const skill = buildWish(answer, request);
+    const plan =
+      isRecord(answer) && typeof answer.plan === "string" ? answer.plan : "";
+    return { skill, plan: plan.trim(), timing: timing() };
+  } catch (error) {
+    return {
+      problem: error instanceof Error ? error.message : String(error),
+      timing: timing(),
+    };
+  }
 }
