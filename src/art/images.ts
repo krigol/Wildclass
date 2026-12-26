@@ -49,9 +49,18 @@ async function load(path: string, url: string): Promise<void> {
   images.set(path.replace("./images/", "").replace(".webp", ""), image);
 }
 
+let loading: Promise<unknown> | undefined;
+
 /** Loads every painting once. Call it before drawing anything. */
 export async function loadImages(): Promise<void> {
-  await Promise.all(Object.entries(urls).map(([path, url]) => load(path, url)));
+  loading ??= Promise.all(
+    Object.entries(urls).map(([path, url]) => load(path, url)),
+  ).catch((error: unknown) => {
+    // The next call tries again, because the network may be back by then.
+    loading = undefined;
+    throw error;
+  });
+  await loading;
 }
 
 export function imageOf(name: ImageName): HTMLImageElement {

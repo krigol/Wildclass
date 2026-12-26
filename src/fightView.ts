@@ -1,3 +1,4 @@
+import { skillIcon } from "./art/skillIcon";
 import { button, create } from "./dom";
 import {
   canUse,
@@ -8,6 +9,7 @@ import {
   mixBonus,
   nextMove,
 } from "./fight";
+import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
 
 interface FightActions {
@@ -90,25 +92,88 @@ function useLabel(fight: Fight, index: number): string {
   return bonus > 0 ? `Use, +${bonus} for mixing types` : "Use";
 }
 
+/** An icon that uses its skill. Pointing at it shows the skill's card. */
+function skillSlot(
+  fight: Fight,
+  index: number,
+  skill: Skill,
+  onUse: () => void,
+): HTMLElement {
+  const label = useLabel(fight, index);
+  const usable = canUse(fight, index);
+  const wait = fight.cooldowns[index] ?? 0;
+  const bonus = usable ? mixBonus(fight, skill) : 0;
+
+  const card = skillCard(
+    skill,
+    fight.level,
+    create("p", "use", label),
+    ...(usable ? [create("p", "tap-hint", "Tap again to use")] : []),
+  );
+  card.id = `skill-card-${index}`;
+
+  const icon = create(
+    "button",
+    "icon",
+    skillIcon(skill),
+    create("span", "cost", `${skill.cost}`),
+    ...(wait > 0
+      ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
+      : []),
+    ...(bonus > 0 ? [create("span", "bonus", `+${bonus}`)] : []),
+  );
+  icon.type = "button";
+  // A disabled button gets no focus, so the keyboard couldn't open its card.
+  icon.ariaDisabled = String(!usable);
+  icon.dataset.key = `use-${index}`;
+  icon.ariaLabel = `${label}: ${skill.name}`;
+  icon.setAttribute("aria-describedby", card.id);
+  const [main, accent = main] = skill.types;
+  if (main) icon.dataset.class = main;
+  if (accent) icon.dataset.accent = accent;
+
+  const slot = create(
+    "div",
+    "slot",
+    icon,
+    create("span", "name", skill.name),
+    card,
+  );
+  icon.addEventListener("click", (event) => {
+    // A finger can't point without tapping, so its first tap opens the card.
+    const isTouch =
+      event instanceof PointerEvent && event.pointerType === "touch";
+    if (isTouch && !slot.classList.contains("open")) {
+      slot.parentElement?.querySelector(".open")?.classList.remove("open");
+      slot.classList.add("open");
+    } else if (usable) {
+      onUse();
+    } else {
+      slot.classList.remove("open");
+    }
+  });
+  return slot;
+}
+
+/** The scene is between the numbers and the skills, so a card never hides numbers. */
 export function fightView(
   fight: Fight,
+  scene: HTMLElement,
   { onUse, onEndTurn }: FightActions,
 ): HTMLElement[] {
-  const cards = fight.skills.map((skill, index) => {
-    const use = button(
-      useLabel(fight, index),
-      () => onUse(index),
-      canUse(fight, index),
-    );
-    use.dataset.key = `use-${index}`;
-    use.ariaLabel = `${use.textContent}: ${skill.name}`;
-    return skillCard(skill, fight.level, use);
-  });
+  const slots = fight.skills.map((skill, index) =>
+    skillSlot(fight, index, skill, () => onUse(index)),
+  );
   const end = button("End turn", onEndTurn);
   end.dataset.key = "end-turn";
   return [
     create("div", "sides", heroPanel(fight), enemyPanel(fight)),
-    create("div", "actions", end, create("span", "", `Turn ${fight.turn}`)),
-    create("div", "cards", ...cards),
+    scene,
+    create(
+      "div",
+      "skill-bar",
+      create("div", "slots", ...slots),
+      create("div", "turn", end, create("span", "", `Turn ${fight.turn}`)),
+    ),
   ];
 }

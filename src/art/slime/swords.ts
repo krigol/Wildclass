@@ -12,7 +12,11 @@ import type { Slime } from "./parts";
 const OUTLINE = "#1b1f45";
 
 /** A sword standing on its guard, with the blade up. */
-function drawSword(context: Context, length: number, width: number): void {
+export function drawSword(
+  context: Context,
+  length: number,
+  width: number,
+): void {
   const tip = -length + width * 1.15;
   /** Points are given in blade widths from the middle, and as heights. */
   const shape = (color: string, points: readonly Point[]) => {

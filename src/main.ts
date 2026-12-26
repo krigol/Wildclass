@@ -77,9 +77,10 @@ function show(...content: HTMLElement[]): void {
   const same = key
     ? screen.querySelector<HTMLButtonElement>(`[data-key="${key}"]`)
     : null;
-  const next = same?.disabled
-    ? screen.querySelector<HTMLButtonElement>('[data-key="end-turn"]')
-    : same;
+  const next =
+    same?.disabled || same?.ariaDisabled === "true"
+      ? screen.querySelector<HTMLButtonElement>('[data-key="end-turn"]')
+      : same;
   if (next) {
     next.focus();
     return;
@@ -239,8 +240,7 @@ function showFight(run: Run, fight: Fight): void {
     });
   }
   show(
-    scene.element,
-    ...fightView(fight, {
+    ...fightView(fight, scene.element, {
       onUse: (index) => showFight(run, useSkill(fight, index)),
       onEndTurn: () => showFight(run, endTurn(fight)),
     }),
