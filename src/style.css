@@ -532,6 +532,9 @@ main:has(.scene) #ai {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .moment.over {
+    transition: none;
+  }
   .experience-steps .new,
   .stop:enabled .figure {
     animation: none;

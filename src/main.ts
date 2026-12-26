@@ -388,14 +388,25 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
       })
     : create("p", "", "Connect the AI to make a wish at your next level-up.");
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
-  const showAll = (): void =>
-    show(title, ...gearRow(run.hero.gear, level), wishes, area);
+  const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
+  // A picture that left the page stands still, so coming back needs a new one.
+  const showAll = (): void => {
+    const { element } = levelUpMoment(run.hero, run.usage);
+    element.classList.add("over");
+    element.click();
+    show(title, element, ...everything());
+  };
   // The slime has the screen to itself first, while the offers are being made.
   const { element: slime, finished } = levelUpMoment(run.hero, run.usage);
-  show(title, slime);
+  const skip = button("Skip", () => slime.click());
+  show(title, slime, create("div", "actions", skip));
   void finished.then(() => {
+    const hadFocus = document.activeElement === skip;
     slime.classList.add("over");
-    slime.after(...gearRow(run.hero.gear, level), wishes, area);
+    skip.parentElement?.replaceWith(...everything());
+    if (!hadFocus) return;
+    title.tabIndex = -1;
+    title.focus();
   });
   choices = await levelUpChoices(
     run,
