@@ -14,7 +14,7 @@ import {
   type Trophy,
 } from "./forge";
 import { type Gear, LAWS } from "./gear";
-import { type Skill, SPELL_CLASSES, TRIGGERS } from "./skill";
+import { EFFECTS, type Skill, SPELL_CLASSES, TRIGGERS } from "./skill";
 
 const freezing: Skill = {
   ...BASE_SKILLS.frost,
@@ -35,6 +35,7 @@ const first = () => 0;
 const open: GearRequest = {
   ...gearRequest(trophy, "fits", first),
   triggers: TRIGGERS.filter((when) => when !== "bloom"),
+  effects: EFFECTS,
 };
 const wild: GearRequest = { ...open, goal: "wild", laws: LAWS };
 
@@ -63,6 +64,17 @@ describe("gearRequest", () => {
   it("only waits for what the hero can do", () => {
     expect(everything(trophy)).not.toContain("thaw");
     expect(everything(trophy)).not.toContain("ally");
+  });
+
+  it("offers different effects each time, with some of the hero's own", () => {
+    const offers = [0, 0.5, 0.9].map(
+      (roll) => gearRequest(trophy, "fits", () => roll).effects,
+    );
+    for (const effects of offers) {
+      expect(new Set(effects).size).toBe(6);
+      expect(effects).toEqual(expect.arrayContaining(["damage", "burn"]));
+    }
+    expect(new Set(offers.map((effects) => effects.join())).size).toBe(3);
   });
 
   it("always offers something from the hero's own tricks", () => {

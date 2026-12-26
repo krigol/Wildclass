@@ -11,7 +11,6 @@ import {
   InvalidSkillError,
   isHonest,
   isRecord,
-  MAX_FLAVOUR_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WEIGHT,
   pick,
@@ -69,9 +68,17 @@ const LAW_PRICES: Readonly<Record<Law, number>> = {
 };
 const MAX_POWERS: Readonly<Record<GearGoal, number>> = { fits: 2, wild: 1 };
 const MAX_GEAR_TYPES = 2;
-/** Fewer options than there are, so that two runs don't find the same gear. */
+/**
+ * Fewer options than there are, so that two runs don't find the same gear. A small
+ * model shown everything picked the curse and the same boost half of the time.
+ */
 const OFFERED_TRIGGERS = 4;
+const OFFERED_EFFECTS = 6;
+const OFFERED_BOOSTS = 2;
 const OFFERED_LAWS = 3;
+/** Short, because the player waits for every word. */
+const MAX_PLAN_LENGTH = 100;
+const MAX_GEAR_FLAVOUR = 110;
 
 const REMAINS: Readonly<Record<EnemyId, string>> = {
   wolf: "a wolf grown through with thorns: fangs, thorny hide, a wild heart",
@@ -152,6 +159,7 @@ export interface GearRequest {
   /** What the model may choose from. */
   readonly types: readonly SpellClass[];
   readonly triggers: readonly Trigger[];
+  readonly effects: readonly EffectType[];
   readonly boosts: readonly (Boost | "none")[];
   /** Empty unless the piece bends a rule. */
   readonly laws: readonly Law[];
@@ -214,6 +222,24 @@ function pickTriggers(hero: Hero, random: Random): Trigger[] {
   return [...(special ? [special] : []), ...pickSome(others, count, random)];
 }
 
+function pickEffects({ skills }: Hero, random: Random): EffectType[] {
+  const all = Object.values(GEAR_EFFECTS).map(([type]): EffectType => type);
+  const isOwn = (type: EffectType) =>
+    skills.some(({ effects }) =>
+      effects.some((effect) => effect.type === type),
+    );
+  const own = pickSome(all.filter(isOwn), OFFERED_EFFECTS / 2, random);
+  const others = all.filter((type) => !own.includes(type));
+  return [...own, ...pickSome(others, OFFERED_EFFECTS - own.length, random)];
+}
+
+function pickBoosts(hero: Hero, random: Random): (Boost | "none")[] {
+  const possible = Object.values(GEAR_BOOSTS).flatMap(([boost]): Boost[] =>
+    boost !== "none" && canSetUp(hero, { ...ANY, boost }) ? [boost] : [],
+  );
+  return ["none", ...pickSome(possible, OFFERED_BOOSTS, random)];
+}
+
 export interface Trophy extends Hero {
   readonly enemy: EnemyId;
   readonly enemyName: string;
@@ -237,11 +263,8 @@ export function gearRequest(
       skills.some(({ types }) => types.includes(type)),
     ),
     triggers: pickTriggers(trophy, random),
-    boosts: Object.values(GEAR_BOOSTS)
-      .map(([boost]) => boost)
-      .filter(
-        (boost) => boost === "none" || canSetUp(trophy, { ...ANY, boost }),
-      ),
+    effects: pickEffects(trophy, random),
+    boosts: pickBoosts(trophy, random),
     laws,
     avoidNames: [...skills, ...gear, ...offered].map(({ name }) => name),
   };
@@ -251,13 +274,14 @@ export function gearSchema({
   goal,
   types,
   triggers,
+  effects,
   boosts,
   laws,
 }: GearRequest) {
   return {
     type: "object",
     properties: {
-      plan: { type: "string", maxLength: 200 },
+      plan: { type: "string", maxLength: MAX_PLAN_LENGTH },
       ...(goal === "wild"
         ? { rule: { enum: Object.keys(only(LAW_WORDS, laws)) } }
         : {}),
@@ -275,7 +299,7 @@ export function gearSchema({
           type: "object",
           properties: {
             when: { enum: Object.keys(only(GEAR_WHEN, triggers)) },
-            effect: { enum: Object.keys(GEAR_EFFECTS) },
+            effect: { enum: Object.keys(only(GEAR_EFFECTS, effects)) },
             boost: { enum: Object.keys(only(GEAR_BOOSTS, boosts)) },
             weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
           },
@@ -283,7 +307,7 @@ export function gearSchema({
         },
       },
       name: { type: "string", maxLength: MAX_NAME_LENGTH },
-      flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
+      flavour: { type: "string", maxLength: MAX_GEAR_FLAVOUR },
     },
     required: [
       "plan",
@@ -328,12 +352,12 @@ export function gearPrompt(request: GearRequest): string {
     "",
     ...meanings("when:", only(GEAR_WHEN, request.triggers)),
     "",
-    ...meanings("effect:", GEAR_EFFECTS),
+    ...meanings("effect:", only(GEAR_EFFECTS, request.effects)),
     "",
     ...meanings("boost:", only(GEAR_BOOSTS, request.boosts)),
     "",
     "Answer with JSON:",
-    "- plan: one short sentence on why this piece is great for this hero, naming one of the hero's skills.",
+    "- plan: at most 12 words on why this piece fits the hero's skills.",
     ...(isWild
       ? ["- rule: the one that changes the most for this hero's skills."]
       : []),
@@ -342,7 +366,7 @@ export function gearPrompt(request: GearRequest): string {
       ? "- powers: none, or one that works well with the rule. weight is always 1."
       : `- powers: one or ${MAX_POWERS.fits} that work well together. weight is 1 to ${MAX_WEIGHT} for its importance.`,
     `- name: an evocative name of 2 to 4 words for a thing taken from ${enemyName}, at most ${MAX_NAME_LENGTH} characters.`,
-    "- flavour: one short sentence, at most 15 words, on how the thing looks inside the slime. No numbers and no rules.",
+    "- flavour: one short sentence, at most 12 words, on how the thing looks inside the slime. Never say what it does.",
     `- The name must be clearly different from: ${request.avoidNames.join(", ")}.`,
   ].join("\n");
 }
@@ -371,7 +395,11 @@ function readPowers(value: unknown, request: GearRequest): WeightedEffect[] {
   }
   const powers = value.map((power: unknown): WeightedEffect => {
     if (!isRecord(power)) throw new InvalidSkillError("Invalid power");
-    const type = fromWord<EffectType>(GEAR_EFFECTS, power.effect, "effect");
+    const type = fromWord<EffectType>(
+      only(GEAR_EFFECTS, request.effects),
+      power.effect,
+      "effect",
+    );
     const boost = fromWord<Boost | "none">(
       only(GEAR_BOOSTS, request.boosts),
       power.boost,
@@ -387,7 +415,12 @@ function readPowers(value: unknown, request: GearRequest): WeightedEffect[] {
         type,
         weight: wholeNumber(power.weight, MAX_WEIGHT, "Power weight"),
         core: true,
-        ...(boost !== "none" && allowedBoost(type, boost) ? { boost } : {}),
+        ...(boost !== "none" &&
+        allowedBoost(type, boost) &&
+        // It would always be doubled, so it isn't a condition.
+        !(boost === "burning" && when === "burn")
+          ? { boost }
+          : {}),
       },
       gearTrigger(type, when),
     );
@@ -465,7 +498,7 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
   if (request.avoidNames.some(isTaken)) {
     throw new InvalidSkillError("The name is already taken");
   }
-  const flavour = readFlavour(proposal.flavour);
+  const flavour = readFlavour(proposal.flavour, MAX_GEAR_FLAVOUR);
   const piece = assemble({
     name,
     flavour,

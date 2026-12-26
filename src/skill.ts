@@ -179,14 +179,17 @@ const COMPLETE = /[.!?…]["'”’)]*$/;
  * Reads the flavour and makes it end as a whole sentence. A model that reaches the
  * length limit stops in the middle, sometimes with a letter from another language.
  */
-export function readFlavour(value: unknown): string {
-  const flavour = text(value, MAX_FLAVOUR_LENGTH, "Flavour");
+export function readFlavour(
+  value: unknown,
+  maxLength = MAX_FLAVOUR_LENGTH,
+): string {
+  const flavour = text(value, maxLength, "Flavour");
   const foreign = flavour.search(NOT_LATIN);
   const clean = (foreign < 0 ? flavour : flavour.slice(0, foreign)).trim();
   if (clean === "") throw new InvalidSkillError("Flavour isn't in English");
   if (COMPLETE.test(clean)) return clean;
   // text() may have shortened it by tidying spaces, so this looks at the original.
-  const isCut = foreign >= 0 || String(value).length >= MAX_FLAVOUR_LENGTH;
+  const isCut = foreign >= 0 || String(value).length >= maxLength;
   if (!isCut) return `${clean}.`;
   const [whole] = clean.match(/^.*[.!?;,]/) ?? [];
   return whole ? whole.replace(/[;,]$/, ".") : `${clean}…`;
