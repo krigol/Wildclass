@@ -142,6 +142,13 @@ main:has(.scene) #ai {
   background: #1d2440;
   color: #f6f1e3;
 }
+.change {
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: #1d2440;
+  color: #8ff0a0;
+  white-space: nowrap;
+}
 .option {
   display: flex;
   flex-direction: column;

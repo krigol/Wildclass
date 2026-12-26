@@ -1,6 +1,11 @@
 import { BASE_SKILLS } from "./baseSkills";
 import { CONCEPTS } from "./concepts";
-import { capitalise, describeCooldown, describeSkill } from "./describe";
+import {
+  capitalise,
+  describeCooldown,
+  describeSkill,
+  describeTraining,
+} from "./describe";
 import { create } from "./dom";
 import type { Skill, SpellClass } from "./skill";
 
@@ -9,6 +14,31 @@ export function skillCard(
   skill: Skill,
   level: number,
   ...extra: Node[]
+): HTMLElement {
+  const lines = describeSkill(skill, level);
+  return cardWith(skill, lines, extra);
+}
+
+/** Shows what training would change, such as "Deal 5 → 7 damage". */
+export function trainingCard(
+  skill: Skill,
+  level: number,
+  ...extra: Node[]
+): HTMLElement {
+  const lines = describeTraining(skill, level).map((line) => {
+    // Every second part is a change, because the pattern is in brackets.
+    const parts = line.split(/(\d+ → \d+)/);
+    return parts.map((part, index) =>
+      index % 2 ? create("strong", "change", part) : part,
+    );
+  });
+  return cardWith(skill, lines, extra);
+}
+
+function cardWith(
+  skill: Skill,
+  lines: readonly (string | readonly (Node | string)[])[],
+  extra: readonly Node[],
 ): HTMLElement {
   const [main, accent = main] = skill.types;
   const types = skill.types.map(capitalise).join(" + ") || "No type";
@@ -25,7 +55,7 @@ export function skillCard(
     create(
       "ul",
       "",
-      ...describeSkill(skill, level).map((line) => create("li", "", line)),
+      ...lines.map((line) => create("li", "", ...[line].flat())),
     ),
     create("p", "flavour", skill.flavour),
     ...extra,

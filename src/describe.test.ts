@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeSkill } from "./describe";
+import { describeSkill, describeTraining } from "./describe";
 import type { EnemyKind } from "./enemies";
 import { endTurn, startFight, useSkill } from "./fight";
 import type { Effect, Skill } from "./skill";
@@ -23,6 +23,27 @@ it("explains the price, the boost and the trigger in plain words", () => {
     "Lose 8 health",
     "Deal 10 damage, doubled if the enemy is already burning",
     "For 2 turns, each time you use another Fire or Storm skill: burn for 2 damage a turn, for 3 turns",
+  ]);
+});
+
+it("shows amounts before and after training, and leaves the price alone", () => {
+  expect(describeTraining(skill, 1)).toEqual([
+    "Lose 8 health",
+    "Deal 10 → 13 damage, doubled if the enemy is already burning",
+    "For 2 turns, each time you use another Fire or Storm skill: burn for 2 → 3 damage a turn, for 3 turns",
+  ]);
+});
+
+it("shows one number when training doesn't change it", () => {
+  const effects: Effect[] = [
+    { type: "damage", amount: 4 },
+    { type: "burn", amount: 1 },
+    { type: "freeze", amount: 1 },
+  ];
+  expect(describeTraining({ ...skill, effects }, 1).slice(1)).toEqual([
+    "Deal 4 → 5 damage",
+    "Burn for 1 damage a turn, for 3 turns",
+    "Freeze the enemy, so it skips its next move",
   ]);
 });
 
