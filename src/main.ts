@@ -127,7 +127,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `Choose your way through the forest, up to The Hollow Reeve. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn deals ${mixDamage(1)} extra damage.`,
+      `Choose your way through the forest, up to The Hollow Reeve. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),

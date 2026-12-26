@@ -7,6 +7,7 @@ import {
   type Fight,
   maxHealth,
   mixBonus,
+  mixBonusType,
   nextMove,
   RAGE_TURN,
   startFight,
@@ -624,6 +625,49 @@ describe("mixing types", () => {
   it("grows with the hero's level", () => {
     const fight = useSkill(fightWith([fire, frost]), 0);
     expect(mixBonus({ ...fight, level: 5 }, frost)).toBe(5);
+  });
+
+  it.each<[string, Effect["type"][], string]>([
+    ["damage", ["damage"], "damage"],
+    ["burn before healing", ["heal", "burn"], "damage"],
+    ["drain before healing", ["heal", "drain"], "damage"],
+    ["detonate before shield", ["shield", "detonate"], "damage"],
+    ["damage before healing", ["heal", "damage"], "damage"],
+    ["healing before shield", ["shield", "heal"], "heal"],
+    ["shield before the rest", ["empower", "shield"], "shield"],
+    ["damage for the rest", ["summon"], "damage"],
+  ])("fits what the skill does: %s", (_, types, expected) => {
+    const effects = types.map((type): Effect => ({ type, amount: 5 }));
+    expect(mixBonusType({ ...frost, effects })).toBe(expected);
+  });
+
+  it("heals more with a healing skill, and leaves the enemy alone", () => {
+    const mend = { ...frost, effects: [{ type: "heal", amount: 5 } as const] };
+    const fight = { ...useSkill(fightWith([fire, mend]), 0), health: 10 };
+    const next = useSkill(fight, 1);
+    expect(next).toMatchObject({ health: 10 + 5 + 3, enemy: fight.enemy });
+  });
+
+  it("turns extra healing into shield when the skill does", () => {
+    const effects: Effect[] = [{ type: "heal", amount: 5, boost: "overflow" }];
+    const fight = useSkill(fightWith([fire, { ...frost, effects }]), 0);
+    expect(useSkill(fight, 1).shield).toBe(5 + 3);
+  });
+
+  it("heals right away with a skill that heals later", () => {
+    const effects: Effect[] = [{ type: "heal", amount: 5, when: "bloom" }];
+    const fight = useSkill(fightWith([fire, { ...frost, effects }]), 0);
+    expect(useSkill({ ...fight, health: 10 }, 1).health).toBe(10 + 3);
+  });
+
+  it("shields more with a shield skill", () => {
+    const wall = {
+      ...frost,
+      effects: [{ type: "shield", amount: 5 } as const],
+    };
+    const fight = useSkill(fightWith([fire, wall]), 0);
+    const next = useSkill(fight, 1);
+    expect(next).toMatchObject({ shield: 5 + 3, enemy: fight.enemy });
   });
 
   it("adds nothing once the skill itself has won the fight", () => {
