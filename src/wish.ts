@@ -4,6 +4,9 @@ import {
   budgetFor,
   cooldownFor,
   MAX_COOLDOWN,
+  powerOf,
+  priceOf,
+  SMALLEST_EFFECT,
   type WeightedEffect,
 } from "./balance";
 import { GUARD } from "./baseSkills";
@@ -133,51 +136,6 @@ export const BOOST_WORDS = {
   extra_healing_becomes_shield: ["overflow", "only for heal_hero"],
 } as const satisfies Words<Boost | "none">;
 
-/** The order matters: the model plans first, and names the skill last. */
-export const WISH_SCHEMA = {
-  type: "object",
-  properties: {
-    plan: { type: "string", maxLength: MAX_PLAN_LENGTH },
-    types: {
-      type: "array",
-      minItems: 1,
-      maxItems: MAX_TYPES,
-      items: { enum: SPELL_CLASSES },
-    },
-    cost: { type: "integer", minimum: 1, maximum: MAX_COST },
-    drawback: { enum: ["none", ...DRAWBACKS] },
-    effects: {
-      type: "array",
-      minItems: 1,
-      maxItems: MAX_EFFECTS,
-      items: {
-        type: "object",
-        properties: {
-          when: { enum: Object.keys(WHEN_WORDS) },
-          effect: { enum: Object.keys(EFFECT_WORDS) },
-          boost: { enum: Object.keys(BOOST_WORDS) },
-          lasts: { enum: ["few_turns", "whole_fight"] },
-          weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
-        },
-        required: ["when", "effect", "boost", "lasts", "weight"],
-      },
-    },
-    shape: { enum: SHAPES },
-    name: { type: "string", maxLength: MAX_NAME_LENGTH },
-    flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
-  },
-  required: [
-    "plan",
-    "types",
-    "cost",
-    "drawback",
-    "effects",
-    "shape",
-    "name",
-    "flavour",
-  ],
-} as const;
-
 /** Turns the model's word into the game's own. */
 export function fromWord<T extends string>(
   words: Words<T>,
@@ -186,6 +144,26 @@ export function fromWord<T extends string>(
 ): T {
   return (words[pick(value, Object.keys(words), field)] as Word<T>)[0];
 }
+
+/** Some words need a clearer meaning for a skill than for a monster core. */
+const SKILL_WHEN_WORDS = {
+  ...WHEN_WORDS,
+  each_time_hero_uses_same_type: [
+    "skill",
+    "with every other skill the hero plays after this one",
+  ],
+} as const satisfies Words<Trigger | "now">;
+const SKILL_BOOST_WORDS = {
+  ...BOOST_WORDS,
+  more_each_time_it_is_used: [
+    "ramp",
+    "only this same skill grows, each time it is used again",
+  ],
+  more_for_each_skill_this_turn: [
+    "chain",
+    "counts the skills used before this one, not the later ones",
+  ],
+} as const satisfies Words<Boost | "none">;
 
 const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
   health: "the hero pays health for more power",
@@ -217,7 +195,15 @@ function example(
   types: readonly SpellClass[],
   effects: readonly ExampleEffect[],
   [shape, name, flavour]: readonly [Shape, string, string],
-  { cost = 2, drawback = "none" }: { cost?: number; drawback?: string } = {},
+  {
+    extra = "hurt_enemy",
+    cost = 2,
+    drawback = "none",
+  }: {
+    extra?: keyof typeof EXTRA_WORDS;
+    cost?: number;
+    drawback?: string;
+  } = {},
 ): string[] {
   const answer = {
     plan,
@@ -225,12 +211,13 @@ function example(
     cost,
     drawback,
     effects: effects.map(({ when, effect, boost = "none", lasts }) => ({
-      when,
       effect,
+      when,
       boost,
       lasts: lasts ?? "few_turns",
       weight: 2,
     })),
+    extra,
     shape,
     name,
     flavour,
@@ -252,6 +239,7 @@ const WISH_EXAMPLES = [
       "Choir of the Hungry",
       "Pale hands reach out of the mist and come back glowing.",
     ],
+    { extra: "steal_life" },
   ),
   ...example(
     "thorns on my armour",
@@ -265,6 +253,7 @@ const WISH_EXAMPLES = [
       },
     ],
     ["shield", "Bramble Mail", "Black thorns curl out between steel plates."],
+    { extra: "shield_hero" },
   ),
   ...example(
     "a punch that hurts more when I'm angry and wounded",
@@ -296,7 +285,7 @@ const WISH_EXAMPLES = [
     ["shadow"],
     [{ when: "at_once", effect: "heal_hero" }],
     ["burst", "The Devil's Loan", "A smiling shadow signs in red."],
-    { cost: 3, drawback: "once" },
+    { extra: "shield_hero", cost: 3, drawback: "once" },
   ),
   ...example(
     "a clock that gives me more time every turn",
@@ -304,6 +293,7 @@ const WISH_EXAMPLES = [
     ["storm"],
     [{ when: "every_turn", effect: "give_energy" }],
     ["burst", "Stolen Minutes", "Brass hands spin backwards in blue sparks."],
+    { extra: "strengthen_next_attack" },
   ),
 ];
 
@@ -336,9 +326,9 @@ export function wishPrompt({
     "",
     ...meanings("effect:", EFFECT_WORDS),
     "",
-    ...meanings("when:", WHEN_WORDS),
+    ...meanings("when:", SKILL_WHEN_WORDS),
     "",
-    ...meanings("boost:", BOOST_WORDS),
+    ...meanings("boost:", SKILL_BOOST_WORDS),
     "",
     ...meanings("drawback, or none:", DRAWBACK_MEANINGS),
     "",
@@ -348,6 +338,7 @@ export function wishPrompt({
     "- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.",
     "- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.",
     "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. weight is 1 to 3 for its importance.",
+    "- extra: one more simple effect that suits the wish. The game adds it only if the skill would be too weak for its cost.",
     "- shape: how it looks: bolt, beam, burst, rain, slash, shield or summon. summon is only for creatures.",
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
     "- flavour: one short sentence, at most 15 words, on what the player sees. It shows the things the wish names. No numbers and no rules.",
@@ -377,7 +368,8 @@ const OWNERS: Readonly<Partial<Record<EffectType, readonly SpellClass[]>>> = {
 
 function readTypes(
   value: unknown,
-  effects: readonly { readonly type: EffectType }[],
+  effects: readonly EffectPlan[],
+  skills: readonly Skill[],
 ): SpellClass[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new InvalidSkillError("The skill has no type");
@@ -392,8 +384,16 @@ function readTypes(
       wanted.has(owner) || needed.includes(owner);
     if (owners?.[0] && !owners.some(has)) needed.push(owners[0]);
   }
-  const kept = [...wanted].slice(0, Math.max(0, MAX_TYPES - needed.length));
-  return [...kept, ...needed];
+  const room = Math.max(0, MAX_TYPES - needed.length);
+  // It waits for skills that share a type, so without the hero's types it could
+  // wait forever. The most important type of the wish still stays.
+  const [first, ...others] = wanted;
+  const shared = effects.some(({ when }) => when === "skill")
+    ? skills.flatMap(({ types }) => types)
+    : [];
+  const kept = new Set([...(first ? [first] : []), ...shared, ...others]);
+  for (const type of needed) kept.delete(type);
+  return [...[...kept].slice(0, room), ...needed];
 }
 
 /** What only works at once, because repeating it would break the game. */
@@ -446,6 +446,127 @@ export function allowedBoost(type: EffectType, boost: Boost): boolean {
   return true;
 }
 
+/** Whether the game can do this at that time. No time means at once. */
+function canHappen(type: EffectType, when: Trigger | undefined): boolean {
+  return allowedTrigger(type, when) === when;
+}
+
+/** A shield or a poison for the whole fight comes back every turn. */
+function isRenewed(type: EffectType, when: Trigger | undefined): boolean {
+  return when === undefined && (type === "shield" || type === "burn");
+}
+
+function canLast(type: EffectType, when: Trigger | undefined): boolean {
+  return when === undefined
+    ? isRenewed(type, when)
+    : !ONCE.has(when) && type !== "freeze";
+}
+
+interface EffectOptions {
+  readonly times: readonly string[];
+  readonly boosts: readonly string[];
+  readonly lengths: readonly string[];
+}
+
+function optionsOf(type: EffectType): EffectOptions[] {
+  const boosts = Object.entries(BOOST_WORDS)
+    .filter(([, [boost]]) => boost === "none" || allowedBoost(type, boost))
+    .map(([word]) => word);
+  const timesThat = (last: boolean) =>
+    Object.entries(WHEN_WORDS)
+      .filter(([, [value]]) => {
+        const when = value === "now" ? undefined : value;
+        return canHappen(type, when) && canLast(type, when) === last;
+      })
+      .map(([word]) => word);
+  return [
+    { times: timesThat(true), boosts, lengths: ["few_turns", "whole_fight"] },
+    { times: timesThat(false), boosts, lengths: ["few_turns"] },
+  ].filter(({ times }) => times.length > 0);
+}
+
+/**
+ * Every effect the game can do, with its times, boosts and lengths. The model can
+ * only answer with these. If it could ask for more, code would have to turn the
+ * wish into something else. Effects with the same options share a schema. The effect
+ * comes first, so if it can't happen at the time the wish wants, the model picks
+ * another time and not another effect.
+ */
+function effectSchemas() {
+  const groups = new Map<string, string[]>();
+  for (const [word, [type]] of Object.entries(EFFECT_WORDS)) {
+    for (const options of optionsOf(type)) {
+      const key = JSON.stringify(options);
+      groups.set(key, [...(groups.get(key) ?? []), word]);
+    }
+  }
+  return [...groups].map(([key, effects]) => {
+    const { times, boosts, lengths } = JSON.parse(key) as EffectOptions;
+    return {
+      type: "object",
+      properties: {
+        effect: { enum: effects },
+        when: { enum: times },
+        boost: { enum: boosts },
+        lasts: { enum: lengths },
+        weight: { type: "integer", minimum: 1, maximum: MAX_WEIGHT },
+      },
+      required: ["effect", "when", "boost", "lasts", "weight"],
+    };
+  });
+}
+
+/**
+ * Simple effects that can be as weak or as strong as needed. The model picks one
+ * that fits the wish, and it takes the power that the wish itself can't use.
+ */
+const EXTRA_WORDS = {
+  hurt_enemy: EFFECT_WORDS.hurt_enemy,
+  burn_enemy: EFFECT_WORDS.burn_enemy,
+  weaken_enemy: EFFECT_WORDS.weaken_enemy,
+  steal_life: EFFECT_WORDS.steal_life,
+  heal_hero: EFFECT_WORDS.heal_hero,
+  shield_hero: EFFECT_WORDS.shield_hero,
+  strengthen_next_attack: EFFECT_WORDS.strengthen_next_attack,
+} as const satisfies Words<EffectType>;
+
+/** The order matters: the model plans first, and names the skill last. */
+export const WISH_SCHEMA = {
+  type: "object",
+  properties: {
+    plan: { type: "string", maxLength: MAX_PLAN_LENGTH },
+    types: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_TYPES,
+      items: { enum: SPELL_CLASSES },
+    },
+    cost: { type: "integer", minimum: 1, maximum: MAX_COST },
+    drawback: { enum: ["none", ...DRAWBACKS] },
+    effects: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_EFFECTS,
+      items: { anyOf: effectSchemas() },
+    },
+    extra: { enum: Object.keys(EXTRA_WORDS) },
+    shape: { enum: SHAPES },
+    name: { type: "string", maxLength: MAX_NAME_LENGTH },
+    flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
+  },
+  required: [
+    "plan",
+    "types",
+    "cost",
+    "drawback",
+    "effects",
+    "extra",
+    "shape",
+    "name",
+    "flavour",
+  ],
+} as const;
+
 /** Joins effects that do the same at the same time. The more important one stays. */
 function withoutTwins(effects: readonly WeightedEffect[]): WeightedEffect[] {
   const joined = new Map<string, WeightedEffect>();
@@ -472,19 +593,14 @@ function readEffects(value: unknown): WeightedEffect[] {
     const type = fromWord<EffectType>(EFFECT_WORDS, effect.effect, "effect");
     const wanted = fromWord<Trigger | "now">(WHEN_WORDS, effect.when, "time");
     const boost = fromWord<Boost | "none">(BOOST_WORDS, effect.boost, "boost");
-    // A shield or a poison for the whole fight has to come back every turn.
-    const isRenewed =
-      wanted === "now" &&
-      effect.lasts === "whole_fight" &&
-      (type === "shield" || type === "burn");
-    const when = isRenewed
-      ? "turn"
-      : allowedTrigger(type, wanted === "now" ? undefined : wanted);
-    const lasts =
-      effect.lasts === "whole_fight" &&
-      when &&
-      !ONCE.has(when) &&
-      type !== "freeze";
+    const asked = wanted === "now" ? undefined : wanted;
+    if (!canHappen(type, asked)) {
+      throw new InvalidSkillError(
+        `${effect.effect} can't happen ${effect.when}`,
+      );
+    }
+    const lasts = effect.lasts === "whole_fight" && canLast(type, asked);
+    const when = lasts && isRenewed(type, asked) ? "turn" : asked;
     return {
       type,
       weight: wholeNumber(effect.weight, MAX_WEIGHT, "Effect weight"),
@@ -681,6 +797,17 @@ interface Priced {
   readonly cooldown: number;
   readonly drawback: Drawback | undefined;
   readonly effects: readonly Effect[];
+  /** Whether the extra effect was needed to make the skill worth its cost. */
+  readonly hasExtra: boolean;
+}
+
+/** What every step of the pricing needs to know. */
+interface Bargain {
+  readonly cost: number;
+  readonly drawback: Drawback | undefined;
+  readonly asked: Terms;
+  readonly extra: EffectType;
+  readonly skills: readonly Skill[];
 }
 
 /**
@@ -710,6 +837,81 @@ function areSetups(
   );
 }
 
+/** Energy that the skill gives back at once only makes it cheaper. */
+function isRefund({ type, when }: EffectPlan): boolean {
+  return type === "energy" && !when;
+}
+
+/** Whether the skill uses its power, and does more than give back its own energy. */
+function isWorth(effects: readonly Effect[], budget: number): boolean {
+  const gain = powerOf(effects.filter((effect) => !isRefund(effect)));
+  return budget - powerOf(effects) < SMALLEST_EFFECT && gain >= SMALLEST_EFFECT;
+}
+
+/** Spends the power that the effects of the wish have no use for. */
+function withExtra(
+  effects: readonly Effect[],
+  budget: number,
+  extra: EffectType,
+): Effect[] {
+  const type = [extra, "damage" as const, "shield" as const].find(
+    (other) => !effects.some((effect) => effect.type === other && !effect.when),
+  );
+  const amount = type
+    ? Math.floor((budget - powerOf(effects)) / priceOf({ type }))
+    : 0;
+  return type && amount > 0 ? [...effects, { type, amount }] : [...effects];
+}
+
+function dealWith(
+  effects: readonly WeightedEffect[],
+  deal: Deal,
+): { readonly budget: number; readonly effects: Effect[] } | undefined {
+  const budget = budgetFor(deal.cost, deal.drawback, paidWait(effects, deal));
+  try {
+    return { budget, effects: balance(effects, budget, false) };
+  } catch (error) {
+    if (error instanceof InvalidSkillError) return undefined;
+    throw error;
+  }
+}
+
+/** The first deal that fits. Power that the wish can't use lowers the cost, or buys the extra effect. */
+function bestDeal(
+  effects: readonly WeightedEffect[],
+  bargain: Bargain,
+): Priced | undefined {
+  const { cost, drawback, asked, extra } = bargain;
+  for (const deal of dealsFor(effects, cost, drawback, asked)) {
+    const found = dealWith(effects, deal);
+    if (!found) continue;
+    if (isWorth(found.effects, found.budget)) {
+      return { ...deal, effects: found.effects, hasExtra: false };
+    }
+    if (asked.cost === undefined) {
+      for (let energy = 1; energy < deal.cost; energy++) {
+        const cheaper = {
+          ...deal,
+          cost: energy,
+          cooldown:
+            asked.cooldown === undefined ? cooldownFor(energy) : deal.cooldown,
+        };
+        const less = dealWith(effects, cheaper);
+        if (less && isWorth(less.effects, less.budget)) {
+          return { ...cheaper, effects: less.effects, hasExtra: false };
+        }
+      }
+    }
+    const filled = withExtra(found.effects, found.budget, extra);
+    return {
+      ...deal,
+      effects: filled,
+      hasExtra: filled.length > found.effects.length,
+    };
+  }
+  return undefined;
+}
+
 /**
  * Finds the price of the wish, with everything it relies on. If it is too big for
  * its cost, it gets a higher cost, then works only once per fight, then lasts a few
@@ -717,33 +919,18 @@ function areSetups(
  * The player should get what they asked for, and pay for it. If they asked for a cost
  * or a cooldown, the rest has to fit it.
  */
-function price(
-  wanted: readonly WeightedEffect[],
-  cost: number,
-  drawback: Drawback | undefined,
-  asked: Terms,
-  skills: readonly Skill[],
-): Priced {
+function price(wanted: readonly WeightedEffect[], bargain: Bargain): Priced {
+  const { asked, skills } = bargain;
   if (wanted.length === 0) throw new InvalidSkillError("The wish is too big");
   const complete = withSetup(wanted, skills);
   if (complete.length > MAX_EFFECTS) {
-    return price(withoutLeast(wanted, skills), cost, drawback, asked, skills);
+    return price(withoutLeast(wanted, skills), bargain);
   }
-  for (const deal of dealsFor(complete, cost, drawback, asked)) {
-    const budget = budgetFor(
-      deal.cost,
-      deal.drawback,
-      paidWait(complete, deal),
-    );
-    try {
-      return { ...deal, effects: balance(complete, budget, false) };
-    } catch (error) {
-      if (!(error instanceof InvalidSkillError)) throw error;
-    }
-  }
+  const priced = bestDeal(complete, bargain);
+  if (priced) return priced;
   if (wanted.some(({ lasts }) => lasts)) {
     const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
-    return price(shorter, cost, drawback, asked, skills);
+    return price(shorter, bargain);
   }
   const fewer = withoutLeast(wanted, skills);
   // Nothing would be left of the point of the wish, so what was asked for has to give.
@@ -753,7 +940,7 @@ function price(
   ) {
     throw new InvalidSkillError("The wish doesn't fit what was asked for");
   }
-  return price(fewer, cost, drawback, asked, skills);
+  return price(fewer, bargain);
 }
 
 /**
@@ -780,29 +967,39 @@ function closeTo(asked: Terms): Terms[] {
 /** Gives up what was asked for only if not even one effect of the wish fits it. */
 function priceAsked(
   wanted: readonly WeightedEffect[],
-  cost: number,
-  drawback: Drawback | undefined,
-  asked: Terms,
-  skills: readonly Skill[],
+  bargain: Bargain,
 ): Priced {
+  const { asked, cost } = bargain;
   for (const terms of closeTo(asked)) {
     try {
-      return price(wanted, terms.cost ?? cost, drawback, terms, skills);
+      return price(wanted, {
+        ...bargain,
+        cost: terms.cost ?? cost,
+        asked: terms,
+      });
     } catch (error) {
       if (!(error instanceof InvalidSkillError)) throw error;
     }
   }
-  return price(wanted, asked.cost ?? cost, drawback, {}, skills);
+  return price(wanted, { ...bargain, cost: asked.cost ?? cost, asked: {} });
 }
 
-/** Says what had to give because of the cost or the cooldown that was asked for. */
+/** Says what was added, and what had to give because of the cost or the cooldown. */
 function noteOn(
   asked: Terms,
   wanted: readonly EffectPlan[],
-  { cost, cooldown, drawback, effects }: Priced,
+  { cost, cooldown, drawback, effects, hasExtra }: Priced,
 ): string {
-  if (asked.cost === undefined && asked.cooldown === undefined) return "";
   const notes: string[] = [];
+  // With a raised cost the wish is too strong, so this would only confuse.
+  if (hasExtra && (asked.cost ?? cost) === cost) {
+    notes.push(
+      `The wish alone was too weak for ${cost} energy, so the skill does a bit more.`,
+    );
+  }
+  if (asked.cost === undefined && asked.cooldown === undefined) {
+    return notes.join(" ");
+  }
   const isLost = ({ type, when }: EffectPlan) =>
     !effects.some((effect) => effect.type === type && effect.when === when);
   if (wanted.some(isLost)) {
@@ -857,17 +1054,17 @@ export function buildWish(
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
   // A skill that works once has no cooldown, so asking for one rules that out.
-  const bargain =
+  const drawback =
     wanted === "once" && asked.cooldown !== undefined ? undefined : wanted;
   const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
-  const priced = priceAsked(
-    bargain === "once" ? withoutGrowth(read) : read,
-    wholeNumber(proposal.cost, MAX_COST, "Cost"),
-    bargain,
+  const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
+    cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),
+    drawback,
     asked,
+    extra: fromWord<EffectType>(EXTRA_WORDS, proposal.extra, "extra effect"),
     skills,
-  );
-  const { cost, cooldown, drawback, effects } = priced;
+  });
+  const { cost, cooldown, effects } = priced;
   const name = text(proposal.name, MAX_NAME_LENGTH, "Name");
   const taken = [...skills, GUARD].map((skill) => skill.name.toLowerCase());
   if (taken.includes(name.toLowerCase())) {
@@ -881,11 +1078,11 @@ export function buildWish(
     name,
     // A sentence that promises too much would confuse, and the wish is on the card.
     flavour: isHonest(flavour, effects) ? flavour : "Your words took shape.",
-    types: readTypes(proposal.types, effects),
+    types: readTypes(proposal.types, effects, skills),
     shape: summons ? "summon" : otherShape,
     cost,
     cooldown,
-    ...(drawback ? { drawback } : {}),
+    ...(priced.drawback ? { drawback: priced.drawback } : {}),
     wish,
     byAi: true,
     effects,

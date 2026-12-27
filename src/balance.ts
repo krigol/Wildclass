@@ -119,7 +119,7 @@ const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
   once: 1.8,
 };
 /** An effect worth less than this many points only clutters the skill. */
-const SMALLEST_EFFECT = 3;
+export const SMALLEST_EFFECT = 3;
 const DRAWBACK_HEALTH_PER_ENERGY = 4;
 /** Lower, because a base skill can be used several times a turn. */
 const BASE_DRAWBACK_HEALTH = 2;
