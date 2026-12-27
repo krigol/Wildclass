@@ -22,8 +22,9 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 At a level-up the player can also describe the skill they want, and gets three tries.
 
 1. `src/wishView.ts` shows the wish field and the skills it brings.
-2. `src/wish.ts` asks the model to turn the wish into effects, triggers and boosts from the game's own list. Code gives it no types or ideas to start from.
-3. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, adds a type that an effect needs, such as frost for a freeze, and sets a fair price. A strong wish costs more energy or works once per fight. If the player asks for a cost or a cooldown, that is fixed and the strength is balanced around it.
+2. `src/terms.ts` asks the model whether the wish names a cost or a cooldown. Those are fixed.
+3. `src/wish.ts` asks the model to turn the wish into effects, triggers and boosts from the game's own list. Code gives it no types or ideas to start from.
+4. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, adds a type that an effect needs, such as frost for a freeze, and sets a fair price. A strong wish costs more energy or works once per fight. If the player asked for a cost or a cooldown, the strength is balanced around it instead.
 
 The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does. Without a model there are no wishes, only the three offers.
 
