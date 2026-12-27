@@ -3,6 +3,7 @@ import "./painted.css";
 import "./picking.css";
 import "./levelUp.css";
 import "./cores.css";
+import "./skillBar.css";
 import "./fight.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
@@ -76,6 +77,7 @@ import {
   type Stage,
 } from "./savedRun";
 import type { Skill } from "./skill";
+import { knownSkills } from "./skillBar";
 import { slimeLook } from "./slimeLook";
 import { startView } from "./startView";
 import { stayAwake } from "./stayAwake";
@@ -614,6 +616,7 @@ async function showLevelUp(
     ...paintedGearRow(run.hero.gear, level),
     wishes,
     area,
+    knownSkills(run.hero.skills, level),
   ];
   const showAll = (): void => show(levelUpPage(title, ...everything()));
   // The slime has the screen to itself first, while the offers are being made.

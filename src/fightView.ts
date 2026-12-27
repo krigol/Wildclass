@@ -1,5 +1,4 @@
 import { asPlank, asSign, onParchment } from "./art/painted";
-import { skillIcon } from "./art/skillIcon";
 import { button, create } from "./dom";
 import {
   canUse,
@@ -12,9 +11,8 @@ import {
 } from "./fight";
 import { paintedGearRow } from "./gearView";
 import { describePlan, describeTroubles } from "./moveText";
-import { paintedCard } from "./paintedView";
 import type { Skill } from "./skill";
-import { skillCard } from "./skillCard";
+import { skillSlot } from "./skillBar";
 
 /** Which sheets of parchment they are. */
 const PAPERS = { hero: 60_000, enemy: 61_000, skills: 62_000 };
@@ -142,7 +140,7 @@ function useLabel(fight: Fight, index: number): string {
 }
 
 /** An icon that uses its skill. Pointing at it shows the skill's card. */
-function skillSlot(
+function usableSlot(
   fight: Fight,
   index: number,
   skill: Skill,
@@ -153,42 +151,24 @@ function skillSlot(
   const wait = fight.cooldowns[index] ?? 0;
   const bonus = usable ? mixBonus(fight, skill) : 0;
 
-  const card = skillCard(
-    skill,
-    fight.level,
-    create("p", "use", label),
-    ...(usable ? [create("p", "tap-hint", "Tap again to use")] : []),
-  );
-  paintedCard(card, skill.types, PAPERS.skills + index * 700);
-  card.id = `skill-card-${index}`;
-
-  const icon = create(
-    "button",
-    "icon",
-    skillIcon(skill),
-    create("span", "cost orb", `${skill.cost}`),
-    ...(wait > 0
-      ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
-      : []),
-    ...(bonus > 0 ? [create("span", "bonus", `+${bonus}`)] : []),
-  );
-  icon.type = "button";
+  const { slot, icon } = skillSlot(skill, fight.level, {
+    index,
+    seed: PAPERS.skills,
+    label: `${label}: ${skill.name}`,
+    marks: [
+      ...(wait > 0
+        ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
+        : []),
+      ...(bonus > 0 ? [create("span", "bonus", `+${bonus}`)] : []),
+    ],
+    notes: [
+      create("p", "use", label),
+      ...(usable ? [create("p", "tap-hint", "Tap again to use")] : []),
+    ],
+  });
   // A disabled button gets no focus, so the keyboard couldn't open its card.
   icon.ariaDisabled = String(!usable);
   icon.dataset.key = `use-${index}`;
-  icon.ariaLabel = `${label}: ${skill.name}`;
-  icon.setAttribute("aria-describedby", card.id);
-  const [main, accent = main] = skill.types;
-  if (main) icon.dataset.class = main;
-  if (accent) icon.dataset.accent = accent;
-
-  const slot = create(
-    "div",
-    "slot",
-    icon,
-    create("span", "name", skill.name),
-    card,
-  );
   icon.addEventListener("click", (event) => {
     // A finger can't point without tapping, so its first tap opens the card.
     const isTouch =
@@ -213,7 +193,7 @@ export function fightView(
   { onUse, onEndTurn }: FightActions,
 ): HTMLElement {
   const slots = fight.skills.map((skill, index) =>
-    skillSlot(fight, index, skill, () => onUse(index)),
+    usableSlot(fight, index, skill, () => onUse(index)),
   );
   const end = button("End turn", onEndTurn);
   end.dataset.key = "end-turn";

@@ -1,0 +1,64 @@
+/* A plank with the icons of the skills. Pointing at one shows its card. */
+.painted .slots {
+  box-sizing: border-box;
+  gap: 0.5em;
+  padding: 1.4em 1.7em 1.5em;
+  color: #fff3d8;
+}
+/* The cost of a skill, and in a fight also the energy left, in the same orbs. */
+.painted .orb {
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: url("./art/images/core-orb.webp") center / 102% #22d8cf;
+  background-blend-mode: multiply;
+  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
+}
+.painted .slot {
+  width: 6em;
+}
+.painted .slot .name {
+  font-size: 0.95em;
+  line-height: 1.05;
+  text-shadow: 0 0 0.3em #2b1a22;
+}
+.painted .icon {
+  width: 4.8em;
+  height: 4.8em;
+  font-size: 1em;
+}
+.painted .icon:focus-visible {
+  outline: 0.2rem solid #fff;
+}
+.painted .icon span {
+  font-family: Fondamento, serif;
+}
+.painted .icon .cost {
+  top: -0.6em;
+  left: -0.6em;
+  width: 1.7em;
+  min-width: 0;
+  height: 1.7em;
+  color: #fff;
+  font-size: 1.1em;
+  line-height: 1.7em;
+  text-shadow:
+    0 0 0.15em #0b2b33,
+    0 0 0.3em #0b2b33,
+    0 0 0.4em #0b2b33;
+}
+.painted .slot .skill {
+  width: 21em;
+  color: #3a1c14;
+  text-shadow: none;
+  /* The parchment has a shadow of its own shape. */
+  box-shadow: none;
+}
+@media (max-width: 63.9rem) {
+  /* The card of any skill starts at the left, so that it stays in the window. */
+  .painted .slots {
+    position: relative;
+  }
+  .painted .slot {
+    position: static;
+  }
+}

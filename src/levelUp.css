@@ -51,3 +51,35 @@ body:has(.leveling) {
 .leveling .full p {
   flex: 1 1 18em;
 }
+/* The skills of this run stay at the bottom of the window, below every offer and wish. */
+.leveling .known {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  width: fit-content;
+  margin: 0.6em auto 0;
+}
+.leveling .known h2 {
+  align-self: center;
+  width: min-content;
+  margin: 0 0.4em 0 0;
+  color: #ffe2a6;
+  font-size: 1.5em;
+  font-weight: 400;
+  line-height: 1.1;
+  text-align: center;
+}
+.leveling .known .icon {
+  cursor: help;
+}
+@media (min-width: 64rem) {
+  /* Above the middle of its icon, so that the last card stays in the window too. */
+  .leveling .known .slot .skill {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+/* A control that gets the focus scrolls to above the skills, not behind them. */
+html:has(.leveling .known) {
+  scroll-padding-bottom: 16rem;
+}

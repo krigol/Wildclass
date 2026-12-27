@@ -100,20 +100,6 @@ main:has(.fighting) #log {
   align-items: end;
   margin: 0;
 }
-.fighting .slots {
-  box-sizing: border-box;
-  gap: 0.5em;
-  padding: 1.4em 1.7em 1.5em;
-  color: #fff3d8;
-}
-/* The energy left, and the cost of each skill in the same orbs. */
-.fighting .orb {
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: url("./art/images/core-orb.webp") center / 102% #22d8cf;
-  background-blend-mode: multiply;
-  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
-}
 .fighting .orb.spent {
   background: rgb(30 14 16 / 0.6);
   box-shadow:
@@ -162,51 +148,13 @@ main:has(.fighting) #log {
     url("./art/images/core-orb.webp") center / 102% #2bf0e2;
   background-blend-mode: normal, multiply;
 }
-.fighting .slot {
-  width: 6em;
-}
-.fighting .slot .name {
-  font-size: 0.95em;
-  line-height: 1.05;
-  text-shadow: 0 0 0.3em #2b1a22;
-}
-.fighting .icon {
-  width: 4.8em;
-  height: 4.8em;
-  font-size: 1em;
-}
-.fighting .icon:focus-visible,
 .fighting .gear-piece:focus-visible {
   outline: 0.2rem solid #fff;
-}
-.fighting .icon span {
-  font-family: Fondamento, serif;
-}
-.fighting .icon .cost {
-  top: -0.6em;
-  left: -0.6em;
-  width: 1.7em;
-  min-width: 0;
-  height: 1.7em;
-  color: #fff;
-  font-size: 1.1em;
-  line-height: 1.7em;
-  text-shadow:
-    0 0 0.15em #0b2b33,
-    0 0 0.3em #0b2b33,
-    0 0 0.4em #0b2b33;
 }
 .fighting .icon .wait {
   display: grid;
   place-content: center;
   line-height: 1;
-}
-.fighting .slot .skill {
-  width: 21em;
-  color: #3a1c14;
-  text-shadow: none;
-  /* The parchment has a shadow of its own shape. */
-  box-shadow: none;
 }
 .fighting .skill .use {
   color: #8f1f1c;
@@ -253,13 +201,6 @@ main:has(.fighting) #log {
 }
 
 @media (max-width: 63.9rem) {
-  /* The card of any skill starts at the left, so that it stays in the window. */
-  .fighting .slots {
-    position: relative;
-  }
-  .fighting .slot {
-    position: static;
-  }
   .fighting .gear-slot > .gear {
     right: auto;
     left: 0;
