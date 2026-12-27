@@ -3,7 +3,6 @@ import "./painted.css";
 import "./picking.css";
 import "./levelUp.css";
 import "./cores.css";
-import "./skillBar.css";
 import "./fight.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
@@ -28,6 +27,7 @@ import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
 import { paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
+import { knownSkillsButton } from "./knownSkillsView";
 import { landingView } from "./landingView";
 import {
   CHOICE_TITLES,
@@ -77,7 +77,6 @@ import {
   type Stage,
 } from "./savedRun";
 import type { Skill } from "./skill";
-import { knownSkills } from "./skillBar";
 import { slimeLook } from "./slimeLook";
 import { startView } from "./startView";
 import { stayAwake } from "./stayAwake";
@@ -581,6 +580,7 @@ async function showLevelUp(
   const lastFight = story.findLast((line) =>
     /^[\d.]+ (Fight|Elite|Boss)/.test(line),
   );
+  const lookUp = () => knownSkillsButton(run.hero.skills, level);
   const wishes = wishPanel(level, {
     onWish: async (wish) => {
       await offered;
@@ -610,13 +610,15 @@ async function showLevelUp(
     },
     onChoose: choose,
     granted: wished,
+    lookUp: lookUp(),
   });
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [
     ...paintedGearRow(run.hero.gear, level),
     wishes,
     area,
-    knownSkills(run.hero.skills, level),
+    // The offers can be a long way below the first button.
+    signs(lookUp()),
   ];
   const showAll = (): void => show(levelUpPage(title, ...everything()));
   // The slime has the screen to itself first, while the offers are being made.

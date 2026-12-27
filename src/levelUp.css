@@ -33,37 +33,48 @@ body:has(.leveling) {
 .leveling .wish-cards:not(:empty) {
   margin: 0.4em 0;
 }
-/* The skills of this run stay at the bottom of the window, below every offer and wish. */
-.leveling .known {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  width: fit-content;
-  margin: 0.6em auto 0;
+.leveling .wish-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
-.leveling .known h2 {
+.leveling .wish-title .sign {
+  font-size: 1.05em;
+}
+/* The skills of this run fill the window, and the page behind them steps back. */
+.known {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  padding: 0.8em 1em;
+  border: 0;
+  box-sizing: border-box;
+  background: none;
+  color: inherit;
+}
+.known[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+}
+.known::backdrop {
+  background: rgb(16 10 22 / 0.8);
+  backdrop-filter: blur(0.5rem);
+}
+.painted .known .title {
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.6em;
+}
+/* In a low window only the cards scroll, so the way back stays in sight. */
+.known .cards {
   align-self: center;
-  width: min-content;
-  margin: 0 0.4em 0 0;
-  color: #ffe2a6;
-  font-size: 1.5em;
-  font-weight: 400;
-  line-height: 1.1;
-  text-align: center;
-}
-.leveling .known .icon {
-  cursor: help;
-}
-@media (min-width: 64rem) {
-  /* Above the middle of its icon, so that the last card stays in the window too. */
-  .leveling .known .slot .skill {
-    left: 50%;
-    transform: translateX(-50%);
-  }
-}
-/* A control that gets the focus scrolls to above the skills, not behind them. */
-html:has(.leveling .known) {
-  scroll-padding-bottom: 16rem;
+  width: 100%;
+  max-width: 80em;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .leveling .full {
   display: flex;
@@ -77,6 +88,7 @@ html:has(.leveling .known) {
 .training .cards > .skill {
   min-width: 19em;
 }
+.leveling .known .cards > .skill,
 .leveling .cards > .offer {
   flex-basis: calc((100% - 1.2em) / 3);
 }
