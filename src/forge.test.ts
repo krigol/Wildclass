@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { powerOf } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { ENEMIES } from "./enemies";
+import { fakeModel, NO_RESCUE } from "./fakeModel";
 import { endTurn, startFight, useSkill } from "./fight";
 import {
   buildGear,
@@ -311,30 +312,40 @@ it("turns every allowed power into gear that never breaks a fight", () => {
 });
 
 describe("forgeGear", () => {
-  it("makes two different pieces without a model, for every mix", async () => {
+  it("makes two different pieces for every mix", async () => {
     for (const one of SPELL_CLASSES) {
       const skills = [BASE_SKILLS[one]];
-      const [fits, odd] = await forgeGear({ ...trophy, skills }, null, first);
+      const [fits, odd] = await forgeGear(
+        { ...trophy, skills },
+        fakeModel(first),
+        first,
+        NO_RESCUE,
+      );
       expect(fits.gear.effects.length).toBeGreaterThan(0);
+      expect(fits.gear.byAi).toBe(true);
       expect(odd.gear.law).toBeDefined();
       expect(odd.gear.name).not.toBe(fits.gear.name);
-      expect(fits.gear.byAi).toBeUndefined();
     }
   });
 
-  it("uses the model's pieces, and says when one was no good", async () => {
+  it("asks again for a piece that is no good, and keeps the other", async () => {
+    const asked: string[] = [];
+    const failed: string[] = [];
+    const good = fakeModel(first);
     const model: GearModel = {
-      forge: async ({ goal }) => ({
-        answer:
-          goal === "fits"
-            ? proposal([power("hurt_enemy", "when_fight_starts")])
-            : { nonsense: true },
-      }),
+      forge: async (request) => {
+        asked.push(request.goal);
+        return asked.length === 2
+          ? { answer: { nonsense: true } }
+          : good.forge(request);
+      },
     };
-    const random = () => 0;
-    const [fits, odd] = await forgeGear(trophy, model, random);
-    expect(fits.gear).toMatchObject({ name: "Iron Tooth", byAi: true });
-    expect(odd.problem).toContain("couldn't be used");
+    const [, odd] = await forgeGear(trophy, model, first, {
+      ...NO_RESCUE,
+      onFailure: ({ goal }) => failed.push(goal),
+    });
+    expect(asked).toEqual(["fits", "wild", "wild"]);
+    expect(failed).toEqual(["wild"]);
     expect(odd.gear.law).toBeDefined();
   });
 });

@@ -17,8 +17,6 @@ export interface FinishedRun {
   readonly run: Run;
   /** The fight that ended the run. */
   readonly fight: Fight;
-  /** Whether the AI was ready when the run ended. */
-  readonly aiReady: boolean;
   /** Every skill the AI was asked for in this run. */
   readonly timedSkills: readonly TimedSkill[];
   /** What happened, one line for each stop and level-up. */
@@ -34,10 +32,8 @@ function describeResult({ run, fight }: FinishedRun): string {
   return `Lost to ${enemy} in act ${run.act}, step ${run.route.length} of ${run.path.length}, with ${fight.enemy.health} enemy health left`;
 }
 
-function describeAi({ aiReady, timedSkills }: FinishedRun): string {
-  if (timedSkills.length === 0) {
-    return aiReady ? "connected, but not asked for a skill" : "not used";
-  }
+function describeAi({ timedSkills }: FinishedRun): string {
+  if (timedSkills.length === 0) return "not asked for anything yet";
   const usable = timedSkills.filter(({ used }) => used).length;
   return `${usable} of ${timedSkills.length} answers were usable`;
 }

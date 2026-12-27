@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BASE_SKILLS } from "./baseSkills";
 import { directionFor } from "./direction";
-import { handmadeSkill } from "./handmade";
+import { fakeSkill } from "./fakeModel";
 import { IDEAS, pickIdea } from "./ideas";
 import type { TypeMix } from "./levelUp";
-import { type Skill, SPELL_CLASSES, type Trigger } from "./skill";
+import { buildSkill, type Skill, SPELL_CLASSES, type Trigger } from "./skill";
 
 const first = () => 0;
 const knowing = (...ids: string[]): Skill[] =>
@@ -83,7 +83,7 @@ describe("pickIdea", () => {
   });
 });
 
-it("makes a working skill from every idea, at every cost, without AI", () => {
+it("makes a working skill from every idea, at every cost", () => {
   const versions = IDEAS.flatMap((idea) =>
     [1, 2, 3]
       .filter((cost) => cost >= idea.minCost && cost <= idea.maxCost)
@@ -94,7 +94,7 @@ it("makes a working skill from every idea, at every cost, without AI", () => {
     const direction = directionFor(types, { idea, cost });
     const names = new Set<string>();
     for (let version = 0; version < 9; version++) {
-      const skill = handmadeSkill(direction, [...names]);
+      const skill = buildSkill(fakeSkill(direction, [...names]), direction);
       names.add(skill.name);
       expect(skill.effects).toEqual(
         expect.arrayContaining(

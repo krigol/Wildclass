@@ -15,7 +15,9 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 3. `src/direction.ts` lists the shapes and effects that fit those types, and `src/ideas.ts` picks what the skill is about, such as an ice trap or an echo.
 4. `src/ollama.ts` asks a model running on the player's own computer, through [Ollama](https://ollama.com), to design a skill within them.
 5. `src/skill.ts` checks the answer, and `src/balance.ts` sets all the numbers. The AI never sets them.
-6. `src/skillMaker.ts` uses a hand-made skill from `src/handmade.ts` when there is no model or the answer is bad.
+6. `src/skillMaker.ts` asks again when the answer is bad.
+
+The game can't be played without a model. `src/landingView.ts` comes before the start screen, welcomes new players and leads them through the setup. If the model stops during a run, or gives several bad answers in a row, `src/askModel.ts` lets the run wait until the player tries again. Tests and simulations use `src/fakeModel.ts`.
 
 ### Wishes
 
@@ -26,20 +28,20 @@ At a level-up the player can also describe the skill they want, and gets three t
 3. `src/wish.ts` asks the model to turn the wish into effects, triggers and boosts from the game's own list. Code gives it no types or ideas to start from.
 4. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, adds a type that an effect needs, such as frost for a freeze, and sets a fair price. A strong wish costs more energy or works once per fight. If the player asked for a cost or a cooldown, the strength is balanced around it instead.
 
-The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does. Without a model there are no wishes, only the three offers.
+The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does.
 
 ### Monster cores
 
 The fight in step 2, every elite and the bosses of the first two acts have a monster core, and the slime consumes it in one of two forms. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
 
 1. `src/gear.ts` holds what a core is and the rules it can bend. `src/fight.ts` makes them true.
-2. `src/forge.ts` picks which options the AI sees, asks it to make a core from the beaten monster, the fight and the hero's skills, then checks the answer and sets the numbers. Every core is worth about the same. Without a model it uses hand-made cores.
+2. `src/forge.ts` picks which options the AI sees, asks it to make a core from the beaten monster, the fight and the hero's skills, then checks the answer and sets the numbers. Every core is worth about the same.
 3. `src/art/core.ts` colours the white core paintings with the core's types, up to three, which flow into each other.
 4. `src/art/slimeMoment.ts` plays short scenes with the living slime, and `src/art/eating.ts` is the one in which it consumes a core.
 
 Cores make heroes far stronger than the monsters on the way. The bosses are tuned to beat most of them anyway.
 
-Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
+Players set up the AI from the "Set up AI" page, which the game links to. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 
 ## Saved runs and skills
 

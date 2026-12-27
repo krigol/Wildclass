@@ -61,26 +61,12 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.scene, .map, .moment, .level-up) :is(h1, #tagline) {
+main:has(.scene, .map, .moment, .level-up, .landing) :is(h1, #tagline) {
   display: none;
-}
-#ai {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  padding: 0.6rem 1rem;
-}
-#ai p {
-  flex: 1 1 14rem;
-  margin: 0;
 }
 body:has(.scene) {
   max-width: 80rem;
   padding-block: 0.8rem;
-}
-main:has(.scene) #ai {
-  margin: 0 0 0.7rem;
 }
 .scene {
   display: block;
@@ -571,6 +557,123 @@ main:has(.scene) #ai {
   transform: translate(-50%, -66%);
   pointer-events: none;
 }
+/* The first page. The painting fills the window, and everything lies on top of it. */
+:root:has(.landing) {
+  background: #43233a;
+  scrollbar-gutter: auto;
+  scrollbar-color: #874c33 #2b1a22;
+}
+body:has(.landing) {
+  max-width: 76rem;
+  padding-block: 0 2rem;
+}
+.landing {
+  color: #3a1c14;
+  font:
+    1.2rem / 1.4 Fondamento,
+    serif;
+}
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.parchment {
+  padding: 1.6rem 2rem 2rem;
+}
+.parchment h2 {
+  margin: 0 0 0.5rem;
+  color: #8f1f1c;
+  font-size: 1.8rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.parchment p {
+  margin: 0.5rem 0;
+}
+.parchment a {
+  color: #8f1f1c;
+}
+.parchment .panel {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.parchment.start {
+  width: fit-content;
+  min-width: 24rem;
+  margin: 0 auto 1.5rem;
+  box-sizing: border-box;
+  text-align: center;
+}
+.parchment.start .actions {
+  flex-direction: column;
+  margin: 0.4rem 0 0;
+}
+.sign {
+  min-width: 15rem;
+  padding: 1.9rem 4.6rem 1.4rem;
+  color: #fff3d8;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.1;
+  text-shadow:
+    0 0 0.3rem #2b1a22,
+    0 0.1rem 0 #2b1a22;
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
+.sign:disabled {
+  filter: grayscale(0.7);
+}
+.sign:hover:enabled {
+  filter: brightness(1.18);
+  transform: scale(1.03);
+}
+.sign:active:enabled {
+  transform: scale(0.98);
+}
+.steps li {
+  margin: 0.5rem 0;
+}
+/* As high as the window, except for the top of the parchments below it. */
+.landing header {
+  min-height: calc(100vh - 11rem);
+  padding-top: 1.2rem;
+  box-sizing: border-box;
+  color: #fff3d8;
+  text-shadow:
+    0 0 0.3rem #2b1a22,
+    0 0.15rem 1rem #2b1a22;
+}
+.landing header h2 {
+  margin: 0;
+  color: #ffe2a6;
+  font-size: clamp(3.5rem, 9vw, 7rem);
+  font-weight: 400;
+  line-height: 1;
+}
+.landing header p {
+  margin: 0.4rem 0 0;
+  font-size: 1.5rem;
+}
+.landing .cards {
+  align-items: stretch;
+  margin-bottom: 1rem;
+}
+.landing .cards :is(img, canvas) {
+  float: right;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0 0 0.3rem 0.6rem;
+  object-fit: contain;
+}
+.landing header:has(+ .start) {
+  min-height: calc(100vh - 15rem);
+}
 #log {
   min-height: 6rem;
   margin-top: 1rem;
@@ -583,9 +686,6 @@ main:has(.scene) #ai {
 }
 .flavour {
   font-style: italic;
-}
-.problem {
-  color: #ffd2a8;
 }
 [data-class="physical"] {
   --main: #d9dee8;
@@ -691,4 +791,7 @@ main:has(.scene) #ai {
   max-height: 24rem;
   object-fit: cover;
   border-radius: 12px;
+}
+main:has(.landing) #log {
+  display: none;
 }

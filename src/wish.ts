@@ -1,3 +1,4 @@
+import type { Proposal } from "./askModel";
 import {
   balance,
   budgetFor,
@@ -34,7 +35,6 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import type { Proposal } from "./skillMaker";
 import { readTerms, type Terms } from "./terms";
 import { addWork, type ModelWork, type SkillTiming } from "./timing";
 

@@ -8,10 +8,10 @@ import {
   trace,
 } from "../draw";
 
-const LINE = "#2b1a22";
+export const LINE = "#2b1a22";
 
 /** Smooth noise from -1 to 1. */
-function noise(at: number, seed: number): number {
+export function noise(at: number, seed: number): number {
   const cell = Math.floor(at);
   const t = at - cell;
   const soft = t * t * (3 - 2 * t);
@@ -21,8 +21,10 @@ function noise(at: number, seed: number): number {
   );
 }
 
-/** Rips in the edge: which side, how far along it, how deep and how wide. */
-const RIPS = [
+/** A tear in the edge: which side, how far along it, how deep and how wide. */
+type Rip = readonly [side: number, share: number, deep: number, wide: number];
+
+const RIPS: readonly Rip[] = [
   [0, 0.17, 34, 15],
   [0, 0.71, 52, 20],
   [1, 0.76, 40, 18],
@@ -31,11 +33,19 @@ const RIPS = [
   [3, 0.24, 44, 18],
   [0, 0.93, 22, 26],
   [2, 0.88, 30, 30],
-] as const;
+];
 
-/** The torn outline of the paper, clockwise from the top left. */
-function edge(): Point[] {
-  const [left, top, right, bottom] = [20, 34, WIDTH - 20, HEIGHT - 20];
+/**
+ * The worn outline of a sheet, clockwise from the top left. Without rips it is
+ * whole. `cut` is how much of each side is left out at the corners.
+ */
+export function edge(
+  [left, top]: Point,
+  [right, bottom]: Point,
+  rips: readonly Rip[] = [],
+  seed = 0,
+  cut = 0,
+): Point[] {
   const corners: readonly Point[] = [
     [left, top],
     [right, top],
@@ -53,16 +63,16 @@ function edge(): Point[] {
     const [endX, endY] = corners[(side + 1) % 4] as Point;
     const length = Math.hypot(endX - x, endY - y);
     const [inX, inY] = inward[side] as Point;
-    for (let along = 0; along < length; along += 6) {
+    for (let along = cut; along < length - cut; along += 6) {
       let depth =
         9 +
-        noise(along / 70, side * 90 + 4) * 9 +
-        noise(along / 17, side * 90 + 44) * 4.5 +
-        noise(along / 6, side * 90 + 400) * 1.8;
+        noise(along / 70, seed + side * 90 + 4) * 9 +
+        noise(along / 17, seed + side * 90 + 44) * 4.5 +
+        noise(along / 6, seed + side * 90 + 400) * 1.8;
       // Worn round at the corners.
       const corner = Math.min(along, length - along);
       if (corner < 34) depth += ((34 - corner) / 34) ** 2 * 20;
-      for (const [on, share, deep, wide] of RIPS) {
+      for (const [on, share, deep, wide] of rips) {
         const away =
           Math.abs(along - share * length + noise(along / 9, 7) * 3) / wide;
         if (on === side && away < 1) depth += deep * (1 - away) ** 1.25;
@@ -76,7 +86,7 @@ function edge(): Point[] {
   return points;
 }
 
-function blob(
+export function blob(
   context: Context,
   [x, y]: Point,
   rx: number,
@@ -194,7 +204,7 @@ function drawFolds(context: Context): void {
 
 /** The old paper, painted in flat shades with a dark outline like everything else. */
 export function drawPaper(context: Context): void {
-  const outline = edge();
+  const outline = edge([20, 34], [WIDTH - 20, HEIGHT - 20], RIPS);
   isolated(context, () => {
     context.shadowColor = "rgba(8,8,24,.55)";
     context.shadowBlur = 26;

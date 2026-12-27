@@ -9,6 +9,7 @@ import { readRun, type SavedRun, writeRun } from "./savedRun";
 /** Other pages on the same address share this storage, so the name says whose it is. */
 const RUN_KEY = "wildclass.run";
 const SKILLS_KEY = "wildclass.skills";
+const CONNECTED_KEY = "wildclass.ai-connected";
 /** A copy of saved skills that this version of the game can't read completely. */
 const BACKUP_KEY = "wildclass.skills-backup";
 
@@ -19,6 +20,20 @@ function store(key: string, text: string): boolean {
     return true;
   } catch (error) {
     console.warn(`The game can't save ${key}`, error);
+    return false;
+  }
+}
+
+/** Remembers that the AI worked once, so that the next visit can connect by itself. */
+export function rememberConnection(): void {
+  store(CONNECTED_KEY, "yes");
+}
+
+/** Without this, the browser's permission prompt would greet every first-time visitor. */
+export function wasConnected(): boolean {
+  try {
+    return localStorage.getItem(CONNECTED_KEY) === "yes";
+  } catch {
     return false;
   }
 }

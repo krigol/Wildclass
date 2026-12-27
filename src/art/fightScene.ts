@@ -52,7 +52,7 @@ export interface FightPicture {
   readonly hero: SlimeLook;
 }
 
-interface Stage {
+export interface Stage {
   readonly context: Context;
   readonly width: number;
   readonly height: number;
@@ -64,6 +64,8 @@ interface Stage {
  * canvas rarely lines up with the screen's own dots. More can't be seen.
  */
 const DENSITY = 2;
+/** A picture as big as the window would otherwise be too much work on a big screen. */
+const MAX_DOTS = 4_000_000;
 /** For computers that can't keep up with the many dots. */
 const LOW_DENSITY = 1;
 /** Below about 35 pictures a second, in milliseconds. */
@@ -133,7 +135,7 @@ function drawLit(
   context.drawImage(canvas, 0, 0, width, height);
 }
 
-function drawGlow(
+export function drawGlow(
   context: Context,
   [x, y]: Point,
   radius: number,
@@ -189,7 +191,7 @@ function tonedImage(name: ImageName, { image, tone }: Place) {
 }
 
 /** Draws a plant or rock that stands on a point. */
-function drawProp(
+export function drawProp(
   { context, place }: Stage,
   name: ImageName,
   [x, y]: Point,
@@ -205,7 +207,7 @@ function drawProp(
   context.restore();
 }
 
-function drawEnemy(
+export function drawEnemy(
   stage: Stage,
   enemy: EnemyId,
   [x, y]: Point,
@@ -231,6 +233,39 @@ function drawEnemy(
   );
 }
 
+/** Draws the place behind everything, and says where it ended up. */
+export function drawPlace({ context, width, height, place }: Stage): {
+  readonly top: number;
+  readonly height: number;
+} {
+  const background = imageOf(place.image);
+  // The place fills the stage. A flat stage cuts off its top and bottom, but
+  // the ground stays at the same height, so there is room for tall enemies.
+  const scale = Math.max(width / background.width, height / background.height);
+  const placeWidth = background.width * scale;
+  const placeHeight = background.height * scale;
+  const top = (height - placeHeight) * place.feet;
+  context.drawImage(
+    background,
+    (width - placeWidth) / 2,
+    top,
+    placeWidth,
+    placeHeight,
+  );
+  return { top, height: placeHeight };
+}
+
+export function drawHero(
+  stage: Stage,
+  [x, y]: Point,
+  size: number,
+  look: SlimeLook,
+  time: number,
+): void {
+  drawShadow(stage, [x, y - size * 0.011], size * 0.38, 0.42);
+  drawLit(stage, (layer) => drawSlime(layer, [x, y], size, look, time));
+}
+
 function drawFight(
   context: Context,
   width: number,
@@ -240,20 +275,7 @@ function drawFight(
 ): void {
   const place: Place = PLACES[picture.place];
   const stage: Stage = { context, width, height, place };
-  const background = imageOf(place.image);
-  // The place fills the stage. A flat stage cuts off its top and bottom, but
-  // the ground stays at the same height, so there is room for tall enemies.
-  const scale = Math.max(width / background.width, height / background.height);
-  const forestWidth = background.width * scale;
-  const forestHeight = background.height * scale;
-  const forestTop = (height - forestHeight) * place.feet;
-  context.drawImage(
-    background,
-    (width - forestWidth) / 2,
-    forestTop,
-    forestWidth,
-    forestHeight,
-  );
+  const { top: forestTop, height: forestHeight } = drawPlace(stage);
 
   const isNarrow = width / height < 1.3;
   // Everything in front of the background is sized by this.
@@ -287,12 +309,8 @@ function drawFight(
   );
 
   drawEnemy(stage, picture.enemy, [enemyX, ground], unit, time);
-  drawShadow(stage, [heroX, ground + unit * 0.006], unit * 0.21, 0.42);
-  drawLit(stage, (layer) => {
-    const size = unit * (isNarrow ? 0.49 : 0.55);
-    const feet: Point = [heroX, ground + unit * 0.012];
-    drawSlime(layer, feet, size, picture.hero, time);
-  });
+  const size = unit * (isNarrow ? 0.49 : 0.55);
+  drawHero(stage, [heroX, ground + unit * 0.012], size, picture.hero, time);
 
   const { isStill } = place.props;
   const sway = isStill ? 0 : Math.sin(time * 1.3) * 0.05;
@@ -305,20 +323,23 @@ function drawFight(
   });
 }
 
-export interface FightScene {
-  readonly element: HTMLCanvasElement;
-  /** Changes what the scene shows. */
-  readonly update: (picture: FightPicture) => void;
-}
+type Paint = (
+  context: Context,
+  width: number,
+  height: number,
+  time: number,
+) => void;
 
-/** A living picture of the fight. The game also works when it can't be shown. */
-export function createFightScene(): FightScene {
-  const canvas = create("canvas", "scene");
+/** A canvas that keeps moving while it is on the page. It stays hidden without paintings. */
+export function livingPicture(
+  className: string,
+  paint: Paint,
+): { readonly element: HTMLCanvasElement; readonly start: () => void } {
+  const canvas = create("canvas", className);
   canvas.hidden = true;
   canvas.role = "img";
   const context = canvas.getContext("2d");
   const stillness = matchMedia("(prefers-reduced-motion: reduce)");
-  let picture: FightPicture | undefined;
   let isRunning = false;
   let density = DENSITY;
   let lastFrame = 0;
@@ -334,23 +355,24 @@ export function createFightScene(): FightScene {
   };
 
   const draw = (milliseconds: number) => {
-    // It stops when the canvas leaves the page, and `update` starts it again.
+    // It stops when the canvas leaves the page, and `start` starts it again.
     isRunning = canvas.isConnected && context !== null;
-    if (!isRunning || !context || !picture) return;
+    if (!isRunning || !context) return;
     watchSpeed(milliseconds);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const pixelWidth = Math.round(width * density);
-    const pixelHeight = Math.round(height * density);
+    const dots = Math.min(density, Math.sqrt(MAX_DOTS / (width * height || 1)));
+    const pixelWidth = Math.round(width * dots);
+    const pixelHeight = Math.round(height * dots);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     }
     if (pixelWidth > 0 && pixelHeight > 0) {
-      context.setTransform(density, 0, 0, density, 0, 0);
+      context.setTransform(dots, 0, 0, dots, 0, 0);
       context.imageSmoothingQuality = "high";
       const time = stillness.matches ? 0 : milliseconds / 1000;
-      drawFight(context, width, height, picture, time);
+      paint(context, width, height, time);
     }
     requestAnimationFrame(draw);
   };
@@ -365,14 +387,32 @@ export function createFightScene(): FightScene {
       canvas.hidden = context === null;
       start();
     },
-    (error: unknown) => console.warn("The fight can't be drawn", error),
+    (error: unknown) => console.warn("The picture can't be drawn", error),
+  );
+  return { element: canvas, start };
+}
+
+export interface FightScene {
+  readonly element: HTMLCanvasElement;
+  /** Changes what the scene shows. */
+  readonly update: (picture: FightPicture) => void;
+}
+
+/** A living picture of the fight. The game also works when it can't be shown. */
+export function createFightScene(): FightScene {
+  let picture: FightPicture | undefined;
+  const { element, start } = livingPicture(
+    "scene",
+    (context, width, height, time) => {
+      if (picture) drawFight(context, width, height, picture, time);
+    },
   );
   return {
-    element: canvas,
+    element,
     update: (next) => {
       picture = next;
       const { name } = ENEMIES[next.enemy];
-      canvas.ariaLabel = `Your slime faces ${name}`;
+      element.ariaLabel = `Your slime faces ${name}`;
       start();
     },
   };
