@@ -1,26 +1,35 @@
 import { expect, it } from "vitest";
 import { LAST_ACT } from "./acts";
+import { EXPERIENCE } from "./path";
 import { experienceLimit, levelFor, MAX_LEVEL } from "./run";
 import { slimeLook } from "./slimeLook";
 import { NO_USAGE } from "./usage";
 
-const rankAt = (level: number) => slimeLook(level, NO_USAGE).rank;
-/** The highest level that a hero can have at the end of this act. */
-const lastLevel = (act: number) => levelFor(experienceLimit(act));
+const FIRE = { ...NO_USAGE, fire: { ready: 5, used: 2 } };
 
-it("grows for the first time with the last level-up of the first act", () => {
-  expect(rankAt(lastLevel(1) - 1)).toBe(1);
-  expect(rankAt(lastLevel(1))).toBe(2);
+/** The look before an act's second fight and after it. Both of its first stops are fights. */
+function secondFight(act: number) {
+  const before = experienceLimit(act - 1) + EXPERIENCE.fight;
+  return [before, before + EXPERIENCE.fight].map((experience) =>
+    slimeLook(levelFor(experience), FIRE),
+  );
+}
+
+it("evolves with the second fight of each act", () => {
+  const plain = { rank: 1, types: [] };
+  const coloured = { rank: 1, types: ["fire"] };
+  const withLegs = { rank: 2, types: ["fire"] };
+  const final = { rank: 3, types: ["fire"] };
+  expect(LAST_ACT).toBe(3);
+  expect(slimeLook(1, FIRE)).toEqual(plain);
+  expect(secondFight(1)).toEqual([plain, coloured]);
+  expect(secondFight(2)).toEqual([coloured, withLegs]);
+  expect(secondFight(3)).toEqual([withLegs, final]);
+  expect(slimeLook(MAX_LEVEL, FIRE)).toEqual(final);
 });
 
-it("reaches its final form with the first level-up of the last act", () => {
-  expect(rankAt(lastLevel(LAST_ACT - 1))).toBe(2);
-  expect(rankAt(lastLevel(LAST_ACT - 1) + 1)).toBe(3);
-  expect(rankAt(MAX_LEVEL)).toBe(3);
-});
-
-it("is a plain slime until the player has used a type", () => {
-  expect(slimeLook(1, NO_USAGE).types).toEqual([]);
+it("has no colours without a used type", () => {
+  expect(slimeLook(MAX_LEVEL, NO_USAGE).types).toEqual([]);
 });
 
 it("shows only used types, with the most used one first", () => {
@@ -30,7 +39,7 @@ it("shows only used types, with the most used one first", () => {
     storm: { ready: 5, used: 5 },
     frost: { ready: 5, used: 0 },
   };
-  expect(slimeLook(1, usage).types).toEqual(["storm", "fire"]);
+  expect(slimeLook(3, usage).types).toEqual(["storm", "fire"]);
 });
 
 it("shows at most three types", () => {
@@ -41,5 +50,5 @@ it("shows at most three types", () => {
     frost: { ready: 5, used: 3 },
     holy: { ready: 5, used: 4 },
   };
-  expect(slimeLook(1, usage).types).toEqual(["holy", "frost", "storm"]);
+  expect(slimeLook(3, usage).types).toEqual(["holy", "frost", "storm"]);
 });
