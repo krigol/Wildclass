@@ -1,6 +1,6 @@
 import { asBanner, asSign, asTypeSign, onParchment } from "./art/painted";
 import type { PlaceName } from "./art/places";
-import { scenery } from "./art/scenery";
+import { type Cast, scenery } from "./art/scenery";
 import { create } from "./dom";
 import type { SpellClass } from "./skill";
 
@@ -11,6 +11,33 @@ export function paintedPage(
   ...content: readonly HTMLElement[]
 ): HTMLElement {
   return create("div", `painted ${className}`, scenery(place), ...content);
+}
+
+/** A page that tells what happens on the right, while someone stands on the left. */
+export function scenicPage(
+  place: PlaceName,
+  cast: Cast,
+  ...content: readonly HTMLElement[]
+): HTMLElement {
+  return create("div", "painted scenic", scenery(place, cast), ...content);
+}
+
+/** The sheet with the story of a scenic page. */
+export function toldOn(seed: number, ...content: Node[]): HTMLElement {
+  return onParchment(create("section", "told", ...content), seed);
+}
+
+/** One thing to do on a scenic page. */
+export function optionOn(
+  seed: number,
+  text: string,
+  choose: HTMLButtonElement,
+): HTMLElement {
+  asSign(choose);
+  return onParchment(
+    create("section", "option", create("p", "", text), choose),
+    seed,
+  );
 }
 
 /** The words that lie on the scene itself. */

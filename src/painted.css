@@ -111,20 +111,20 @@ main:has(.painted) #log:empty {
   display: none;
 }
 /* A page with one column under a title. */
-.painted:is(.leveling, .cores) {
+.painted.column {
   max-width: 88em;
   min-height: 100vh;
   margin: 0 auto;
   padding: 0.4em 1em 1em;
   box-sizing: border-box;
 }
-.painted:is(.leveling, .cores, .eating) > .title {
+.painted:is(.column, .eating) > .title {
   margin: 0;
   padding: 0.2em 0;
   font-size: 2.6em;
   text-align: center;
 }
-.painted:is(.leveling, .cores) .title {
+.painted.column .title {
   text-align: center;
 }
 .painted .gear-row {
@@ -161,4 +161,59 @@ main:has(.painted) #log:empty {
 }
 .painted .offer h3 {
   margin-top: 0.25em;
+}
+
+.painted .experience-steps span {
+  border-color: #6d3b2a;
+}
+.painted .experience-steps :is(.earned, .new, .offered) {
+  border-color: #b8721f;
+}
+.painted .experience-steps .offered {
+  color: #8f1f1c;
+}
+.painted.scenic .sign {
+  font-size: 1.1em;
+}
+.painted .change {
+  background: #6d3b2a;
+  color: #ffdc82;
+}
+/* A page that tells what happens beside the slime, which stands on the left. */
+.painted.scenic {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(56em, 60vw);
+  min-height: 100vh;
+  /* The slime has the rest. */
+  margin-left: auto;
+  padding: 1em 3em 1em 0;
+  box-sizing: border-box;
+}
+.scenic .told h2 {
+  margin-bottom: 0.2em;
+  font-size: 2em;
+}
+.scenic .told {
+  font-size: 1.35em;
+}
+.scenic .experience {
+  margin-top: 0.4em;
+}
+/* What can be done, each on a sheet with its button on the right. */
+.scenic .option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em 1.5em;
+  padding: 1em 1.4em 1.2em 1.8em;
+  font-size: 1.25em;
+}
+.scenic .option button {
+  margin: 0;
+}
+.scenic .told .actions {
+  margin-top: 0.8em;
 }
