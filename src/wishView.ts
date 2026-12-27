@@ -15,6 +15,10 @@ const EXAMPLES = [
 interface WishActions {
   readonly onWish: (wish: string) => Promise<GrantedWish | FailedWish>;
   readonly onChoose: (skill: Skill) => void;
+  /** Skills from wishes made before the game was closed. */
+  readonly granted: readonly Skill[];
+  /** Without the AI, granted skills can still be chosen, but there are no new wishes. */
+  readonly canWish: boolean;
 }
 
 /**
@@ -23,9 +27,9 @@ interface WishActions {
  */
 export function wishPanel(
   level: number,
-  { onWish, onChoose }: WishActions,
+  { onWish, onChoose, granted: earlier, canWish }: WishActions,
 ): HTMLElement {
-  let left = MAX_WISHES;
+  let left = MAX_WISHES - earlier.length;
   const field = create("input", "");
   field.type = "text";
   field.id = "wish";
@@ -41,22 +45,40 @@ export function wishPanel(
   status.role = "status";
   const granted = create("div", "cards");
 
+  const addCard = (skill: Skill) => {
+    const choose = button("Choose", () => onChoose(skill));
+    choose.ariaLabel = `Choose ${skill.name}`;
+    granted.prepend(
+      create("section", "choice", skillCard(skill, level, choose)),
+    );
+  };
+  const showLeft = () => {
+    form.hidden = !canWish;
+    if (!canWish) {
+      status.textContent =
+        "These are from your wishes. New ones need the AI, so connect it before your next level-up.";
+      return;
+    }
+    submit.disabled = left <= 0;
+    field.disabled = left <= 0;
+    status.textContent =
+      left > 0
+        ? `Take it, or word it differently. Tries left: ${left}.`
+        : "That was your last try. Take one of these, or one of the offers.";
+  };
+  if (earlier.length > 0) {
+    earlier.forEach(addCard);
+    showLeft();
+  }
+
   const showResult = (result: GrantedWish | FailedWish) => {
     if ("problem" in result) {
       status.textContent = `The AI couldn't turn that into a skill: ${result.problem}. This didn't cost you a try.`;
       return;
     }
     left--;
-    const { skill } = result;
-    const choose = button("Choose", () => onChoose(skill));
-    choose.ariaLabel = `Choose ${skill.name}`;
-    granted.prepend(
-      create("section", "choice", skillCard(skill, level, choose)),
-    );
-    status.textContent =
-      left > 0
-        ? `Take it, or word it differently. Tries left: ${left}.`
-        : "That was your last try. Take one of these, or one of the offers.";
+    addCard(result.skill);
+    showLeft();
   };
 
   form.addEventListener("submit", (event) => {
@@ -66,9 +88,8 @@ export function wishPanel(
     submit.disabled = true;
     status.textContent = "The AI is shaping your wish…";
     void onWish(wish).then((result) => {
+      submit.disabled = false;
       showResult(result);
-      submit.disabled = left === 0;
-      field.disabled = left === 0;
     });
   });
   return create(

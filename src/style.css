@@ -37,7 +37,8 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-button[hidden] {
+button[hidden],
+.wish form[hidden] {
   display: none;
 }
 code {

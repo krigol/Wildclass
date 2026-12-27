@@ -6,8 +6,10 @@ import { levelUpMoment } from "./art/levelUpMoment";
 import { mixDamage } from "./balance";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
+import { continueView } from "./continueView";
 import { capitalise } from "./describe";
 import { button, byId, create } from "./dom";
+import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
 import { experienceBar } from "./experienceView";
@@ -44,10 +46,18 @@ import {
   travel,
 } from "./run";
 import { fightLine, gearLine, levelUpLine, stopLine } from "./runLog";
+import {
+  type Action,
+  type Offers,
+  replay,
+  type SavedRun,
+  type Stage,
+} from "./savedRun";
 import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
 import { skillCard, typeCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
 import { stayAwake } from "./stayAwake";
+import { forgetRun, loadRun, saveRun } from "./storage";
 import { inSeconds, type TimedSkill } from "./timing";
 import { grantWish } from "./wish";
 import { wishPanel } from "./wishView";
@@ -67,6 +77,7 @@ const connectButton = byId("connect", HTMLButtonElement);
 const aiStatus = byId("ai-status", HTMLParagraphElement);
 const screen = byId("screen", HTMLElement);
 const log = byId("log", HTMLElement);
+const saveProblem = byId("save-problem", HTMLParagraphElement);
 
 let aiReady = false;
 const wakeAi = stayAwake(warmUp);
@@ -104,6 +115,30 @@ function show(...content: HTMLElement[]): void {
   heading.focus();
 }
 
+/** Keeps the run in the browser, so that it survives closing the page. */
+function save(run: Run, stage: Stage): void {
+  saveProblem.hidden = saveRun({ run, stage, story, timedSkills });
+}
+
+/** Goes on exactly where the saved run was left. */
+function resume({ run, stage, ...saved }: SavedRun): void {
+  story = [...saved.story];
+  timedSkills = [...saved.timedSkills];
+  switch (stage.at) {
+    case "stop":
+      showStop(run, stage.actions);
+      return;
+    case "drop":
+      void showDrop(run, [], 0, stage.forged);
+      return;
+    case "training":
+      showTraining(run, []);
+      return;
+    case "done":
+      continueRun(run, [], 0, stage.offers);
+  }
+}
+
 function showLog(lines: readonly string[]): void {
   log.replaceChildren(...lines.map((line) => create("p", "", line)));
 }
@@ -137,6 +172,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     picked.length === STARTING_SKILLS,
   );
   show(
+    ...continueView(loadRun(), resume),
     create("h2", "", `Pick ${STARTING_SKILLS} types to mix`),
     create(
       "p",
@@ -149,11 +185,13 @@ function showStart(picked: readonly SpellClass[] = []): void {
 }
 
 function showPath(run: Run, news: readonly string[] = [], gained = 0): void {
+  save(run, { at: "done" });
   showLog(news);
   show(...pathView(run, gained, (index) => showStop(travel(run, index))));
 }
 
-function showStop(run: Run): void {
+function showStop(run: Run, actions: readonly Action[] = []): void {
+  save(run, { at: "stop", actions });
   showLog([]);
   const stop = currentStop(run);
   switch (stop?.place) {
@@ -169,14 +207,20 @@ function showStop(run: Run): void {
           const after = applyResult(run, result);
           const news = whatChanged(run, after);
           story.push(stopLine(run, `${event.title}, ${choice.label}`, news));
-          if (result.training) showTraining(after, news);
-          else continueRun(after, news, after.experience - run.experience);
+          if (result.training) {
+            save(after, { at: "training" });
+            showTraining(after, news);
+          } else continueRun(after, news, after.experience - run.experience);
         }),
       );
       return;
     }
-    default:
-      showFight(run, startStopFight(run));
+    default: {
+      const start = startStopFight(run);
+      const fight = replay(start, actions);
+      if (fight) showFight(run, fight, actions);
+      else showFight(run, start);
+    }
   }
 }
 
@@ -229,8 +273,14 @@ function whatChanged(before: Run, after: Run): string[] {
  * Level-ups come first, then the path. The path only shows the experience just
  * gained when there was no level-up, because a level-up already celebrates it.
  */
-function continueRun(run: Run, news: readonly string[], gained = 0): void {
-  if (canLevelUp(run)) void showLevelUp(run, news);
+function continueRun(
+  run: Run,
+  news: readonly string[],
+  gained = 0,
+  offers?: Offers,
+): void {
+  save(run, { at: "done", ...(offers ? { offers } : {}) });
+  if (canLevelUp(run)) void showLevelUp(run, news, offers);
   else if (isActDone(run)) showNextAct(run, news);
   else showPath(run, news, gained);
 }
@@ -253,7 +303,11 @@ function isRunWon(run: Run): boolean {
   return currentStop(run)?.place === "boss" && run.act === LAST_ACT;
 }
 
-function showFight(run: Run, fight: Fight): void {
+function showFight(
+  run: Run,
+  fight: Fight,
+  actions: readonly Action[] = [],
+): void {
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
     story.push(fightLine(run, fight));
@@ -265,10 +319,11 @@ function showFight(run: Run, fight: Fight): void {
     const left = { ...run, hero: { ...run.hero, health: fight.health } };
     const news = [...fight.log, ...whatChanged(left, finished)];
     const gained = finished.experience - run.experience;
-    if (dropsGear(finished)) void showDrop(finished, fight, news, gained);
+    if (dropsGear(finished)) void showDrop(finished, news, gained);
     else continueRun(finished, news, gained);
     return;
   }
+  save(run, { at: "stop", actions });
   if (aiReady) wakeAi();
   const stop = currentStop(run);
   if (stop && "enemy" in stop) {
@@ -282,8 +337,9 @@ function showFight(run: Run, fight: Fight): void {
   const offered = stop ? EXPERIENCE[stop.place] : 0;
   show(
     ...fightView(fight, scene.element, experienceBar(run, { offered }), {
-      onUse: (index) => showFight(run, useSkill(fight, index)),
-      onEndTurn: () => showFight(run, endTurn(fight)),
+      onUse: (index) =>
+        showFight(run, useSkill(fight, index), [...actions, index]),
+      onEndTurn: () => showFight(run, endTurn(fight), [...actions, "end"]),
     }),
   );
 }
@@ -306,43 +362,49 @@ function timeGear(forged: readonly ForgedGear[], level: number): void {
 /** The beaten enemy leaves two pieces of gear, and the slime eats one. */
 async function showDrop(
   run: Run,
-  fight: Fight,
   news: readonly string[],
   gained: number,
+  made?: readonly ForgedGear[],
 ): Promise<void> {
   const stop = currentStop(run);
   if (!stop || !("enemy" in stop)) return;
   const { hero } = run;
-  const { name } = fight.enemy.kind;
+  const { name } = ENEMIES[stop.enemy];
   showLog(news);
-  show(
-    dropTitle(name),
-    create(
-      "p",
-      "",
-      aiReady
-        ? "The AI looks at how you fought, and makes something out of the remains…"
-        : "Something in the remains still glows…",
-    ),
-  );
-  const forged = await forgeGear(
-    {
-      enemy: stop.enemy,
-      enemyName: name,
-      skills: hero.skills,
-      gear: hero.gear,
-      level: hero.level,
-      lastFight: story.at(-1) ?? "",
-    },
-    aiReady ? ollamaModel : null,
-    Math.random,
-  );
-  timeGear(forged, hero.level);
+  if (!made) {
+    save(run, { at: "drop" });
+    show(
+      dropTitle(name),
+      create(
+        "p",
+        "",
+        aiReady
+          ? "The AI looks at how you fought, and makes something out of the remains…"
+          : "Something in the remains still glows…",
+      ),
+    );
+    made = await forgeGear(
+      {
+        enemy: stop.enemy,
+        enemyName: name,
+        skills: hero.skills,
+        gear: hero.gear,
+        level: hero.level,
+        lastFight: story.at(-1) ?? "",
+      },
+      aiReady ? ollamaModel : null,
+      Math.random,
+    );
+    timeGear(made, hero.level);
+    save(run, { at: "drop", forged: made });
+  }
+  const forged = made;
   show(
     ...dropView(name, hero.level, forged, (gear) => {
       story.push(gearLine(forged, gear, hero.level));
       showLog([]);
       const after = swallow(run, gear);
+      save(after, { at: "done" });
       show(
         ...eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
           continueRun(after, news, gained),
@@ -353,15 +415,19 @@ async function showDrop(
   );
 }
 
-async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
+async function showLevelUp(
+  run: Run,
+  news: readonly string[],
+  offers?: Offers,
+): Promise<void> {
   showLog(news);
   const level = run.hero.level + 1;
   const title = create("h2", "", `You reach level ${level}!`);
   const status = aiReady
     ? "The AI is designing your choices…"
     : "Preparing your choices…";
-  const wished: Skill[] = [];
-  let choices: readonly Choice[] = [];
+  const wished: Skill[] = [...(offers?.wished ?? [])];
+  let choices: readonly Choice[] = offers?.choices ?? [];
   let isFinished = false;
   const finish = (skill?: Skill, replaced?: number): void => {
     isFinished = true;
@@ -376,43 +442,50 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
     if (isFull) showReplace(run, skill, finish, showAll);
     else finish(skill);
   };
+  const saveOffers = () =>
+    save(run, { at: "done", offers: { choices, wished } });
   let offersReady = (): void => {};
-  const offers = new Promise<void>((resolve) => {
+  const offered = new Promise<void>((resolve) => {
     offersReady = resolve;
   });
   const lastFight = story.findLast((line) =>
     /^[\d.]+ (Fight|Elite|Boss)/.test(line),
   );
-  const wishes = aiReady
-    ? wishPanel(level, {
-        onWish: async (wish) => {
-          await offers;
-          const result = await grantWish(
-            {
-              wish,
-              skills: run.hero.skills,
-              gear: run.hero.gear,
+  // After a reload, the AI can take minutes to wake up, and granted wishes don't need it.
+  const wishes =
+    aiReady || wished.length > 0
+      ? wishPanel(level, {
+          onWish: async (wish) => {
+            await offered;
+            const result = await grantWish(
+              {
+                wish,
+                skills: run.hero.skills,
+                gear: run.hero.gear,
+                level,
+                ...(lastFight ? { lastFight } : {}),
+              },
+              ollamaModel,
+            );
+            // The player moved on, and this may already be another run.
+            if (isFinished) return result;
+            const failed = "problem" in result;
+            if (!failed) wished.push(result.skill);
+            timedSkills.push({
+              ...result.timing,
+              name: failed ? `Wish "${wish}"` : result.skill.name,
               level,
-              ...(lastFight ? { lastFight } : {}),
-            },
-            ollamaModel,
-          );
-          // The player moved on, and this may already be another run.
-          if (isFinished) return result;
-          const failed = "problem" in result;
-          if (!failed) wished.push(result.skill);
-          timedSkills.push({
-            ...result.timing,
-            name: failed ? `Wish "${wish}"` : result.skill.name,
-            level,
-            used: !failed,
-            ...(failed ? { problem: result.problem } : {}),
-          });
-          return result;
-        },
-        onChoose: choose,
-      })
-    : create("p", "", "Connect the AI to make a wish at your next level-up.");
+              used: !failed,
+              ...(failed ? { problem: result.problem } : {}),
+            });
+            saveOffers();
+            return result;
+          },
+          onChoose: choose,
+          granted: wished,
+          canWish: aiReady,
+        })
+      : create("p", "", "Connect the AI to make a wish at your next level-up.");
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
   // A picture that left the page stands still, so coming back needs a new one.
@@ -434,23 +507,26 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
     title.tabIndex = -1;
     title.focus();
   });
-  choices = await levelUpChoices(
-    run,
-    aiReady ? ollamaModel : null,
-    Math.random,
-  );
-  for (const { kind, made } of choices) {
-    const { skill, source, timing, problem } = made;
-    if (timing) {
-      timedSkills.push({
-        ...timing,
-        // The hand-made skill's name would hide that the AI's answer failed.
-        name: source === "ai" ? skill.name : CHOICE_TITLES[kind],
-        level,
-        used: source === "ai",
-        ...(problem ? { problem } : {}),
-      });
+  if (!offers) {
+    choices = await levelUpChoices(
+      run,
+      aiReady ? ollamaModel : null,
+      Math.random,
+    );
+    for (const { kind, made } of choices) {
+      const { skill, source, timing, problem } = made;
+      if (timing) {
+        timedSkills.push({
+          ...timing,
+          // The hand-made skill's name would hide that the AI's answer failed.
+          name: source === "ai" ? skill.name : CHOICE_TITLES[kind],
+          level,
+          used: source === "ai",
+          ...(problem ? { problem } : {}),
+        });
+      }
     }
+    saveOffers();
   }
   const cards = choices.map((choice) => choiceCard(choice, level, choose));
   const keep = button("Keep your skills", () => finish());
@@ -538,6 +614,7 @@ function feedbackLink(report: readonly string[]): HTMLElement {
 
 function showEnd(run: Run, fight: Fight): void {
   const { act, hero, route, path } = run;
+  forgetRun();
   const won = fight.outcome === "won";
   const report = runReport({
     run,
