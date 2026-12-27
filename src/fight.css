@@ -1,9 +1,21 @@
 /* A fight. The scene fills the window, with the numbers on top and the skills below. */
+main:has(.fighting) {
+  display: grid;
+  grid-template: "problem" auto "fight" 1fr / minmax(0, 1fr);
+  min-height: 100vh;
+}
+main:has(.fighting) #save-problem {
+  grid-area: problem;
+}
+main:has(.fighting) #screen {
+  display: grid;
+  grid-area: fight;
+}
 .fighting {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 100vh;
+  min-width: 0;
   padding: 0.5em 0.8em 0.3em;
   box-sizing: border-box;
 }
@@ -62,7 +74,6 @@ main:has(.fighting) #log {
 }
 .fighting progress::-webkit-progress-value {
   background: linear-gradient(var(--light) 25%, var(--full) 60%);
-  transition: width 0.3s;
 }
 .fighting progress::-moz-progress-bar {
   background: linear-gradient(var(--light) 25%, var(--full) 60%);
@@ -83,11 +94,13 @@ main:has(.fighting) #log {
   flex: 1 0 9em;
 }
 .fighting .skill-bar {
-  align-items: flex-end;
+  /* Without room beside the skills, the button goes above them. */
+  flex-wrap: wrap-reverse;
+  align-items: end;
   margin: 0;
 }
 .fighting .slots {
-  flex-wrap: nowrap;
+  box-sizing: border-box;
   gap: 0.5em;
   padding: 1.4em 1.7em 1.5em;
   color: #fff3d8;
@@ -121,20 +134,68 @@ main:has(.fighting) #log {
 .fighting .turn {
   flex-direction: column;
   gap: 0;
+  margin-left: auto;
   color: #fff3d8;
   font-size: 1.2em;
   text-shadow:
     0 0 0.3em #2b1a22,
     0 0 0.6em #2b1a22;
 }
+/* Between the two parchments. */
 main:has(.fighting) #log {
-  position: fixed;
-  top: 0.8em;
-  left: 36.5%;
+  grid-area: fight;
+  place-self: start center;
+  z-index: 1;
   width: 27%;
   max-width: none;
   max-height: 11em;
-  margin: 0;
+  margin: 0.8em 0 0;
   overflow-y: auto;
   box-sizing: border-box;
+}
+
+/* The card of any core opens at the right end of the row, so that it stays in the window. */
+.fighting .hero-state {
+  position: relative;
+}
+.fighting .gear-slot {
+  position: static;
+}
+.fighting .gear-slot > .gear {
+  right: 0;
+  left: auto;
+}
+.fighting .sides .hero {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 60rem) {
+  /* The card of any skill starts at the left, so that it stays in the window. */
+  .fighting .slot {
+    position: static;
+  }
+}
+@media (max-width: 40rem) {
+  main:has(.fighting) {
+    grid-template: "problem" auto "fight" 1fr "log" auto / minmax(0, 1fr);
+  }
+  main:has(.fighting) #log {
+    grid-area: log;
+    width: auto;
+    margin: 0.5em;
+  }
+  .fighting .sides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3em;
+  }
+  .fighting .slots {
+    width: 100%;
+  }
+  .fighting .slot {
+    width: auto;
+  }
+  .fighting .slot .skill {
+    width: 100%;
+  }
 }
