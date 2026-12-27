@@ -15,15 +15,16 @@ import { connectView } from "./connectView";
 import { continueView } from "./continueView";
 import { dropView, eatingView, wakingView } from "./coreView";
 import { button, byId, create, slideAway } from "./dom";
+import { endView } from "./endView";
 import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
 import { experienceBar } from "./experienceView";
-import { feedbackUrl, runReport } from "./feedback";
+import { runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
-import { gearCard, paintedGearRow } from "./gearView";
+import { paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
 import { landingView } from "./landingView";
 import {
@@ -74,7 +75,6 @@ import {
   type Stage,
 } from "./savedRun";
 import type { Skill } from "./skill";
-import { skillCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
 import { startView } from "./startView";
 import { stayAwake } from "./stayAwake";
@@ -189,6 +189,11 @@ function showStart(): void {
 /** Where the hero is outside of the hardest fights. */
 function placeOf(run: Run): PlaceName {
   return actPlan(run.act).places.fight;
+}
+
+/** Where elites and the boss wait. */
+function bossPlaceOf(run: Run): PlaceName {
+  return actPlan(run.act).places.elite;
 }
 
 function castOf({ hero, usage }: Run): Cast {
@@ -325,24 +330,31 @@ function showKeep(
   };
   showLog(news);
   show(
-    keepView(ENEMIES[stop.enemy].name, run.hero, collection, isWon, {
-      onKeep: (skill, replaced) => {
-        const now = latest();
-        let changed: Collection;
-        try {
-          changed = keep(now, skill, replaced);
-        } catch {
-          // Another tab took the place, so the player chooses again.
-          showKeep(run, now, news, onDone);
-          return;
-        }
-        story.push(
-          `Saved ${skill.name} for later runs${replaced ? `, instead of ${replaced.name}` : ""}.`,
-        );
-        finish(changed);
+    keepView(
+      bossPlaceOf(run),
+      ENEMIES[stop.enemy].name,
+      run.hero,
+      collection,
+      isWon,
+      {
+        onKeep: (skill, replaced) => {
+          const now = latest();
+          let changed: Collection;
+          try {
+            changed = keep(now, skill, replaced);
+          } catch {
+            // Another tab took the place, so the player chooses again.
+            showKeep(run, now, news, onDone);
+            return;
+          }
+          story.push(
+            `Saved ${skill.name} for later runs${replaced ? `, instead of ${replaced.name}` : ""}.`,
+          );
+          finish(changed);
+        },
+        onSkip: () => finish(latest()),
       },
-      onSkip: () => finish(latest()),
-    }),
+    ),
   );
 }
 
@@ -637,19 +649,8 @@ async function showLevelUp(
   offersReady();
 }
 
-/** Opens in a new tab, so the run's end screen stays. */
-function feedbackLink(report: readonly string[]): HTMLElement {
-  const link = create("a", "button", "Give feedback");
-  link.href = feedbackUrl(report);
-  link.target = "_blank";
-  link.rel = "noopener";
-  return link;
-}
-
 function showEnd(run: Run, fight: Fight): void {
-  const { act, hero, route, path } = run;
   forgetRun();
-  const won = fight.outcome === "won";
   const report = runReport({
     run,
     fight,
@@ -658,71 +659,20 @@ function showEnd(run: Run, fight: Fight): void {
     // Set when the game is published.
     version: import.meta.env.VITE_VERSION ?? "local",
   });
+  const stop = currentStop(run);
+  // Whoever won the last fight stands there.
+  const isLost = fight.outcome === "lost" && stop && "enemy" in stop;
   show(
-    create("h2", "", won ? "You won the run!" : "Your hero has fallen"),
-    create(
-      "p",
-      "",
-      won
-        ? `${fight.enemy.kind.name} is defeated, and you have ${fight.health} health left. You now have ${loadCollection().places} places for saved skills.`
-        : `${fight.enemy.kind.name} won in act ${act}, step ${route.length} of ${path.length}, with ${fight.enemy.health} health left.`,
+    endView(
+      bossPlaceOf(run),
+      isLost ? { enemy: stop.enemy } : castOf(run),
+      run,
+      fight,
+      loadCollection().places,
+      report,
+      showStart,
     ),
-    create(
-      "div",
-      "actions",
-      button("New run", () => showStart()),
-      feedbackLink(report),
-      copyButton(report),
-    ),
-    create(
-      "p",
-      "",
-      "Feedback opens a short Google Form with the report of this run filled in. You don't need an account. You can also copy the report and paste it anywhere.",
-    ),
-    create(
-      "details",
-      "panel",
-      create("summary", "", "See the report"),
-      ...report.map((line) => create("p", "", line)),
-    ),
-    create("h2", "", "Your hero's skills"),
-    create(
-      "div",
-      "cards",
-      ...hero.skills.map((skill) => skillCard(skill, hero.level)),
-    ),
-    ...(hero.gear.length > 0
-      ? [
-          create("h2", "", "The monster cores inside your slime"),
-          create(
-            "div",
-            "cards",
-            ...hero.gear.map((piece) => gearCard(piece, hero.level)),
-          ),
-        ]
-      : []),
   );
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    // Without HTTPS there is no clipboard, so this throws.
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function copyButton(report: readonly string[]): HTMLElement {
-  const copy = button("Copy the report", () => {
-    void copyText(report.join("\n")).then((copied) => {
-      copy.textContent = copied
-        ? "Copied"
-        : "Copying failed, so open the report and select the text";
-    });
-  });
-  return copy;
 }
 
 show(

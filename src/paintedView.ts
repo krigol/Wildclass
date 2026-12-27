@@ -19,7 +19,12 @@ export function scenicPage(
   cast: Cast,
   ...content: readonly HTMLElement[]
 ): HTMLElement {
-  return create("div", "painted scenic", scenery(place, cast), ...content);
+  return create(
+    "div",
+    "painted",
+    scenery(place, cast),
+    create("div", "scenic", ...content),
+  );
 }
 
 /** The sheet with the story of a scenic page. */
@@ -68,8 +73,8 @@ export function paintedNote(content: HTMLElement, seed: number): HTMLElement {
   return onParchment(create("div", "note", content), seed);
 }
 
-/** Buttons under everything else, each as a sign. */
-export function signs(...buttons: HTMLButtonElement[]): HTMLElement {
+/** Buttons and links in a row, each as a sign. */
+export function signs(...buttons: HTMLElement[]): HTMLElement {
   buttons.forEach((button) => {
     asSign(button);
   });
