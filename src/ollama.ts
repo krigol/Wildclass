@@ -1,3 +1,4 @@
+import type { Proposal } from "./askModel";
 import { type Direction, directionFor } from "./direction";
 import { type GearModel, gearPrompt, gearSchema } from "./forge";
 import {
@@ -10,7 +11,7 @@ import {
   type SpellClass,
   type Trigger,
 } from "./skill";
-import type { Goal, Proposal, SkillModel, SkillRequest } from "./skillMaker";
+import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
 import { TERMS_SCHEMA, termsPrompt } from "./terms";
 import type { ModelWork } from "./timing";
 import { WISH_SCHEMA, type WishModel, wishPrompt } from "./wish";
@@ -19,7 +20,8 @@ export const MODEL_NAME = "qwen3.5:4b";
 const OLLAMA_URL = "http://localhost:11434";
 const CHECK_TIMEOUT_MS = 60_000; // Leaves time to answer the browser's permission prompt.
 const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 5050.
-const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
+/** A graphics card takes seconds, but a slow computer without one can take minutes. */
+const SKILL_TIMEOUT_MS = 180_000;
 const MAX_SKILL_TOKENS = 400;
 const MAX_WISH_TOKENS = 500;
 const MAX_TERMS_TOKENS = 120;

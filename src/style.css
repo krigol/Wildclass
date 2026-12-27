@@ -61,26 +61,12 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.scene, .map, .moment, .level-up) :is(h1, #tagline) {
+main:has(.scene, .map, .moment, .level-up, .splash) :is(h1, #tagline) {
   display: none;
 }
-#ai {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  padding: 0.6rem 1rem;
-}
-#ai p {
-  flex: 1 1 14rem;
-  margin: 0;
-}
-body:has(.scene) {
+body:has(.scene, .splash) {
   max-width: 80rem;
   padding-block: 0.8rem;
-}
-main:has(.scene) #ai {
-  margin: 0 0 0.7rem;
 }
 .scene {
   display: block;
@@ -89,6 +75,45 @@ main:has(.scene) #ai {
   height: clamp(17rem, 100vh - 27rem, 45rem);
   margin-top: 0.7rem;
   border-radius: 0.8rem;
+}
+/* The first thing a player sees. The page goes on below, so a bit of it shows. */
+.splash {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.8rem;
+}
+.splash canvas {
+  display: block;
+  width: 100%;
+  height: clamp(18rem, 100vh - 17rem, 42rem);
+}
+.splash canvas[hidden] {
+  display: none;
+}
+.splash div {
+  padding: 1rem 1.6rem;
+}
+.splash canvas:not([hidden]) + div {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-bottom: 5rem;
+  background: linear-gradient(rgb(20 14 34 / 0.75), transparent);
+}
+.splash h2 {
+  margin: 0;
+  color: #ffe2a6;
+  font:
+    clamp(3rem, 8vw, 5.5rem) / 1.1 Fondamento,
+    serif;
+  text-shadow: 0 0.2rem 0.9rem #14172a;
+}
+.splash p {
+  margin: 0;
+  font-size: 1.2rem;
+  text-shadow: 0 0.1rem 0.5rem #14172a;
+}
+.steps li {
+  margin: 0.5rem 0;
 }
 .scene[hidden] {
   display: none;
@@ -583,9 +608,6 @@ main:has(.scene) #ai {
 }
 .flavour {
   font-style: italic;
-}
-.problem {
-  color: #ffd2a8;
 }
 [data-class="physical"] {
   --main: #d9dee8;

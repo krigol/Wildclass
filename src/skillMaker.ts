@@ -1,7 +1,7 @@
+import { askUntilGood, type Proposal, type Rescue } from "./askModel";
 import type { Direction } from "./direction";
-import { handmadeSkill } from "./handmade";
 import { buildSkill, InvalidSkillError, type Skill } from "./skill";
-import type { ModelWork, SkillTiming } from "./timing";
+import type { SkillTiming } from "./timing";
 
 export type Goal = "strengthen" | "twist" | "new";
 
@@ -12,12 +12,6 @@ export interface SkillRequest {
   readonly avoidNames: readonly string[];
 }
 
-export interface Proposal {
-  /** Untrusted, until buildSkill has checked it. */
-  readonly answer: unknown;
-  readonly work?: ModelWork;
-}
-
 /** The only way the game reaches an AI model. */
 export interface SkillModel {
   propose(request: SkillRequest): Promise<Proposal>;
@@ -25,10 +19,7 @@ export interface SkillModel {
 
 export interface MadeSkill {
   readonly skill: Skill;
-  readonly source: "ai" | "handmade";
-  /** Why the hand-made skill was used, when a model was asked. */
-  readonly problem?: string;
-  /** Set when a model was asked, even if its answer was no good. */
+  /** How long it took. Runs saved by an older version may not have it. */
   readonly timing?: SkillTiming;
 }
 
@@ -38,39 +29,20 @@ function buildNew(proposal: unknown, request: SkillRequest): Skill {
   if (request.avoidNames.some((taken) => taken.toLowerCase() === name)) {
     throw new InvalidSkillError("The name is already taken");
   }
-  return skill;
+  return { ...skill, byAi: true };
 }
 
-/** Always returns a playable skill, even with no model or a bad answer. */
+/** Asks the model until it designs a playable skill. */
 export async function makeSkill(
   request: SkillRequest,
-  model: SkillModel | null,
+  model: SkillModel,
+  rescue: Rescue<Goal>,
 ): Promise<MadeSkill> {
-  const handmade = {
-    skill: handmadeSkill(request.direction, request.avoidNames),
-    source: "handmade",
-  } as const;
-  if (!model) return handmade;
-  const start = performance.now();
-  let work: ModelWork | undefined;
-  const timing = (): SkillTiming => ({
-    ms: performance.now() - start,
-    ...(work ? { work } : {}),
-  });
-  try {
-    const proposal = await model.propose(request);
-    work = proposal.work;
-    const skill = buildNew(proposal.answer, request);
-    return {
-      skill: { ...skill, byAi: true },
-      source: "ai",
-      timing: timing(),
-    };
-  } catch (error) {
-    const problem =
-      error instanceof InvalidSkillError
-        ? `The AI's skill broke a rule: ${error.message}.`
-        : `The AI didn't answer properly: ${error instanceof Error ? error.message : String(error)}`;
-    return { ...handmade, problem, timing: timing() };
-  }
+  const { made, timing } = await askUntilGood(
+    request.goal,
+    () => model.propose(request),
+    (answer) => buildNew(answer, request),
+    rescue,
+  );
+  return { skill: made, timing };
 }

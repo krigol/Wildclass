@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fakeModel, NO_RESCUE } from "./fakeModel";
 import { canUse, endTurn, type Fight, useSkill } from "./fight";
 import { forgeGear } from "./forge";
 import type { Path } from "./path";
@@ -34,6 +35,7 @@ function dice(): () => number {
 }
 
 const random = dice();
+const model = fakeModel(random);
 const start = startRun(["fire", "frost"], random);
 const fighting = travel(start, 0);
 
@@ -75,7 +77,7 @@ describe("a saved run", () => {
   });
 
   it("comes back with its skills, training, gear and offers", async () => {
-    const choices = await levelUpChoices(afterFight, null, random);
+    const choices = await levelUpChoices(afterFight, model, random, NO_RESCUE);
     const [first, second] = choices.map(({ made }) => made.skill);
     if (!first || !second) throw new Error("There are too few choices");
     const stop = currentStop(afterFight);
@@ -83,8 +85,9 @@ describe("a saved run", () => {
       throw new Error("The run starts elsewhere");
     const forged = await forgeGear(
       { ...afterFight.hero, enemy: stop.enemy, enemyName: "", lastFight: "" },
-      null,
+      model,
       random,
+      NO_RESCUE,
     );
     const learned = swallow(
       train(levelUp(afterFight, first), 2),

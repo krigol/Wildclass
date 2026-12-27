@@ -93,8 +93,7 @@ export function gearRow(gear: readonly Gear[], level: number): HTMLElement[] {
   return [create("div", "gear-row", ...pieces)];
 }
 
-function describeOrigin({ gear, timing }: ForgedGear): string {
-  if (!gear.byAi) return "Hand-made core.";
+function describeOrigin({ timing }: ForgedGear): string {
   const time = timing ? ` in ${inSeconds(timing.ms)}` : "";
   return `Designed by AI on this computer${time}.`;
 }
@@ -107,7 +106,7 @@ export function dropView(
   onSwallow: (gear: Gear) => void,
 ): HTMLElement[] {
   const cards = forged.map((piece) => {
-    const { goal, gear, problem } = piece;
+    const { goal, gear } = piece;
     const consume = button("Consume it", () => onSwallow(gear));
     consume.ariaLabel = `Consume ${gear.name}`;
     return create(
@@ -117,7 +116,6 @@ export function dropView(
       create("p", "", HINTS[goal]),
       gearCard(gear, level, coreIcon(gear), consume),
       create("p", "origin", describeOrigin(piece)),
-      ...(problem ? [create("p", "problem", problem)] : []),
     );
   });
   return [

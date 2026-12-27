@@ -1,4 +1,5 @@
 import { actPlan, LAST_ACT } from "./acts";
+import type { Rescue } from "./askModel";
 import { growsWithTraining } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { pickCost } from "./cost";
@@ -328,8 +329,9 @@ function isSameMix(one: TypeMix, other: TypeMix): boolean {
  */
 export async function levelUpChoices(
   { hero, usage }: Pick<Run, "hero" | "usage">,
-  model: SkillModel | null,
+  model: SkillModel,
   random: Random,
+  rescue: Rescue<Goal>,
 ): Promise<Choice[]> {
   const types = levelUpTypes(usage, hero.skills, random);
   const choices: Choice[] = [];
@@ -358,6 +360,7 @@ export async function levelUpChoices(
           .map((skill) => skill.name),
       },
       model,
+      rescue,
     );
     choices.push({ kind: goal, made });
     return made.skill;

@@ -16,7 +16,6 @@ const fight = startStopFight(run);
 const lost: FinishedRun = {
   run,
   fight: { ...fight, outcome: "lost", health: 0 },
-  aiReady: false,
   timedSkills: [],
   story: ["1 Fight: a line"],
   version: "abc1234",
@@ -32,7 +31,7 @@ describe("the run report", () => {
     );
     expect(lines).toContain("Level: 1");
     expect(lines).toContain("1 Fight: a line");
-    expect(lines).toContain("AI: not used");
+    expect(lines).toContain("AI: not asked for anything yet");
     expect(lines).toContain("Version: abc1234");
     expect(lines.filter((line) => line.startsWith("Skill: "))).toHaveLength(2);
   });
@@ -70,7 +69,6 @@ describe("the run report", () => {
     const report = runReport({
       ...lost,
       run: { ...run, hero: { ...run.hero, skills } },
-      aiReady: true,
       timedSkills: [
         { name: "Frozen Echo", level: 2, ms: 2000, used: true },
         { name: "Twist", level: 2, ms: 3000, used: false },
@@ -84,12 +82,6 @@ describe("the run report", () => {
     );
     expect(report).toContain("AI: 1 of 2 answers were usable");
     expect(report).toContain("AI time at level 2, Frozen Echo: 2.0 s");
-  });
-
-  it("tells a connected AI that was never asked from no AI", () => {
-    expect(runReport({ ...lost, aiReady: true })).toContain(
-      "AI: connected, but not asked for a skill",
-    );
   });
 });
 

@@ -279,19 +279,16 @@ function isForged(value: unknown): value is ForgedGear {
     isRecord(value) &&
     isOneOf(value.goal, ["fits", "wild"]) &&
     isGear(value.gear) &&
-    isMissingOr(value.problem, isText) &&
     isMissingOr(value.timing, isTiming)
   );
 }
 
 function isChoice(value: unknown): value is Choice {
   if (!isRecord(value) || !isRecord(value.made)) return false;
-  const { skill, source, problem, timing } = value.made;
+  const { skill, timing } = value.made;
   return (
     isOneOf(value.kind, ["strengthen", "twist", "new"]) &&
     isSkill(skill) &&
-    isOneOf(source, ["ai", "handmade"]) &&
-    isMissingOr(problem, isText) &&
     isMissingOr(timing, isTiming)
   );
 }

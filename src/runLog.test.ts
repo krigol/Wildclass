@@ -41,8 +41,8 @@ it("says what came of a stop", () => {
 it("lists what a level-up offered, not only what was taken", () => {
   const embers = { ...fire, name: "Embers", byAi: true };
   const choices: Choice[] = [
-    { kind: "strengthen", made: { skill: embers, source: "ai" } },
-    { kind: "new", made: { skill: holy, source: "handmade" } },
+    { kind: "strengthen", made: { skill: embers } },
+    { kind: "new", made: { skill: holy } },
   ];
   const offered = `Offered strengthen Embers (Fire, by AI), new ${holy.name} (Holy)`;
   expect(levelUpLine(2, choices, embers)).toBe(

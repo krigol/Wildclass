@@ -1,3 +1,4 @@
+import { askUntilGood, type Proposal, type Rescue } from "./askModel";
 import { balance, powerOf, priceOf, type WeightedEffect } from "./balance";
 import { describeSkill } from "./describe";
 import type { EnemyId } from "./enemies";
@@ -22,8 +23,7 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import type { Proposal } from "./skillMaker";
-import type { ModelWork, SkillTiming } from "./timing";
+import type { SkillTiming } from "./timing";
 import {
   allowedBoost,
   allowedTrigger,
@@ -557,76 +557,6 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
     : { ...piece, flavour: `It still beats like ${request.enemyName}.` };
 }
 
-type Handmade = readonly [name: string, when: Trigger, type: EffectType];
-
-/** Two cores for each type, for games without AI. */
-const HANDMADE: Readonly<Record<SpellClass, readonly Handmade[]>> = {
-  physical: [
-    ["Whetted Hunger", "attack", "damage"],
-    ["Unbroken Guard", "turn", "shield"],
-  ],
-  fire: [
-    ["Heat That Never Cools", "attack", "burn"],
-    ["Cinder Grudge", "hit", "burn"],
-  ],
-  frost: [
-    ["Breath of Winter", "hit", "weaken"],
-    ["Frozen Heartbeat", "start", "freeze"],
-  ],
-  storm: [
-    ["Bottled Thunder", "skill", "damage"],
-    ["Humming Static", "turn", "empower"],
-  ],
-  nature: [
-    ["Beating Seed", "turn", "heal"],
-    ["Spite of Thorns", "hit", "damage"],
-  ],
-  shadow: [
-    ["Leeching Dark", "turn", "drain"],
-    ["Mirrored Malice", "start", "curse"],
-  ],
-  holy: [
-    ["Echo of a Prayer", "skill", "shield"],
-    ["Mercy of the Drowned", "attack", "heal"],
-  ],
-};
-
-const HANDMADE_LAWS: Readonly<Record<Law, string>> = {
-  encore: "Twin Echo",
-  spark: "Stolen Heartbeat",
-  bulwark: "Ossified Will",
-  haste: "Restless Pulse",
-  wildfire: "Everburning Wrath",
-  pack: "Call of the Pack",
-  blend: "Prismatic Soul",
-  undying: "Refusal to Die",
-};
-
-/** A piece without AI. It only repeats a name if there are no others left. */
-export function handmadeGear(request: GearRequest, random: Random): Gear {
-  const { types, laws, avoidNames } = request;
-  const flavour = "Light turns slowly inside it, and never goes out.";
-  const [law] = pickSome(laws, 1, random);
-  if (law) {
-    const name = HANDMADE_LAWS[law];
-    // Without a power that waits for a type, they are only its colours.
-    return assemble({ name, flavour, types, law, powers: [] });
-  }
-  const all = types.flatMap((type) =>
-    HANDMADE[type].map((made) => ({ type, made })),
-  );
-  const fresh = all.filter(({ made: [name] }) => !avoidNames.includes(name));
-  const [choice] = pickSome(fresh.length > 0 ? fresh : all, 1, random);
-  if (!choice) throw new RangeError("The hero has no type");
-  const [name, when, type] = choice.made;
-  return assemble({
-    name,
-    flavour,
-    types: [choice.type],
-    powers: [waitsFor({ type, weight: 1, core: true }, when)],
-  });
-}
-
 /** The only way gear reaches an AI model. */
 export interface GearModel {
   forge(request: GearRequest): Promise<Proposal>;
@@ -635,56 +565,41 @@ export interface GearModel {
 export interface ForgedGear {
   readonly goal: GearGoal;
   readonly gear: Gear;
-  /** Why the hand-made piece was used, when a model was asked. */
-  readonly problem?: string;
-  /** Set when a model was asked, even if its answer was no good. */
+  /** How long it took. Runs saved by an older version may not have it. */
   readonly timing?: SkillTiming;
 }
 
 async function forgeOne(
   request: GearRequest,
-  model: GearModel | null,
-  random: Random,
+  model: GearModel,
+  rescue: Rescue<GearGoal>,
 ): Promise<ForgedGear> {
   const { goal } = request;
-  if (!model) return { goal, gear: handmadeGear(request, random) };
-  const start = performance.now();
-  let work: ModelWork | undefined;
-  const timing = (): SkillTiming => ({
-    ms: performance.now() - start,
-    ...(work ? { work } : {}),
-  });
-  try {
-    const proposal = await model.forge(request);
-    work = proposal.work;
-    const gear = { ...buildGear(proposal.answer, request), byAi: true };
-    return { goal, gear, timing: timing() };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return {
-      goal,
-      gear: handmadeGear(request, random),
-      problem: `The AI's core couldn't be used: ${reason}.`,
-      timing: timing(),
-    };
-  }
+  const { made, timing } = await askUntilGood(
+    goal,
+    () => model.forge(request),
+    (answer) => buildGear(answer, request),
+    rescue,
+  );
+  return { goal, gear: { ...made, byAi: true }, timing };
 }
 
 /** Two pieces from one enemy. The player keeps one. */
 export async function forgeGear(
   trophy: Trophy,
-  model: GearModel | null,
+  model: GearModel,
   random: Random,
+  rescue: Rescue<GearGoal>,
 ): Promise<readonly [ForgedGear, ForgedGear]> {
   const fits = await forgeOne(
     gearRequest(trophy, "fits", random),
     model,
-    random,
+    rescue,
   );
   const wild = await forgeOne(
     gearRequest(trophy, "wild", random, [fits.gear]),
     model,
-    random,
+    rescue,
   );
   return [fits, wild];
 }

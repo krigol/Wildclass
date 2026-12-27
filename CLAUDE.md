@@ -18,4 +18,4 @@
 - Game rules and numbers live in plain TypeScript with tests. AI may propose content, and code validates it.
 - Never commit API keys or put them in browser code. Everything in the built game is public.
 - Reach the AI model through one small interface. Tests use a fake model, because CI has no real one.
-- The game must still load and be playable when no model is reachable, such as on the published web link.
+- The game needs a model and has no mode without one. When none is reachable, it must still load, lead the player to the setup page, and never lose a run.

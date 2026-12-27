@@ -37,7 +37,7 @@ export interface TimedSkill extends SkillTiming {
   readonly level: number;
   /** Set for gear, which comes between level-ups. */
   readonly isGear?: boolean;
-  /** False if the answer couldn't be used, so the player got a hand-made skill. */
+  /** False if the answer couldn't be used, so the AI was asked again. */
   readonly used: boolean;
   /** Why the answer couldn't be used. */
   readonly problem?: string;

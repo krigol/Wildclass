@@ -3,9 +3,11 @@ import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
+import type { Rescue } from "./askModel";
 import { addPlace, type Collection, keep } from "./collection";
 import { CONCEPTS } from "./concepts";
-import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
+import { wasConnected } from "./connection";
+import { connectView } from "./connectView";
 import { continueView } from "./continueView";
 import { capitalise } from "./describe";
 import { button, byId, create, slideAway } from "./dom";
@@ -16,9 +18,10 @@ import { experienceBar } from "./experienceView";
 import { feedbackUrl, runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
-import { type ForgedGear, forgeGear } from "./forge";
+import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
 import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
 import { keepView } from "./keepView";
+import { landingView } from "./landingView";
 import { ollamaModel, warmUp } from "./ollama";
 import { EXPERIENCE } from "./path";
 import { pathView } from "./pathView";
@@ -86,13 +89,15 @@ const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
   new: "A type you don't have yet, mixed with your favourite.",
 };
 
-const connectButton = byId("connect", HTMLButtonElement);
-const aiStatus = byId("ai-status", HTMLParagraphElement);
+const GEAR_TITLES: Readonly<Record<GearGoal, string>> = {
+  fits: "Monster core",
+  wild: "Monster core",
+};
+
 const screen = byId("screen", HTMLElement);
 const log = byId("log", HTMLElement);
 const saveProblem = byId("save-problem", HTMLParagraphElement);
 
-let aiReady = false;
 const wakeAi = stayAwake(warmUp);
 /** Every skill the AI was asked for in this run. */
 let timedSkills: TimedSkill[] = [];
@@ -373,7 +378,7 @@ function showFight(
     return;
   }
   save(run, { at: "stop", actions });
-  if (aiReady) wakeAi();
+  wakeAi();
   const stop = currentStop(run);
   if (stop && "enemy" in stop) {
     const { places } = actPlan(run.act);
@@ -393,17 +398,45 @@ function showFight(
   );
 }
 
+/** Reports a failed answer, and keeps the run waiting while the AI is gone. */
+function rescue<Goal extends string>(
+  level: number,
+  titles: Readonly<Record<Goal, string>>,
+  place: (panel: HTMLElement) => void,
+): Rescue<Goal> {
+  return {
+    onFailure: ({ goal, problem, timing }) => {
+      timedSkills.push({
+        ...timing,
+        name: titles[goal],
+        level,
+        isGear: goal in GEAR_TITLES,
+        used: false,
+        problem,
+      });
+    },
+    waitForPlayer: (problem) =>
+      new Promise((resolve) => {
+        const text = `${problem} Your run waits here until it works.`;
+        const goOn = () => {
+          place(create("p", "", "The AI is back, and goes on…"));
+          resolve();
+        };
+        place(connectView({ label: "Try again", text }, goOn));
+      }),
+  };
+}
+
 /** Remembers how long the AI took for each piece, for the report. */
 function timeGear(forged: readonly ForgedGear[], level: number): void {
-  for (const { gear, timing, problem } of forged) {
+  for (const { gear, timing } of forged) {
     if (!timing) continue;
     timedSkills.push({
       ...timing,
-      name: gear.byAi ? gear.name : "Monster core",
+      name: gear.name,
       level,
       isGear: true,
-      used: gear.byAi === true,
-      ...(problem ? { problem } : {}),
+      used: true,
     });
   }
 }
@@ -427,9 +460,7 @@ async function showDrop(
       create(
         "p",
         "",
-        aiReady
-          ? "The AI looks at how you fought, and wakes the essence inside the core…"
-          : "Something still glows inside…",
+        "The AI looks at how you fought, and wakes the essence inside the core…",
       ),
     );
     made = await forgeGear(
@@ -441,8 +472,9 @@ async function showDrop(
         level: hero.level,
         lastFight: story.at(-1) ?? "",
       },
-      aiReady ? ollamaModel : null,
+      ollamaModel,
       Math.random,
+      rescue(hero.level, GEAR_TITLES, (panel) => show(dropTitle(name), panel)),
     );
     timeGear(made, hero.level);
     save(run, { at: "drop", forged: made });
@@ -472,9 +504,6 @@ async function showLevelUp(
   showLog(news);
   const level = run.hero.level + 1;
   const title = create("h2", "level-up", `You reach level ${level}!`);
-  const status = aiReady
-    ? "The AI is designing your choices…"
-    : "Preparing your choices…";
   const wished: Skill[] = [...(offers?.wished ?? [])];
   let choices: readonly Choice[] = offers?.choices ?? [];
   let isFinished = false;
@@ -486,7 +515,11 @@ async function showLevelUp(
     continueRun(levelUp(run, skill, replaced), []);
   };
   const isFull = run.hero.skills.length >= MAX_SKILLS;
-  const area = create("div", "", create("p", "", status));
+  const area = create(
+    "div",
+    "",
+    create("p", "", "The AI is designing your choices…"),
+  );
   const choose = (skill: Skill): void => {
     if (isFull) showReplace(run, skill, finish, showAll);
     else finish(skill);
@@ -500,41 +533,36 @@ async function showLevelUp(
   const lastFight = story.findLast((line) =>
     /^[\d.]+ (Fight|Elite|Boss)/.test(line),
   );
-  // After a reload, the AI can take minutes to wake up, and granted wishes don't need it.
-  const wishes =
-    aiReady || wished.length > 0
-      ? wishPanel(level, {
-          onWish: async (wish) => {
-            await offered;
-            const result = await grantWish(
-              {
-                wish,
-                skills: run.hero.skills,
-                gear: run.hero.gear,
-                level,
-                ...(lastFight ? { lastFight } : {}),
-              },
-              ollamaModel,
-            );
-            // The player moved on, and this may already be another run.
-            if (isFinished) return result;
-            const failed = "problem" in result;
-            if (!failed) wished.push(result.skill);
-            timedSkills.push({
-              ...result.timing,
-              name: failed ? `Wish "${wish}"` : result.skill.name,
-              level,
-              used: !failed,
-              ...(failed ? { problem: result.problem } : {}),
-            });
-            saveOffers();
-            return result;
-          },
-          onChoose: choose,
-          granted: wished,
-          canWish: aiReady,
-        })
-      : create("p", "", "Connect the AI to make a wish at your next level-up.");
+  const wishes = wishPanel(level, {
+    onWish: async (wish) => {
+      await offered;
+      const result = await grantWish(
+        {
+          wish,
+          skills: run.hero.skills,
+          gear: run.hero.gear,
+          level,
+          ...(lastFight ? { lastFight } : {}),
+        },
+        ollamaModel,
+      );
+      // The player moved on, and this may already be another run.
+      if (isFinished) return result;
+      const failed = "problem" in result;
+      if (!failed) wished.push(result.skill);
+      timedSkills.push({
+        ...result.timing,
+        name: failed ? `Wish "${wish}"` : result.skill.name,
+        level,
+        used: !failed,
+        ...(failed ? { problem: result.problem } : {}),
+      });
+      saveOffers();
+      return result;
+    },
+    onChoose: choose,
+    granted: wished,
+  });
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
   const showAll = (): void => show(title, ...everything());
@@ -554,20 +582,14 @@ async function showLevelUp(
   if (!offers) {
     choices = await levelUpChoices(
       run,
-      aiReady ? ollamaModel : null,
+      ollamaModel,
       Math.random,
+      rescue(level, CHOICE_TITLES, (panel) => area.replaceChildren(panel)),
     );
-    for (const { kind, made } of choices) {
-      const { skill, source, timing, problem } = made;
+    for (const { made } of choices) {
+      const { skill, timing } = made;
       if (timing) {
-        timedSkills.push({
-          ...timing,
-          // The hand-made skill's name would hide that the AI's answer failed.
-          name: source === "ai" ? skill.name : CHOICE_TITLES[kind],
-          level,
-          used: source === "ai",
-          ...(problem ? { problem } : {}),
-        });
+        timedSkills.push({ ...timing, name: skill.name, level, used: true });
       }
     }
     saveOffers();
@@ -614,7 +636,6 @@ function showReplace(
 }
 
 function describeOrigin({ made }: Choice): string {
-  if (made.source === "handmade") return "Hand-made skill.";
   const time = made.timing ? ` in ${inSeconds(made.timing.ms)}` : "";
   return `Designed by AI on this computer${time}.`;
 }
@@ -633,7 +654,7 @@ function choiceCard(
   level: number,
   onChoose: (skill: Skill) => void,
 ): HTMLElement {
-  const { skill, problem } = choice.made;
+  const { skill } = choice.made;
   const choose = button("Choose", () => onChoose(skill));
   choose.ariaLabel = `Choose ${skill.name}`;
   return create(
@@ -643,7 +664,6 @@ function choiceCard(
     create("p", "", describeChoice(choice)),
     skillCard(skill, level, choose),
     create("p", "origin", describeOrigin(choice)),
-    ...(problem ? [create("p", "problem", problem)] : []),
   );
 }
 
@@ -663,7 +683,6 @@ function showEnd(run: Run, fight: Fight): void {
   const report = runReport({
     run,
     fight,
-    aiReady,
     timedSkills,
     story,
     // Set when the game is published.
@@ -736,27 +755,4 @@ function copyButton(report: readonly string[]): HTMLElement {
   return copy;
 }
 
-async function connectAi(): Promise<void> {
-  connectButton.disabled = true;
-  aiStatus.textContent = "Looking for the AI on this computer…";
-  const connection = await connect();
-  if (connection === "connected") {
-    aiStatus.textContent =
-      "Waking up the AI. This can take a few minutes, so keep playing. Until it's ready, you get hand-made skills.";
-    aiReady = await warmUp().then(
-      () => true,
-      () => false,
-    );
-    aiStatus.textContent = aiReady
-      ? "The AI is ready"
-      : "The AI was found, but it didn't wake up. Try connecting again.";
-  } else {
-    aiStatus.textContent = CONNECTION_MESSAGES[connection];
-  }
-  connectButton.hidden = aiReady;
-  connectButton.disabled = false;
-}
-
-connectButton.addEventListener("click", () => void connectAi());
-showStart();
-if (wasConnected()) void connectAi();
+show(...landingView(wasConnected(), showStart));

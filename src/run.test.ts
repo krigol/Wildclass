@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { actPlan, LAST_ACT } from "./acts";
 import { effectsAt } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
+import { fakeModel, NO_RESCUE } from "./fakeModel";
 import { maxHealth } from "./fight";
 import type { Gear } from "./gear";
 import { IDEAS } from "./ideas";
@@ -34,6 +35,7 @@ import {
 import type { Skill } from "./skill";
 import type { SkillModel, SkillRequest } from "./skillMaker";
 
+const fake = fakeModel(() => 0);
 const start = startRun(["physical", "frost"], () => 0);
 const { physical: strike, frost: iceSpike, holy } = BASE_SKILLS;
 
@@ -234,8 +236,13 @@ describe("levelling up", () => {
 });
 
 describe("level-up choices", () => {
-  it("offers three playable skills without a model", async () => {
-    const choices = await levelUpChoices(mostlyStrikes, null, () => 0);
+  it("offers three playable skills", async () => {
+    const choices = await levelUpChoices(
+      mostlyStrikes,
+      fake,
+      () => 0,
+      NO_RESCUE,
+    );
     expect(choices.map((choice) => choice.kind)).toEqual([
       "strengthen",
       "twist",
@@ -248,7 +255,7 @@ describe("level-up choices", () => {
   });
 
   it("makes Twist a different skill when it keeps the same types", async () => {
-    const choices = await levelUpChoices(onlyStrikes, null, () => 0);
+    const choices = await levelUpChoices(onlyStrikes, fake, () => 0, NO_RESCUE);
     const [strengthen, twist] = choices.map(({ made }) => made.skill);
     expect(twist?.types).toEqual(strengthen?.types);
     expect(twist?.name).not.toBe(strengthen?.name);
@@ -258,8 +265,9 @@ describe("level-up choices", () => {
   it("gives Strengthen and Twist different ideas, Twist's from the rare type", async () => {
     const [strengthen, twist] = await levelUpChoices(
       mostlyStrikes,
-      null,
+      fake,
       () => 0,
+      NO_RESCUE,
     );
     const typesOf = (choice?: Choice) =>
       IDEAS.find(({ id }) => id === choice?.made.skill.idea)?.types;
@@ -270,7 +278,7 @@ describe("level-up choices", () => {
   it("gives each choice an idea from another type when both have the same types", async () => {
     const both = afterTurns([strike, iceSpike], [strike, iceSpike]);
     for (let roll = 0; roll < 1; roll += 0.05) {
-      const choices = await levelUpChoices(both, null, () => roll);
+      const choices = await levelUpChoices(both, fake, () => roll, NO_RESCUE);
       const skills = choices.slice(0, 2).map(({ made }) => made.skill);
       const ideas = skills.map(
         ({ idea }) => IDEAS.find(({ id }) => id === idea)?.types,
@@ -285,7 +293,12 @@ describe("level-up choices", () => {
       // The same roll for every pick would match the type and the idea by chance.
       let calls = 0;
       const random = () => (calls++ % 2 === 0 ? roll : 0.99 - roll);
-      const choices = await levelUpChoices(onlyStrikes, null, random);
+      const choices = await levelUpChoices(
+        onlyStrikes,
+        fake,
+        random,
+        NO_RESCUE,
+      );
       const { types, idea } = choices[2]?.made.skill ?? {};
       expect(types?.[1]).toBe("physical");
       expect(IDEAS.find(({ id }) => id === idea)?.types).toContain(types?.[0]);
@@ -299,14 +312,19 @@ describe("level-up choices", () => {
       hero: { ...hero, skills: [...hero.skills, heavy, { ...heavy, cost: 2 }] },
       usage,
     };
-    const [strengthen] = await levelUpChoices(run, null, () => 0.99);
+    const [strengthen] = await levelUpChoices(run, fake, () => 0.99, NO_RESCUE);
     expect(strengthen?.made.skill.cost).toBe(1);
   });
 
   it("gives Strengthen and Twist different costs when the idea allows it", async () => {
     let sameStart = 0;
     for (let roll = 0; roll < 1; roll += 0.05) {
-      const choices = await levelUpChoices(mostlyStrikes, null, () => roll);
+      const choices = await levelUpChoices(
+        mostlyStrikes,
+        fake,
+        () => roll,
+        NO_RESCUE,
+      );
       const [strengthen, twist] = choices.map(({ made }) => made.skill);
       const idea = IDEAS.find(({ id }) => id === twist?.idea);
       if (!idea || idea.minCost === idea.maxCost) continue;
@@ -322,7 +340,7 @@ describe("level-up choices", () => {
     const model: SkillModel = {
       propose: async (request) => {
         requests.push(request);
-        return { answer: null };
+        return fake.propose(request);
       },
     };
     const bolt: Skill = { ...BASE_SKILLS.storm, drawback: "health" };
@@ -336,7 +354,7 @@ describe("level-up choices", () => {
       turns: [{ ready: fight.skills, used: [strike, bolt] }],
     });
     const costly = { ...hero, skills: [strike, bolt] };
-    await levelUpChoices({ hero: costly, usage }, model, () => 0);
+    await levelUpChoices({ hero: costly, usage }, model, () => 0, NO_RESCUE);
     expect(requests.map(({ direction }) => direction.drawbacks)).toEqual([
       ["once"],
       ["once"],
@@ -349,10 +367,10 @@ describe("level-up choices", () => {
     const model: SkillModel = {
       propose: async (request) => {
         requests.push(request);
-        return { answer: null };
+        return fake.propose(request);
       },
     };
-    await levelUpChoices(onlyStrikes, model, () => 0);
+    await levelUpChoices(onlyStrikes, model, () => 0, NO_RESCUE);
     expect(requests.map((request) => request.goal)).toEqual([
       "strengthen",
       "twist",
