@@ -48,7 +48,7 @@ function describePiece(gear: Gear, level: number): string {
   return `${gear.name} (${types}${gear.byAi ? ", by AI" : ""}): ${describeGear(gear, level).join(". ")}`;
 }
 
-/** Both pieces, because the one left behind shows what the AI came up with too. */
+/** Both cores, because the one left behind shows what the AI came up with too. */
 export function gearLine(
   forged: readonly ForgedGear[],
   taken: Gear,
@@ -56,7 +56,7 @@ export function gearLine(
 ): string {
   const others = forged.filter(({ gear }) => gear !== taken);
   return [
-    `Gear: swallowed ${describePiece(taken, level)}`,
+    `Core: consumed ${describePiece(taken, level)}`,
     ...others.map(({ gear }) => `Left ${describePiece(gear, level)}`),
   ].join(". ");
 }

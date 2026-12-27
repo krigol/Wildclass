@@ -1,11 +1,9 @@
 import type { Gear } from "../gear";
-import type { SpellClass } from "../skill";
-import { type Context, fillCircle, isolated, mix, type Point } from "./draw";
-import { drawSign } from "./skillIcon";
+import { type CoreLook, drawCore } from "./core";
+import { isolated, mix, type Point } from "./draw";
 import type { SlimeLook } from "./slime/slime";
 import {
   between,
-  drawLight,
   drawNote,
   drawSparks,
   eased,
@@ -22,51 +20,10 @@ const GULP = 1.35;
 const GROWS = 2.2;
 const SECONDS = 3.2;
 
-/** A piece of gear: the signs of its types in a glowing drop. */
-export function drawGear(
-  context: Context,
-  types: readonly SpellClass[],
-  at: Point,
-  radius: number,
-  { time = 0, glows = false } = {},
-): void {
-  const [main = "physical", second] = types;
-  const light = TYPE_LIGHT[main];
-  if (glows) drawLight(context, at, radius * 1.9, light, 0.55);
-  fillCircle(context, at, radius, "rgba(24,20,46,.82)");
-  context.lineWidth = radius * 0.1;
-  context.strokeStyle = `rgb(${light})`;
-  context.stroke();
-  isolated(context, () => {
-    context.translate(...at);
-    context.rotate(Math.sin(time * 1.6) * 0.12);
-    if (second) {
-      const beside: Point = [radius * 0.42, radius * 0.4];
-      drawSign(context, second, beside, radius * 0.75);
-    }
-    drawSign(context, main, [0, second ? -radius * 0.12 : 0], radius * 1.35);
-  });
-  // The shine that makes it look like a drop.
-  isolated(context, () => {
-    context.beginPath();
-    context.ellipse(
-      at[0] - radius * 0.4,
-      at[1] - radius * 0.55,
-      radius * 0.24,
-      radius * 0.12,
-      -0.6,
-      0,
-      Math.PI * 2,
-    );
-    context.fillStyle = "rgba(255,255,255,.6)";
-    context.fill();
-  });
-}
-
-/** The piece hangs in the air, flies into the mouth and stays in the jelly. */
-function drawPiece(stage: MomentStage, { types }: Gear, at: number): void {
+/** The core hangs in the air, flies into the mouth and stays in the jelly. */
+function drawFlight(stage: MomentStage, core: CoreLook, at: number): void {
   const { context, feet, mouth, belly, size, time } = stage;
-  const radius = size * 0.11;
+  const radius = size * 0.14;
   if (at < GULP) {
     const flight = eased(between(at, FLIES, GULP));
     const start: Point = [
@@ -78,7 +35,7 @@ function drawPiece(stage: MomentStage, { types }: Gear, at: number): void {
       mix(start[0], mouth[0], flight),
       mix(start[1], mouth[1], flight) - arc,
     ];
-    drawGear(context, types, spot, radius * mix(1, 0.6, flight ** 3), {
+    drawCore(context, core, spot, radius * mix(1, 0.6, flight ** 3), {
       time,
       glows: true,
     });
@@ -92,15 +49,15 @@ function drawPiece(stage: MomentStage, { types }: Gear, at: number): void {
   ];
   isolated(context, () => {
     context.globalAlpha = mix(0, 0.6, between(at, GULP, GULP + 0.35));
-    drawGear(context, types, spot, radius * 0.72, { time });
+    drawCore(context, core, spot, radius * 0.72, { time });
   });
 }
 
-/** The slime eats a piece of gear. */
+/** The slime consumes a monster core. */
 export function eatingMoment(gear: Gear, look: SlimeLook): Moment {
   const light = TYPE_LIGHT[gear.types[0] ?? "physical"];
   return playMoment({
-    label: `Your slime swallows ${gear.name}`,
+    label: `Your slime consumes ${gear.name}`,
     seconds: SECONDS,
     forest: "forest-dusk",
     light,
@@ -124,7 +81,7 @@ export function eatingMoment(gear: Gear, look: SlimeLook): Moment {
       };
     },
     inFront: (stage, at) => {
-      drawPiece(stage, gear, at);
+      drawFlight(stage, gear, at);
       drawSparks(stage, stage.mouth, light, at - GULP);
       drawNote(
         stage,

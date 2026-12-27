@@ -308,7 +308,7 @@ const WISH_EXAMPLES = [
 /** What works for the hero in every fight, so new things can build on it. */
 export function gearLines(gear: readonly Gear[], level: number): string[] {
   return [
-    "The hero's equipment, which always works by itself:",
+    "The monster cores inside the hero, which always work by themselves:",
     ...gear.map(
       (piece) => `- ${piece.name}: ${describeGear(piece, level).join(". ")}.`,
     ),

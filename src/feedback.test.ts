@@ -44,7 +44,7 @@ describe("the run report", () => {
     );
   });
 
-  it("lists the gear after the skills", () => {
+  it("lists the cores after the skills", () => {
     const gear: Gear[] = [
       {
         name: "Iron Tooth",
@@ -58,7 +58,7 @@ describe("the run report", () => {
     ];
     const hero = { ...run.hero, gear };
     expect(runReport({ ...lost, run: { ...run, hero } })).toContain(
-      "Gear: Iron Tooth (Frost, by AI): You have 1 more energy every turn. 6 more full health",
+      "Core: Iron Tooth (Frost, by AI): You have 1 more energy every turn. 6 more full health",
     );
   });
 

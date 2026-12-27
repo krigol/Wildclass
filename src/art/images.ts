@@ -13,6 +13,7 @@ export type SlimeBody =
 export type ImageName =
   | SlimeBody
   | `gem-${1 | 2 | 3 | 4 | 5}`
+  | `core-${"orb" | "gem" | "heart" | "spike"}`
   | "bloom"
   | "bolt"
   | `enemy-${EnemyId}`

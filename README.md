@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. A run has three acts. Each one is a branching path of fights, elites, rests and events, up to a boss, with its own monsters and tricks. At each level-up you wish for a skill in your own words, or choose one of three offers. Strong enemies leave gear, which your slime swallows for good.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. A run has three acts. Each one is a branching path of fights, elites, rests and events, up to a boss, with its own monsters and tricks. At each level-up you wish for a skill in your own words, or choose one of three offers. Powerful monsters have a core, which your slime consumes for good.
 
     npm install
     npm run dev      # play locally
@@ -27,15 +27,16 @@ At a level-up the player can also describe the skill they want, and gets three t
 
 The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does. Without a model there are no wishes, only the three offers.
 
-### Gear
+### Monster cores
 
-The fight in step 2 and every elite leave two pieces of gear, and the slime swallows one. Gear works by itself, has no slots and stacks for the whole run. One piece builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades".
+The fight in step 2, every elite and the bosses of the first two acts have a monster core, and the slime consumes it in one of two forms. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
 
-1. `src/gear.ts` holds what a piece is and the rules it can bend. `src/fight.ts` makes them true.
-2. `src/forge.ts` picks which options the AI sees, asks it to make a piece from the beaten enemy, the fight and the hero's skills, then checks the answer and sets the numbers. Every piece is worth about the same. Without a model it uses hand-made pieces.
-3. `src/art/slimeMoment.ts` plays short scenes with the living slime, and `src/art/eating.ts` is the one in which it eats.
+1. `src/gear.ts` holds what a core is and the rules it can bend. `src/fight.ts` makes them true.
+2. `src/forge.ts` picks which options the AI sees, asks it to make a core from the beaten monster, the fight and the hero's skills, then checks the answer and sets the numbers. Every core is worth about the same. Without a model it uses hand-made cores.
+3. `src/art/core.ts` colours the white core paintings with the core's types, up to three, which flow into each other.
+4. `src/art/slimeMoment.ts` plays short scenes with the living slime, and `src/art/eating.ts` is the one in which it consumes a core.
 
-Gear makes heroes far stronger than the enemies on the way. The boss is tuned to beat most of them anyway.
+Cores make heroes far stronger than the monsters on the way. The bosses are tuned to beat most of them anyway.
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 
