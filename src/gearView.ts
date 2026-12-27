@@ -22,8 +22,8 @@ const ICON_SIZE = 200;
 /** The colours move slowly, so a few pictures a second are enough. */
 const MILLISECONDS_PER_PICTURE = 50;
 
-/** A picture of the core, whose colours keep flowing. It stays empty without paintings. */
-function coreIcon(core: Gear): HTMLCanvasElement {
+/** A picture of the core, whose colours can keep flowing. It stays empty without paintings. */
+function coreIcon(core: Gear, flows = true): HTMLCanvasElement {
   const canvas = create("canvas", "gear-icon");
   canvas.width = ICON_SIZE;
   canvas.height = ICON_SIZE;
@@ -32,7 +32,8 @@ function coreIcon(core: Gear): HTMLCanvasElement {
   if (!context) return canvas;
   context.imageSmoothingQuality = "high";
   const middle = ICON_SIZE / 2;
-  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isStill =
+    !flows || matchMedia("(prefers-reduced-motion: reduce)").matches;
   let last = Number.NEGATIVE_INFINITY;
   const draw = (milliseconds: number) => {
     if (milliseconds - last >= MILLISECONDS_PER_PICTURE) {
@@ -79,11 +80,11 @@ export function gearCard(
   return card;
 }
 
-/** The cores inside the slime. Pointing at one shows its card. */
+/** The cores inside the slime. They stand still, because there can be many. Pointing at one shows its card. */
 export function gearRow(gear: readonly Gear[], level: number): HTMLElement[] {
   if (gear.length === 0) return [];
   const pieces = gear.map((piece) => {
-    const icon = create("button", "gear-piece", coreIcon(piece));
+    const icon = create("button", "gear-piece", coreIcon(piece, false));
     icon.type = "button";
     icon.ariaLabel = `${piece.name}: ${describeGear(piece, level).join(". ")}`;
     return create("div", "gear-slot", icon, gearCard(piece, level));
@@ -123,7 +124,7 @@ export function dropView(
     create(
       "p",
       "",
-      "Only an exceptionally powerful monster has a core like this. Its essence can take two forms, and your slime can consume one. It works by itself from then on, together with every core you consumed before.",
+      "Few monsters grow strong enough to have a core, and this one did. Its essence can take two forms, and your slime can consume one. It works by itself from then on, together with every core you consumed before.",
     ),
     create("div", "cards", ...cards),
   ];
