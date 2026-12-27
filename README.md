@@ -79,4 +79,4 @@ A Claude scheduled task also reviews every new pull request by the owner, follow
 
 - The task is set up at [claude.ai/code/routines](https://claude.ai/code/routines), and its reviews appear under the owner's GitHub name.
 - It uses the normal limits of the owner's Claude subscription. Keep usage credits off, so that reaching a limit skips the review instead of costing money.
-- To review a pull request that has no Claude review yet, choose **Run now** on the task. It takes the oldest open one.
+- To get a review where the newest commit has no Claude review, choose **Run now** on the task. It takes the oldest open pull request like that.
