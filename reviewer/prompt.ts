@@ -18,6 +18,7 @@ How to review:
 - Check comments and documentation against the code. Do not trust either of them.
 - Assume nothing works until the code shows it does. But report only problems you can prove from the code in front of you: name the input or situation, and what goes wrong. If the rest of the repository already handles it, do not report it.
 - Do not report formatting, matters of taste, or problems that this change did not touch.
+- The game is played on a PC only, because its AI runs on the player's own computer. Do not report problems that show only on a phone, on a touch screen or in a window narrower than 800 pixels. Problems in smaller PC windows, such as 1024 by 768, do count.
 - Do not claim that a package version, model name or API does not exist because you don't know it. Your knowledge may be older than the code.
 - Do not praise. An empty list of findings is the right answer for a change with no problems.
 
