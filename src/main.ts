@@ -3,6 +3,7 @@ import "./painted.css";
 import "./picking.css";
 import "./levelUp.css";
 import "./cores.css";
+import "./fight.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
@@ -191,9 +192,10 @@ function placeOf(run: Run): PlaceName {
   return actPlan(run.act).places.fight;
 }
 
-/** Where elites and the boss wait. */
-function bossPlaceOf(run: Run): PlaceName {
-  return actPlan(run.act).places.elite;
+/** Where the fight of this step is. Elites and the boss wait in their own place. */
+function fightPlaceOf(run: Run): PlaceName {
+  const { places } = actPlan(run.act);
+  return currentStop(run)?.place === "fight" ? places.fight : places.elite;
 }
 
 function castOf({ hero, usage }: Run): Cast {
@@ -331,7 +333,7 @@ function showKeep(
   showLog(news);
   show(
     keepView(
-      bossPlaceOf(run),
+      fightPlaceOf(run),
       ENEMIES[stop.enemy].name,
       run.hero,
       collection,
@@ -412,21 +414,22 @@ function showFight(
   wakeAi();
   const stop = currentStop(run);
   if (stop && "enemy" in stop) {
-    const { places } = actPlan(run.act);
     scene.update({
-      place: places[stop.place === "fight" ? "fight" : "elite"],
+      place: fightPlaceOf(run),
       enemy: stop.enemy,
       hero: slimeLook(run.hero.level, run.usage),
     });
   }
   const offered = stop ? EXPERIENCE[stop.place] : 0;
   show(
-    ...fightView(fight, scene.element, experienceBar(run, { offered }), {
+    fightView(fight, scene.element, experienceBar(run, { offered }), {
       onUse: (index) =>
         showFight(run, useSkill(fight, index), [...actions, index]),
       onEndTurn: () => showFight(run, endTurn(fight), [...actions, "end"]),
     }),
   );
+  // In the small box of a fight, the newest lines are the ones to see.
+  log.scrollTop = log.scrollHeight;
 }
 
 /** Reports a failed answer, and keeps the run waiting while the AI is gone. */
@@ -664,7 +667,7 @@ function showEnd(run: Run, fight: Fight): void {
   const isLost = fight.outcome === "lost" && stop && "enemy" in stop;
   show(
     endView(
-      bossPlaceOf(run),
+      fightPlaceOf(run),
       isLost ? { enemy: stop.enemy } : castOf(run),
       run,
       fight,

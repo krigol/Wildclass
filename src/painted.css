@@ -254,8 +254,11 @@ main:has(.painted) #log:empty {
   margin: 0 auto;
 }
 .ending .note {
+  min-width: 20em;
+  box-sizing: border-box;
   text-align: left;
 }
 .ending summary {
+  text-align: center;
   cursor: pointer;
 }

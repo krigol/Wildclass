@@ -61,20 +61,16 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.scene, .map, .moment, .landing, .painted) :is(h1, #tagline) {
+main:has(.map, .moment, .landing, .painted) :is(h1, #tagline) {
   display: none;
-}
-body:has(.scene) {
-  max-width: 80rem;
-  padding-block: 0.8rem;
 }
 .scene {
   display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
   width: 100%;
-  /* All the height that the rest of the fight screen leaves free. */
-  height: clamp(17rem, 100vh - 27rem, 45rem);
-  margin-top: 0.7rem;
-  border-radius: 0.8rem;
+  height: 100%;
 }
 .scene[hidden] {
   display: none;
@@ -805,9 +801,6 @@ body:has(.landing) {
   }
   .skill {
     padding: 0.5rem 0.7rem;
-  }
-  .scene {
-    height: clamp(13rem, 100vh - 33rem, 24rem);
   }
   .skill-bar {
     flex-direction: column-reverse;

@@ -237,15 +237,13 @@ function typeEnd(type: SpellClass, isLeft: boolean): SignEnd {
   };
 }
 
-/** A wooden sign with a golden rim, and an element on each end. */
-function drawSign(
+/** A slab of wood with a golden rim. */
+function drawWood(
   context: Context,
-  width: number,
-  height: number,
-  first: SignEnd,
-  last: SignEnd,
+  [left, top]: Point,
+  [right, bottom]: Point,
+  corner: number,
 ): void {
-  const [left, top, right, bottom] = [14, 18, width - 14, height - 8];
   const tall = bottom - top;
   const slab = (inset: number) => {
     context.beginPath();
@@ -254,7 +252,7 @@ function drawSign(
       top + inset,
       right - left - inset * 2,
       tall - inset * 2,
-      tall * 0.26 - inset * 0.5,
+      Math.max(0, corner - inset * 0.5),
     );
   };
   isolated(context, () => {
@@ -272,7 +270,7 @@ function drawSign(
     slab(3);
     context.clip();
     context.fillStyle = "#ffdc82";
-    context.fillRect(0, top, width, tall * 0.2);
+    context.fillRect(left, top, right - left, tall * 0.2);
   });
   slab(7);
   context.fillStyle = LINE;
@@ -281,21 +279,53 @@ function drawSign(
     slab(9);
     context.clip();
     context.fillStyle = "#6d3b2a";
-    context.fillRect(0, 0, width, height);
+    context.fillRect(left, top, right - left, tall);
     context.fillStyle = "#874c33";
-    context.fillRect(0, 0, width, top + tall * 0.45);
+    context.fillRect(left, top, right - left, tall * 0.45);
     // The grain of the wood.
     context.lineWidth = 1.5;
     context.strokeStyle = "rgba(43,26,34,.4)";
     for (let line = 1; line < 5; line++) {
       const y = top + (tall * line) / 5;
       const grain = Array.from(
-        { length: Math.ceil(width / 8) + 1 },
+        { length: Math.ceil(right / 8) + 1 },
         (_, n): Point => [n * 8, y + noise(n / 5, line * 40) * 3],
       );
       trace(context, grain);
       context.stroke();
     }
+  });
+}
+
+/** Lays something on a wooden plank. */
+export function asPlank<T extends HTMLElement>(element: T): T {
+  paintBehind(element, (context, width, height) =>
+    drawWood(context, [8, 4], [width - 8, height - 10], 16),
+  );
+  return element;
+}
+
+/** A wooden sign with a golden rim, and an element on each end. */
+function drawSign(
+  context: Context,
+  width: number,
+  height: number,
+  first: SignEnd,
+  last: SignEnd,
+): void {
+  const [left, top, right, bottom] = [14, 18, width - 14, height - 8];
+  const tall = bottom - top;
+  drawWood(context, [left, top], [right, bottom], tall * 0.26);
+  isolated(context, () => {
+    context.beginPath();
+    context.roundRect(
+      left + 9,
+      top + 9,
+      right - left - 18,
+      tall - 18,
+      tall * 0.26 - 4.5,
+    );
+    context.clip();
     // Each end takes the light of its element.
     const light = context.createLinearGradient(left, 0, right, 0);
     light.addColorStop(0, `rgba(${first.light},.75)`);
