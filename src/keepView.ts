@@ -11,6 +11,12 @@ interface KeepActions {
   readonly onSkip: () => void;
 }
 
+/** The pressed button is gone, so the keyboard focus needs a new place. */
+function focusOn(heading: HTMLElement): void {
+  heading.tabIndex = -1;
+  heading.focus();
+}
+
 /** After a boss, the player can save a skill of this run for later ones. */
 export function keepView(
   bossName: string,
@@ -23,7 +29,7 @@ export function keepView(
   const { places } = collection;
   const isTaken = isFull(collection);
 
-  const showSkills = (): void => {
+  const showSkills = (): HTMLElement => {
     const cards = skills
       .filter((skill) => canKeep(collection, skill))
       .map((skill) => {
@@ -34,9 +40,10 @@ export function keepView(
         save.ariaLabel = `Save ${skill.name}`;
         return skillCard(skill, level, save);
       });
+    const heading = create("h2", "", `${bossName} is defeated. Save a skill!`);
     const used = `${collection.skills.length} of ${places} places are taken.`;
     area.replaceChildren(
-      create("h2", "", `${bossName} is defeated. Save a skill!`),
+      heading,
       create(
         "p",
         "",
@@ -57,6 +64,7 @@ export function keepView(
         button(cards.length > 0 ? "Save nothing" : "Continue", onSkip),
       ),
     );
+    return heading;
   };
   const showReplace = (skill: Skill): void => {
     const heading = create(
@@ -64,7 +72,6 @@ export function keepView(
       "",
       `Which saved skill makes room for ${skill.name}?`,
     );
-    heading.tabIndex = -1;
     area.replaceChildren(
       heading,
       ...savedCards(collection.skills, 1, (known) => {
@@ -72,9 +79,13 @@ export function keepView(
         forget.ariaLabel = `Replace ${known.name}`;
         return forget;
       }),
-      create("div", "actions", button("Back", showSkills)),
+      create(
+        "div",
+        "actions",
+        button("Back", () => focusOn(showSkills())),
+      ),
     );
-    heading.focus();
+    focusOn(heading);
   };
   showSkills();
   return area;

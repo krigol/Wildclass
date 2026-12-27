@@ -303,10 +303,19 @@ function showKeep(
   show(
     keepView(ENEMIES[stop.enemy].name, run.hero, collection, isWon, {
       onKeep: (skill, replaced) => {
+        const now = latest();
+        let changed: Collection;
+        try {
+          changed = keep(now, skill, replaced);
+        } catch {
+          // Another tab took the place, so the player chooses again.
+          showKeep(run, now, news, onDone);
+          return;
+        }
         story.push(
           `Saved ${skill.name} for later runs${replaced ? `, instead of ${replaced.name}` : ""}.`,
         );
-        finish(keep(latest(), skill, replaced));
+        finish(changed);
       },
       onSkip: () => finish(latest()),
     }),
