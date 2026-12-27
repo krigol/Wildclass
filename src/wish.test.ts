@@ -333,7 +333,7 @@ describe("buildWish", () => {
       { type: "energy", amount: 1 },
       { type: "shield" },
     ]);
-    expect(energy.note).toContain("too weak");
+    expect(energy.note).toContain("can't use all the power");
     const hit = buildWish(proposal([effect("hurt_enemy")]), request, {
       cost: 2,
     });
@@ -362,6 +362,13 @@ describe("buildWish", () => {
     expect(keep.effects).toHaveLength(2);
     // For 1 energy it would give little more than its own energy back.
     expect(build([effect("give_energy")], { cost: 3 }).cost).toBe(2);
+  });
+
+  it("keeps a big wish as big as it can be", () => {
+    const heal = build([effect("heal_hero")], { cost: 3, drawback: "once" });
+    expect(heal).toMatchObject({ cost: 2, effects: [{ amount: 28 }] });
+    const summon = build([effect("summon_ally")], { cost: 3 });
+    expect(summon).toMatchObject({ cost: 2, effects: [{ amount: 4 }] });
   });
 
   it("lowers the cost of a small wish if no cost was asked for", () => {
@@ -503,13 +510,15 @@ describe("a cost or a cooldown that the wish asks for", () => {
     expect(powerOf(pact.effects)).toBe(powerOf(shadow.effects));
   });
 
-  it("never calls the same wish too weak and too strong", () => {
+  it("explains what doesn't fit without contradicting itself", () => {
     const curse = effect("curse_enemy", {
       when: "each_time_hero_uses_same_type",
     });
     const { skill, note } = buildWish(proposal([curse]), request, { cost: 1 });
     expect(skill.effects).toHaveLength(2);
-    expect(note).toBe("This is too strong for 1 energy, so it costs 3.");
+    expect(note).toBe(
+      "The wish alone can't use all the power of this skill, so it does a bit more. This is too strong for 1 energy, so it costs 3.",
+    );
     const freeze = buildWish(proposal([effect("freeze_enemy")]), request, {
       cost: 2,
       cooldown: 0,
@@ -522,7 +531,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
     expect(lost.note).toBe(
       "Not everything you wished for fits that cost and cooldown.",
     );
-    expect(freeze.note).toContain("too weak");
+    expect(freeze.note).toContain("can't use all the power");
     expect(freeze.note).not.toContain("too strong");
   });
 

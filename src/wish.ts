@@ -894,15 +894,16 @@ function dealWith(
   }
 }
 
-/** The same deal for less energy, the cheapest first. */
+/** The same deal for less energy, the highest cost first. */
 function cheaperDeals(deal: Deal, asked: Terms): Deal[] {
   if (asked.cost !== undefined) return [];
-  return Array.from({ length: deal.cost - 1 }, (_, index) => ({
-    ...deal,
-    cost: index + 1,
-    cooldown:
-      asked.cooldown === undefined ? cooldownFor(index + 1) : deal.cooldown,
-  }));
+  const deals: Deal[] = [];
+  for (let cost = deal.cost - 1; cost >= 1; cost--) {
+    const cooldown =
+      asked.cooldown === undefined ? cooldownFor(cost) : deal.cooldown;
+    deals.push({ ...deal, cost, cooldown });
+  }
+  return deals;
 }
 
 /**
@@ -921,6 +922,7 @@ function bestDeal(
       const less = dealWith(effects, cheaper);
       if (less) options.push({ deal: cheaper, ...less });
     }
+    // The highest cost that the wish can use up keeps a big wish big.
     const fair = options.find((one) => isWorth(one.effects, one.budget));
     if (fair) return { ...fair.deal, effects: fair.effects, hasExtra: false };
     const filled = options.map((one) => {
@@ -929,8 +931,9 @@ function bestDeal(
       return { ...one, effects: all, hasExtra };
     });
     const [itself, ...cheaper] = filled;
+    // The extra effect should be as small as possible, so the lowest cost is best.
     const best =
-      cheaper.find((one) => isWorth(one.effects, one.budget)) ?? itself;
+      cheaper.findLast((one) => isWorth(one.effects, one.budget)) ?? itself;
     if (best) {
       const { effects: all, hasExtra } = best;
       return { ...best.deal, effects: all, hasExtra };
@@ -1021,10 +1024,10 @@ function noteOn(
   const isLost = ({ type, when }: EffectPlan) =>
     !effects.some((effect) => effect.type === type && effect.when === when);
   const lostSome = wanted.some(isLost);
-  // A wish that lost a part or costs more was too strong, so this would confuse.
-  if (hasExtra && !lostSome && (asked.cost ?? cost) === cost) {
+  // It would confuse next to the note that something didn't fit.
+  if (hasExtra && !lostSome) {
     notes.push(
-      `The wish alone was too weak for ${cost} energy, so the skill does a bit more.`,
+      "The wish alone can't use all the power of this skill, so it does a bit more.",
     );
   }
   if (asked.cost === undefined && asked.cooldown === undefined) {
