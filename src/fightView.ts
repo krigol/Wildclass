@@ -8,9 +8,9 @@ import {
   maxHealth,
   mixBonus,
   mixBonusType,
-  nextMove,
 } from "./fight";
 import { gearRow } from "./gearView";
+import { describePlan, describeTroubles } from "./moveText";
 import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
 
@@ -36,17 +36,6 @@ function statusLine(statuses: readonly (string | false)[]): HTMLElement {
   return create("p", "statuses", active.join(" · ") || "No effects");
 }
 
-function describePlan(fight: Fight): string {
-  const { name, damage, hits = 1, shield } = nextMove(fight);
-  if (fight.enemy.frozen) return `Frozen: it will skip ${name}.`;
-  const times = hits > 1 ? `, ${hits} times` : "";
-  const parts = [
-    ...(damage > 0 ? [`${damage} damage${times}`] : []),
-    ...(shield > 0 ? [`gains ${shield} shield`] : []),
-  ];
-  return `Next move: ${name} (${parts.join(", ") || "no damage"})`;
-}
-
 function enemyPanel(fight: Fight): HTMLElement {
   const enemy: Enemy = fight.enemy;
   return create(
@@ -61,6 +50,7 @@ function enemyPanel(fight: Fight): HTMLElement {
       enemy.weakens.length > 0 && `Weakened by ${total(enemy.weakens)}`,
       enemy.curses > 0 &&
         `Cursed for ${enemy.curses} ${enemy.curses === 1 ? "attack" : "attacks"}`,
+      enemy.fury > 0 && `Hits ${enemy.fury} harder`,
       enemy.resistsFreeze && "Resists freeze until it acts",
     ]),
   );
@@ -93,6 +83,7 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
             `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
           fight.momentum > 0 && `Momentum +${fight.momentum}`,
           fight.empower > 0 && `Next attack +${fight.empower}`,
+          ...describeTroubles(fight),
           fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
           ...new Set(
             fight.waiting

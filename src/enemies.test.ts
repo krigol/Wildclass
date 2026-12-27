@@ -19,3 +19,18 @@ it("makes enemies stronger with every step, but not their number of hits", () =>
     expect(move.hits).toBe(witch.moves[index]?.hits);
   });
 });
+
+it("makes every trick grow with the steps", () => {
+  const [toad, tree, boar] = (["toad", "tree", "boar"] as const).map(
+    (id): readonly [EnemyKind, EnemyKind] => [enemyAt(id, 1), enemyAt(id, 8)],
+  );
+  expect(toad?.[1].moves[1]?.ailment?.amount).toBeGreaterThan(
+    toad?.[0].moves[1]?.ailment?.amount ?? 0,
+  );
+  expect(tree?.[1].moves[1]?.heals).toBeGreaterThan(
+    tree?.[0].moves[1]?.heals ?? 0,
+  );
+  expect(boar?.[1].moves[1]?.grows).toBeGreaterThan(
+    boar?.[0].moves[1]?.grows ?? 0,
+  );
+});

@@ -17,7 +17,8 @@ import {
   WEAKEN_TURNS,
 } from "./balance";
 import { GUARD } from "./baseSkills";
-import type { EnemyKind, EnemyMove } from "./enemies";
+import { capitalise } from "./describe";
+import type { AilmentName, EnemyKind, EnemyMove } from "./enemies";
 import {
   asSkill,
   BLEND_FACTOR,
@@ -33,6 +34,12 @@ export const ENERGY_PER_TURN = 3;
 /** From this turn on, the enemy hits harder every turn, so no fight lasts forever. */
 export const RAGE_TURN = 10;
 const RAGE_DAMAGE = 3;
+/** Poison and fire on the hero hurt this many times. */
+export const AILMENT_TURNS = 3;
+/** For this many turns, the attacks of a sapped hero are weaker. */
+export const SAP_TURNS = 2;
+/** What a sapped hero's attacks lose. A share, so many small hits lose no more. */
+export const SAP_SHARE = 0.3;
 
 export interface Hero {
   readonly level: number;
@@ -60,6 +67,13 @@ export interface Enemy {
   readonly resistsFreeze: boolean;
   /** How many of its next attacks also hit itself. */
   readonly curses: number;
+  /** Extra damage for each of its attacks, for the rest of the fight. */
+  readonly fury: number;
+}
+
+/** Poison or fire on the hero. It ignores the shield. */
+export interface Ailment extends Lasting {
+  readonly name: AilmentName;
 }
 
 /** An effect that waits for something to happen. */
@@ -96,6 +110,9 @@ export interface Fight {
   /** Whether the shield stays when the next turn begins. */
   readonly keepsShield: boolean;
   readonly allies: readonly Lasting[];
+  readonly ailments: readonly Ailment[];
+  /** Turns, counting this one, in which the hero's attacks are weaker. */
+  readonly sappedTurns: number;
   readonly waiting: readonly Waiting[];
   readonly energy: number;
   /** The hero's skills, then Guard. */
@@ -162,6 +179,8 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     attacked: false,
     keepsShield: false,
     allies: [],
+    ailments: [],
+    sappedTurns: 0,
     waiting,
     energy: energyPerTurn(hero),
     skills,
@@ -175,6 +194,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
       frozen: false,
       resistsFreeze: false,
       curses: 0,
+      fury: 0,
     },
     movesMade: 0,
     turn: 1,
@@ -196,20 +216,21 @@ export function canUse(fight: Fight, index: number): boolean {
   );
 }
 
-/** The next move as the enemy knows it, before rage and weaken. */
+/** The next move as the enemy knows it, before fury, rage and weaken. */
 function plannedMove({ enemy, movesMade }: Fight): EnemyMove {
   const { moves } = enemy.kind;
   return moves[movesMade % moves.length] ?? moves[0];
 }
 
-/** What the enemy will do next, with rage and weaken already counted. */
+/** What the enemy will do next, with fury, rage and weaken already counted. */
 export function nextMove(fight: Fight): EnemyMove {
   const { enemy, turn } = fight;
   const move = plannedMove(fight);
   if (move.damage === 0) return move;
   const rage = Math.max(0, turn - RAGE_TURN + 1) * RAGE_DAMAGE;
-  // Rage is split between the hits, but weaken counts for each of them.
-  const angrier = move.damage + Math.ceil(rage / (move.hits ?? 1));
+  // Fury and rage are split between the hits, but weaken counts for each of them.
+  const angrier =
+    move.damage + Math.ceil((enemy.fury + rage) / (move.hits ?? 1));
   return { ...move, damage: Math.max(0, angrier - total(enemy.weakens)) };
 }
 
@@ -217,7 +238,7 @@ function total(effects: readonly Lasting[]): number {
   return effects.reduce((sum, effect) => sum + effect.amount, 0);
 }
 
-function passTurn(effects: readonly Lasting[]): Lasting[] {
+function passTurn<T extends Lasting>(effects: readonly T[]): T[] {
   return effects
     .map((effect) => ({
       ...effect,
@@ -421,9 +442,10 @@ function trigger(
 /** One hit by the hero. The first one uses up empower. */
 function attack(fight: Fight, damage: number, source: string): Fight {
   if (fight.outcome !== "fighting") return fight;
+  const full = damage + fight.empower + fight.momentum;
   return hitEnemy(
     { ...fight, empower: 0, attacked: true },
-    damage + fight.empower + fight.momentum,
+    fight.sappedTurns > 0 ? Math.round(full * (1 - SAP_SHARE)) : full,
     source,
   );
 }
@@ -780,6 +802,41 @@ function enemyBurns(fight: Fight): Fight {
   );
 }
 
+/** Poison and fire hurt the hero, whatever its shield. */
+function heroSuffers(fight: Fight): Fight {
+  const { ailments } = fight;
+  if (ailments.length === 0 || fight.outcome !== "fighting") return fight;
+  const names = [...new Set(ailments.map(({ name }) => name))];
+  const damage = total(ailments);
+  const health = Math.max(0, fight.health - damage);
+  return fallOrStand(
+    say(
+      { ...fight, health, ailments: passTurn(ailments) },
+      `${capitalise(names.join(" and "))}: you lose ${fight.health - health} health.`,
+    ),
+  );
+}
+
+/** A hero without health falls, unless its gear knows a way out. */
+function fallOrStand(fight: Fight): Fight {
+  if (fight.health > 0) return fight;
+  return fight.revived || !hasLaw(fight.gear, "undying")
+    ? say({ ...fight, outcome: "lost" }, "You fall.")
+    : revive(fight);
+}
+
+/** What a move does besides its damage, in plain words. */
+function describeGains(fight: Fight, move: EnemyMove): string {
+  const { enemy } = fight;
+  const restored = Math.min(move.heals ?? 0, enemy.kind.health - enemy.health);
+  return [
+    ...(move.shield > 0 ? [`${move.shield} shield`] : []),
+    ...(restored > 0 ? [`${restored} health restored`] : []),
+    ...(move.grows ? [`${move.grows} more damage from now on`] : []),
+    ...(move.saps ? ["your attacks are weaker"] : []),
+  ].join(", ");
+}
+
 function enemyActs(fight: Fight): Fight {
   if (fight.outcome !== "fighting") return fight;
   const { enemy } = fight;
@@ -803,24 +860,62 @@ function enemyActs(fight: Fight): Fight {
   const acted: Fight = {
     ...fight,
     movesMade: fight.movesMade + 1,
-    enemy: { ...enemy, weakens, shield: move.shield, resistsFreeze: false },
+    // One more, because the end of this turn takes one off.
+    sappedTurns: move.saps ? SAP_TURNS + 1 : fight.sappedTurns,
+    enemy: {
+      ...healed(enemy, move.heals ?? 0),
+      weakens,
+      shield: move.shield,
+      resistsFreeze: false,
+      fury: enemy.fury + (move.grows ?? 0),
+    },
   };
-  const gained = move.shield > 0 ? `${move.shield} shield` : "";
+  const gained = describeGains(fight, move);
   // An attack that was weakened to nothing is still an attack.
   if (plannedMove(fight).damage === 0) {
     return say(acted, `${name} uses ${move.name}: ${gained || "no effect"}.`);
   }
   let state = acted;
   let dealt = 0;
+  let lost = 0;
   for (let hits = 0; hits < (move.hits ?? 1); hits++) {
     // A counterattack can weaken the enemy, which counts from the next hit on.
     const weaker = total(state.enemy.weakens) - total(weakens);
     const damage = Math.max(0, move.damage - weaker);
+    lost += state.health - hit(state, damage).health;
     state = enemyHits(state, { ...move, damage }, hits === 0 ? gained : "");
     if (state.outcome !== "fighting") return state;
     dealt += damage;
   }
-  return suffersCurse(state, dealt);
+  return suffersCurse(lost > 0 ? wounded(state, move, lost) : state, dealt);
+}
+
+function healed(enemy: Enemy, amount: number): Enemy {
+  const health = Math.min(enemy.kind.health, enemy.health + amount);
+  return { ...enemy, health };
+}
+
+/** What an attack does once it gets through the hero's shield. */
+function wounded(
+  fight: Fight,
+  { ailment, drains }: EnemyMove,
+  lost: number,
+): Fight {
+  const { enemy } = fight;
+  const fed = drains ? healed(enemy, lost) : enemy;
+  const drained =
+    fed.health > enemy.health
+      ? say(
+          { ...fight, enemy: fed },
+          `${enemy.kind.name} drinks ${fed.health - enemy.health} health.`,
+        )
+      : fight;
+  if (!ailment) return drained;
+  const ailments = [...drained.ailments, { ...ailment, turns: AILMENT_TURNS }];
+  return say(
+    { ...drained, ailments },
+    `${capitalise(ailment.name)} takes ${ailment.amount} health a turn, for ${AILMENT_TURNS} turns.`,
+  );
 }
 
 /** One hit of an attack, and everything the hero has waiting for it. */
@@ -840,10 +935,8 @@ function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
     { ...fight, health, shield },
     `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
   );
-  if (health === 0 && (fight.revived || !hasLaw(fight.gear, "undying"))) {
-    return say({ ...struck, outcome: "lost" }, "You fall.");
-  }
-  const alive = health === 0 ? revive(struck) : struck;
+  const alive = fallOrStand(struck);
+  if (alive.outcome !== "fighting") return alive;
   const answered = trigger(alive, "hit");
   return blocked > 0 ? trigger(answered, "block") : answered;
 }
@@ -867,7 +960,10 @@ function suffersCurse(fight: Fight, damage: number): Fight {
   );
 }
 
-/** Seeds bloom, allies attack, burning hurts, the enemy acts, and a new turn begins. */
+/**
+ * Seeds bloom, allies attack, burning and poison hurt, the enemy acts, and a new turn
+ * begins.
+ */
 export function endTurn(fight: Fight): Fight {
   if (fight.outcome !== "fighting") {
     throw new RangeError("The fight is over");
@@ -876,7 +972,7 @@ export function endTurn(fight: Fight): Fight {
   const ended: Fight = { ...fight, log: [], energy: 0 };
   const passed = trigger(ended, "turn");
   const bloomed = trigger(passed, "bloom", ({ turns }) => turns === 1);
-  const after = enemyActs(enemyBurns(alliesAttack(bloomed)));
+  const after = enemyActs(heroSuffers(enemyBurns(alliesAttack(bloomed))));
   if (after.outcome !== "fighting") return after;
   const cooldowns = after.cooldowns.map((turns) => Math.max(0, turns - 1));
   return {
@@ -885,6 +981,7 @@ export function endTurn(fight: Fight): Fight {
       after.keepsShield || hasLaw(after.gear, "bulwark") ? after.shield : 0,
     keepsShield: false,
     attacked: false,
+    sappedTurns: Math.max(0, after.sappedTurns - 1),
     // Seeds and counterattacks count too, so this looks at the whole turn.
     momentum: after.attacked ? after.momentum : 0,
     energy: energyPerTurn(after) + after.energy,

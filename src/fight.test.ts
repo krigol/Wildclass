@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BASE_SKILLS, GUARD } from "./baseSkills";
-import { ENEMIES, type EnemyKind } from "./enemies";
+import { ENEMIES, type EnemyKind, type EnemyMove } from "./enemies";
 import {
   canUse,
   endTurn,
@@ -604,6 +604,97 @@ describe("an attack with several hits", () => {
   it("splits its rage between the hits", () => {
     const fight = { ...fightWith([], flurry), turn: RAGE_TURN + 1 };
     expect(nextMove(fight).damage).toBe(5 + 2);
+  });
+});
+
+describe("tricks of enemies", () => {
+  const withMove = (move: Partial<EnemyMove>): EnemyKind => ({
+    ...dummy,
+    moves: [{ name: "Trick", damage: 10, shield: 0, ...move }],
+  });
+  const hurt = (fight: Fight, health: number): Fight => ({
+    ...fight,
+    enemy: { ...fight.enemy, health },
+  });
+  const poison = withMove({ ailment: { name: "poison", amount: 4 } });
+
+  it("poisons for three turns, past the shield", () => {
+    const bitten = endTurn(fightWith([], poison));
+    expect(bitten.health).toBe(50);
+    const calm = {
+      ...bitten,
+      enemy: { ...bitten.enemy, kind: withMove({ damage: 0 }) },
+    };
+    const guarded = useSkill(calm, FIRST);
+    expect(endTurn(guarded).health).toBe(46);
+    expect(endTurns(calm, 3).health).toBe(38);
+    expect(endTurns(calm, 5).health).toBe(38);
+  });
+
+  it("doesn't poison a hero who blocked everything", () => {
+    const guarded = useSkill(fightWith([skill(["shield", 10])], poison), FIRST);
+    expect(endTurn(guarded).ailments).toEqual([]);
+  });
+
+  it("can fell the hero with poison, before the enemy acts", () => {
+    const weak = { ...endTurn(fightWith([], poison)), health: 4 };
+    const { outcome, log } = endTurn(weak);
+    expect(outcome).toBe("lost");
+    expect(log).toEqual(["Poison: you lose 4 health.", "You fall."]);
+  });
+
+  it("gives gear a chance against deadly poison", () => {
+    const coin: Gear = {
+      name: "Coin",
+      flavour: "",
+      types: ["shadow"],
+      health: 0,
+      law: "undying",
+      effects: [],
+    };
+    const weak = { ...endTurn(fightWith([], poison, [coin])), health: 4 };
+    expect(endTurn(weak)).toMatchObject({ outcome: "fighting", revived: true });
+  });
+
+  it("drinks only the health that the hero loses", () => {
+    const bat = withMove({ drains: true });
+    const start = hurt(fightWith([skill(["shield", 6])], bat), 50);
+    expect(endTurn(start).enemy.health).toBe(60);
+    expect(endTurn(useSkill(start, FIRST)).enemy.health).toBe(54);
+    expect(endTurn(hurt(start, 95)).enemy.health).toBe(100);
+  });
+
+  it("saps attacks for two turns", () => {
+    const sapping = withMove({ damage: 0, saps: true });
+    const sapped = endTurn(fightWith([skill(["damage", 10])], sapping));
+    const calm = {
+      ...sapped,
+      enemy: { ...sapped.enemy, kind: withMove({ damage: 0 }) },
+    };
+    const dealt = (fight: Fight) =>
+      fight.enemy.health - useSkill(fight, FIRST).enemy.health;
+    expect(dealt(calm)).toBe(7);
+    expect(dealt(endTurn(calm))).toBe(7);
+    expect(dealt(endTurns(calm, 2))).toBe(10);
+  });
+
+  it("heals itself, but not above full health", () => {
+    const tree = withMove({ damage: 0, heals: 12 });
+    expect(endTurn(hurt(fightWith([], tree), 50)).enemy.health).toBe(62);
+    expect(endTurn(hurt(fightWith([], tree), 95)).enemy.health).toBe(100);
+  });
+
+  it("hits harder after growing, split between the hits of an attack", () => {
+    const boar = withMove({ damage: 0, grows: 4 });
+    const grown = endTurns(fightWith([], boar), 2);
+    const damageWith = (hits: number) =>
+      nextMove({
+        ...grown,
+        enemy: { ...grown.enemy, kind: withMove({ hits }) },
+      }).damage;
+    expect(damageWith(1)).toBe(18);
+    expect(damageWith(2)).toBe(14);
+    expect(nextMove(grown).damage).toBe(0);
   });
 });
 

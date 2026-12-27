@@ -92,6 +92,37 @@ describe("a path", () => {
     }
   });
 
+  it("shows every enemy before one comes back", () => {
+    for (const path of paths) {
+      const met = path
+        .flat()
+        .flatMap((stop) => (stop.place === "fight" ? [stop.enemy] : []));
+      expect(new Set(met.slice(0, 6)).size).toBe(6);
+    }
+  });
+
+  it("doesn't repeat an enemy in the next step if there is another", () => {
+    for (const path of paths) {
+      const steps = path.map((stops) =>
+        stops.flatMap((stop) => (stop.place === "fight" ? [stop.enemy] : [])),
+      );
+      steps.slice(1).forEach((met, index) => {
+        const both = [...(steps[index] ?? []), ...met];
+        if (both.length > 6) return;
+        expect(new Set(both).size).toBe(both.length);
+      });
+    }
+  });
+
+  it("has different elites", () => {
+    for (const path of paths) {
+      const elites = path
+        .flat()
+        .flatMap((stop) => (stop.place === "elite" ? [stop.enemy] : []));
+      expect(new Set(elites).size).toBe(2);
+    }
+  });
+
   it("is different from run to run", () => {
     expect(new Set(paths.map((path) => JSON.stringify(path))).size).toBe(
       paths.length,
