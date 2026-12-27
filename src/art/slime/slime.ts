@@ -192,7 +192,8 @@ function drawMouth(context: Context, body: Body, open: number): void {
 
 /**
  * Draws the hero with its feet on a point. The strongest type decides the body,
- * the second one covers it, and the third one adds a prop.
+ * the second one covers it, and the third one adds a prop. Before rank 3, the
+ * second one stays behind the body, so that it hides neither the slime nor its legs.
  */
 export function drawSlime(
   context: Context,
@@ -212,6 +213,7 @@ export function drawSlime(
   const breath = Math.sin(time * 2.6) * (isStiff ? 0.007 : 0.02);
   const sway = Math.sin(time * 2.6 + 1) * 0.06;
   const secondType = second && SECOND_TYPES[second];
+  const cover = rank === 3 ? secondType : undefined;
   const thirdType = third && THIRD_TYPES[third];
   const crown =
     rank === 3 || !strongest ? undefined : { plan: CROWNS[strongest], rank };
@@ -249,8 +251,8 @@ export function drawSlime(
     thirdType?.behind?.(slime);
     if (halo) drawHalo(context, halo, "back");
     crown?.plan.behind?.(slime, crown.rank, sway);
-    if (secondType?.painted) {
-      drawPaintedBody(context, body, painting, secondType.painted);
+    if (cover?.painted) {
+      drawPaintedBody(context, body, painting, cover.painted);
       if (second === "frost") {
         context.drawImage(outlineOf(painting).canvas, 0, 0);
       }
@@ -258,7 +260,7 @@ export function drawSlime(
       context.drawImage(imageOf(painting), 0, 0, PAINTING, PAINTING);
     }
     crown?.plan.inFront?.(slime, crown.rank);
-    secondType?.inFront?.(slime);
+    cover?.inFront?.(slime);
     thirdType?.inFront?.(slime);
     if (halo) drawHalo(context, halo, "front");
     if (mouth > 0) drawMouth(context, body, mouth);
