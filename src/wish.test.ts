@@ -236,8 +236,10 @@ describe("buildWish", () => {
       when: "each_time_hero_uses_same_type",
     });
     const types = { types: ["holy", "nature", "shadow"] };
-    expect(build([waiting], types).types).toEqual(["holy", "frost", "nature"]);
+    expect(build([waiting], types).types).toEqual(["holy", "nature", "frost"]);
     expect(build([effect("weaken_enemy")], types).types).toEqual(types.types);
+    const roomy = build([waiting], { types: ["frost", "shadow"] });
+    expect(roomy.types).toEqual(["frost", "shadow"]);
     const full = build(
       [
         effect("steal_life", { when: "each_time_hero_uses_same_type" }),
@@ -512,6 +514,14 @@ describe("a cost or a cooldown that the wish asks for", () => {
       cost: 2,
       cooldown: 0,
     });
+    const lost = buildWish(
+      proposal([effect("give_energy"), effect("summon_ally")]),
+      request,
+      { cost: 1, cooldown: 1 },
+    );
+    expect(lost.note).toBe(
+      "Not everything you wished for fits that cost and cooldown.",
+    );
     expect(freeze.note).toContain("too weak");
     expect(freeze.note).not.toContain("too strong");
   });

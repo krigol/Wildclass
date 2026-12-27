@@ -386,21 +386,24 @@ function readTypes(
     if (owners?.[0] && !owners.some(has)) needed.push(owners[0]);
   }
   const room = Math.max(0, MAX_TYPES - needed.length);
-  // It waits for skills that share a type, so without the hero's types it could
-  // wait forever. The most important type of the wish stays if there is room.
-  const [first, ...others] = wanted;
+  // The model is told that this effect works with every skill of the hero, so the
+  // hero's types join those of the wish.
   const shared: readonly SpellClass[] = effects.some(
     ({ when }) => when === "skill",
   )
     ? skills.flatMap(({ types }) => types)
     : [];
-  const kept = new Set([...(first ? [first] : []), ...shared, ...others]);
-  for (const type of needed) kept.delete(type);
-  const types = [...[...kept].slice(0, room), ...needed].slice(0, MAX_TYPES);
+  const kept = [...new Set([...wanted, ...shared])].filter(
+    (type) => !needed.includes(type),
+  );
+  const types = [...kept.slice(0, room), ...needed].slice(0, MAX_TYPES);
   const [own] = shared;
-  return !own || types.some((type) => shared.includes(type))
-    ? types
-    : [...types.slice(1 - MAX_TYPES), own];
+  if (!own || types.some((type) => shared.includes(type))) return types;
+  // Without any of the hero's types it would wait forever, so one takes a place.
+  return [...kept.slice(0, Math.max(0, room - 1)), own, ...needed].slice(
+    0,
+    MAX_TYPES,
+  );
 }
 
 /** What only works at once, because repeating it would break the game. */
@@ -1015,8 +1018,11 @@ function noteOn(
   { cost, cooldown, drawback, effects, hasExtra }: Priced,
 ): string {
   const notes: string[] = [];
-  // With a raised cost the wish is too strong, so this would only confuse.
-  if (hasExtra && (asked.cost ?? cost) === cost) {
+  const isLost = ({ type, when }: EffectPlan) =>
+    !effects.some((effect) => effect.type === type && effect.when === when);
+  const lostSome = wanted.some(isLost);
+  // A wish that lost a part or costs more was too strong, so this would confuse.
+  if (hasExtra && !lostSome && (asked.cost ?? cost) === cost) {
     notes.push(
       `The wish alone was too weak for ${cost} energy, so the skill does a bit more.`,
     );
@@ -1024,9 +1030,7 @@ function noteOn(
   if (asked.cost === undefined && asked.cooldown === undefined) {
     return notes.join(" ");
   }
-  const isLost = ({ type, when }: EffectPlan) =>
-    !effects.some((effect) => effect.type === type && effect.when === when);
-  if (wanted.some(isLost)) {
+  if (lostSome) {
     notes.push("Not everything you wished for fits that cost and cooldown.");
   }
   if (asked.cost !== undefined && asked.cost !== cost) {
