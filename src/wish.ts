@@ -929,31 +929,31 @@ function bestDeal(
   { cost, drawback, asked, extra }: Bargain,
 ): Priced | undefined {
   const isFair = (offer: Offer) => isWorth(offer.effects, offer.budget);
+  const pricedAs = ({ deal, effects: all }: Offer, hasExtra = false) => ({
+    ...deal,
+    effects: all,
+    hasExtra,
+  });
+  const withRest = (offer: Offer): Offer => ({
+    ...offer,
+    effects: withExtra(offer.effects, offer.budget, extra),
+  });
+  let unfair: Priced | undefined;
   for (const deal of dealsFor(effects, cost, drawback, asked)) {
     const found = dealWith(effects, deal);
     if (!found) continue;
     const itself = { deal, ...found };
-    if (isFair(itself)) {
-      return { ...deal, effects: found.effects, hasExtra: false };
-    }
+    if (isFair(itself)) return pricedAs(itself);
     const offers = withCheaper(itself, effects, asked);
     const fair = offers.find(isFair);
-    if (fair) return { ...fair.deal, effects: fair.effects, hasExtra: false };
-    const filled = offers.map((offer) => ({
-      ...offer,
-      effects: withExtra(offer.effects, offer.budget, extra),
-    }));
-    const best = filled.find(isFair) ?? {
-      ...itself,
-      effects: withExtra(found.effects, found.budget, extra),
-    };
-    return {
-      ...best.deal,
-      effects: best.effects,
-      hasExtra: best.effects.length > found.effects.length,
-    };
+    if (fair) return pricedAs(fair);
+    const filled = offers.map(withRest).find(isFair);
+    if (filled) return pricedAs(filled, true);
+    // It would give back little more than its own energy, so a later deal may do more.
+    const rest = withRest(itself);
+    unfair ??= pricedAs(rest, rest.effects.length > found.effects.length);
   }
-  return undefined;
+  return unfair;
 }
 
 /**

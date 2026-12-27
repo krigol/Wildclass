@@ -299,7 +299,10 @@ describe("buildWish", () => {
           effects.some(
             (other) => other.type === type && (other.when ?? "now") === when,
           ) &&
-          effects.some((other) => other.type !== "energy" || other.when) &&
+          // Energy that comes back at once only makes the skill cheaper.
+          powerOf(
+            effects.filter((other) => other.type !== "energy" || other.when),
+          ) >= 3 &&
           effects.every((other) => other.amount <= maxOf(other)) &&
           left > -0.001 &&
           left < 3
@@ -310,7 +313,9 @@ describe("buildWish", () => {
       for (const wished of EVERY_EFFECT) {
         for (const terms of everyTerms) {
           for (const extra of WISH_SCHEMA.properties.extra.enum) {
-            const answer = proposal([wished], { extra, drawback: price });
+            // Small skills are the hardest to make worth their cost.
+            const more = { extra, drawback: price, cost: 1 };
+            const answer = proposal([wished], more);
             const { skill } = buildWish(answer, request, terms);
             if (!isRight(wished, skill)) {
               problems.push({ wished, terms, extra, effects: skill.effects });
