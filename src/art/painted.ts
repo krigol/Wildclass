@@ -310,11 +310,7 @@ function drawSign(
   last.draw(context, left, right, middle, tall);
 }
 
-function paintSign(
-  button: HTMLButtonElement,
-  first: SignEnd,
-  last: SignEnd,
-): void {
+function paintSign(button: HTMLElement, first: SignEnd, last: SignEnd): void {
   void loadImages().then(
     () => {
       button.classList.add("sign");
@@ -327,10 +323,10 @@ function paintSign(
 }
 
 /**
- * Turns a button into a painted sign, with fire on one end and ice on the other.
+ * Turns a button or a link into a painted sign, with fire on one end and ice on the other.
  * Without the paintings it stays a plain one.
  */
-export function asSign(button: HTMLButtonElement): void {
+export function asSign(button: HTMLElement): void {
   paintSign(button, FLAME_END, ICE_END);
 }
 
