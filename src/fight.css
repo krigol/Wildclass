@@ -110,11 +110,16 @@ main:has(.fighting) #log {
 .fighting .orb {
   box-sizing: border-box;
   border-radius: 50%;
+  background: url("./art/images/core-orb.webp") center / 102% #22d8cf;
+  background-blend-mode: multiply;
+  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
+}
+/* Only without a number on it, which would be hard to read on the bright middle. */
+.fighting .orbs .orb:not(.spent) {
   background:
     radial-gradient(circle at 50% 55%, rgb(190 255 244 / 0.75), transparent 60%),
     url("./art/images/core-orb.webp") center / 102% #2bf0e2;
   background-blend-mode: normal, multiply;
-  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
 }
 .fighting .orb.spent {
   background: rgb(30 14 16 / 0.6);
@@ -124,7 +129,7 @@ main:has(.fighting) #log {
 }
 .fighting .energy-left {
   display: grid;
-  grid-template-columns: 2.8em 5em;
+  grid-template-columns: 3.2em 5em;
   align-content: start;
   margin-right: 0.4em;
   text-align: center;
@@ -137,7 +142,7 @@ main:has(.fighting) #log {
   /* Two digits still fit beside the orbs. */
   letter-spacing: -0.05em;
   line-height: 1;
-  width: 0.875em;
+  width: 1em;
 }
 .fighting .energy-left .name {
   grid-column: 1 / -1;
@@ -145,7 +150,8 @@ main:has(.fighting) #log {
   line-height: 1.05;
 }
 .fighting .orbs {
-  --size: calc(5em / var(--columns));
+  /* A little less than the room, or rounding could push the last orb to a new row. */
+  --size: calc(4.9em / var(--columns));
   display: flex;
   flex-wrap: wrap;
   place-content: center;
