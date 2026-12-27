@@ -21,6 +21,7 @@
   gap: 0.6em;
 }
 .picking .notes > * {
+  margin: 0;
   flex: 1 1 28em;
 }
 /* The button is beside the text, so that the types below stay in sight. */
