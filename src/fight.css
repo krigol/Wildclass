@@ -114,13 +114,6 @@ main:has(.fighting) #log {
   background-blend-mode: multiply;
   box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
 }
-/* Only without a number on it, which would be hard to read on the bright middle. */
-.fighting .orbs .orb:not(.spent) {
-  background:
-    radial-gradient(circle at 50% 55%, rgb(190 255 244 / 0.75), transparent 60%),
-    url("./art/images/core-orb.webp") center / 102% #2bf0e2;
-  background-blend-mode: normal, multiply;
-}
 .fighting .orb.spent {
   background: rgb(30 14 16 / 0.6);
   box-shadow:
@@ -161,6 +154,13 @@ main:has(.fighting) #log {
   width: calc(var(--size) * 0.88);
   height: calc(var(--size) * 0.88);
   margin: calc(var(--size) * 0.06);
+}
+/* Only without a number on it, which would be hard to read on the bright middle. */
+.fighting .orbs .orb:not(.spent) {
+  background:
+    radial-gradient(circle at 50% 55%, rgb(190 255 244 / 0.75), transparent 60%),
+    url("./art/images/core-orb.webp") center / 102% #2bf0e2;
+  background-blend-mode: normal, multiply;
 }
 .fighting .slot {
   width: 6em;
