@@ -11,6 +11,7 @@ import {
   type Trigger,
 } from "./skill";
 import type { Goal, Proposal, SkillModel, SkillRequest } from "./skillMaker";
+import { TERMS_SCHEMA, termsPrompt } from "./terms";
 import type { ModelWork } from "./timing";
 import { WISH_SCHEMA, type WishModel, wishPrompt } from "./wish";
 
@@ -21,6 +22,7 @@ const WARM_UP_TIMEOUT_MS = 300_000; // Loading took about two minutes on an RTX 
 const SKILL_TIMEOUT_MS = 30_000; // A loaded model takes seconds, and the player is waiting.
 const MAX_SKILL_TOKENS = 400;
 const MAX_WISH_TOKENS = 500;
+const MAX_TERMS_TOKENS = 120;
 const MAX_GEAR_TOKENS = 400;
 const FLAVOUR_WORDS = 15;
 
@@ -321,6 +323,12 @@ async function ask(question: Question, maxTokens: number): Promise<Proposal> {
 
 export const ollamaModel: SkillModel & WishModel & GearModel = {
   propose: (request) => ask(skillQuestion(request), MAX_SKILL_TOKENS),
+  // It only has to find something, so it needs no imagination.
+  findTerms: (wish) =>
+    ask(
+      { prompt: termsPrompt(wish), format: TERMS_SCHEMA, temperature: 0 },
+      MAX_TERMS_TOKENS,
+    ),
   // Colder than the other skills, because it has to follow the wish.
   grant: (request) =>
     ask(

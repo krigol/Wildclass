@@ -8,6 +8,21 @@ export interface ModelWork {
   readonly tokensWritten: number;
 }
 
+/** The work on two answers that the player waited for together. */
+export function addWork(
+  one?: ModelWork,
+  other?: ModelWork,
+): ModelWork | undefined {
+  if (!one || !other) return one ?? other;
+  return {
+    loadMs: one.loadMs + other.loadMs,
+    readMs: one.readMs + other.readMs,
+    writeMs: one.writeMs + other.writeMs,
+    tokensRead: one.tokensRead + other.tokensRead,
+    tokensWritten: one.tokensWritten + other.tokensWritten,
+  };
+}
+
 /** How long the player waited for one skill from the model. */
 export interface SkillTiming {
   readonly ms: number;

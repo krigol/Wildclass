@@ -599,7 +599,7 @@ function showReplace(
   const cards = run.hero.skills.map((known, index) => {
     const allowed = canReplace(run, index, skill);
     const forget = button(
-      allowed ? "Forget this one" : "Your only skill without a cooldown",
+      allowed ? "Forget this one" : "Your only basic attack",
       () => onReplace(skill, index),
       allowed,
     );

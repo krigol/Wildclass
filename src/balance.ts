@@ -46,6 +46,11 @@ export const RAMP_GROWTH = 0.5;
 /** Turns to wait after a designed skill, by energy cost. */
 const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
 
+/** The longest cooldown a wish can ask for. */
+export const MAX_COOLDOWN = 5;
+/** Extra power for each turn of cooldown over the usual one, or less for each under it. */
+const WAIT_POWER = 0.15;
+
 /**
  * Power points for one unit of an effect, where one point is worth one damage,
  * and the most units one skill may have.
@@ -135,9 +140,22 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "refresh",
 ];
 
-export function budgetFor(cost: number, drawback?: Drawback): number {
+/** Power points for a skill. Only a wish can have another cooldown than usual. */
+export function budgetFor(
+  cost: number,
+  drawback?: Drawback,
+  cooldown = cooldownFor(cost),
+): number {
+  if (cooldown === 0 && drawback === "health") {
+    // It costs as little health as a basic attack, so it gets as little for it.
+    return (BASE_POWER + BASE_DRAWBACK_HEALTH) * cost;
+  }
   const extra = drawback ? DRAWBACK_POWER[drawback] : 1;
-  return Math.round(BASE_POWER * cost * DESIGNED_BONUS * extra);
+  const patience =
+    cooldown === 0
+      ? 1
+      : DESIGNED_BONUS * (1 + WAIT_POWER * (cooldown - cooldownFor(cost)));
+  return Math.round(BASE_POWER * cost * patience * extra);
 }
 
 export function cooldownFor(cost: number): number {

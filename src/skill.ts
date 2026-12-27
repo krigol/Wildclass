@@ -130,6 +130,11 @@ export class InvalidSkillError extends Error {
   override name = "InvalidSkillError";
 }
 
+/** Whether it is a type's basic attack. Only a wish can also have no cooldown. */
+export function isBasic({ cooldown, wish }: Skill): boolean {
+  return cooldown === 0 && wish === undefined;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

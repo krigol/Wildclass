@@ -55,6 +55,11 @@ describe("saving skills", () => {
     expect(more.places).toBe(FIRST_PLACES + 1);
   });
 
+  it("saves a wish without a cooldown, but no basic attack", () => {
+    expect(canKeep(NO_COLLECTION, { ...pyre, cooldown: 0 })).toBe(true);
+    expect(canKeep(NO_COLLECTION, BASE_SKILLS.fire)).toBe(false);
+  });
+
   it("forgets the training", () => {
     const trained = keep(NO_COLLECTION, { ...pyre, trained: true });
     expect(trained.skills).toEqual([pyre]);
