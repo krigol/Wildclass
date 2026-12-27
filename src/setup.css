@@ -1,0 +1,46 @@
+/* The page that explains how to set up the AI. */
+.setup {
+  max-width: 78em;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0.4em 1em 1em;
+  box-sizing: border-box;
+}
+.painted.setup > .title {
+  padding: 0.1em 0;
+  font-size: 3em;
+  text-align: center;
+}
+/* Readable even before its paper is painted. */
+.setup .parchment {
+  background: #efd29b;
+}
+.setup .columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.6em;
+}
+.setup :is(ol, ul) {
+  margin: 0.3em 0;
+  padding-left: 1.4em;
+}
+.setup li {
+  margin: 0.5em 0;
+}
+.setup li p {
+  text-align: center;
+}
+.setup code {
+  font-size: 0.85em;
+}
+.setup #status {
+  font-weight: 700;
+}
+.setup #status:empty {
+  display: none;
+}
+@media (max-width: 60rem) {
+  .setup .columns {
+    grid-template-columns: 1fr;
+  }
+}

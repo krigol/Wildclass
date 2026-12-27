@@ -585,7 +585,7 @@ body:has(.landing) {
 .parchment p {
   margin: 0.5rem 0;
 }
-.parchment a {
+.parchment a:not(.button) {
   color: #8f1f1c;
 }
 .parchment .panel {
@@ -621,11 +621,11 @@ body:has(.landing) {
 .sign:disabled {
   filter: grayscale(0.7);
 }
-.sign:hover:enabled {
+.sign:hover:not(:disabled) {
   filter: brightness(1.18);
   transform: scale(1.03);
 }
-.sign:active:enabled {
+.sign:active:not(:disabled) {
   transform: scale(0.98);
 }
 .steps li {
