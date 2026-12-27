@@ -13,6 +13,8 @@ import { blob, edge, LINE, noise } from "./map/paper";
 type Paint = (context: Context, width: number, height: number) => void;
 
 const DENSITY = 2;
+/** Deeper than the edge of the paper is worn, so that two sides never meet. */
+const CORNER = 30;
 
 /**
  * Paints the background of an element, and again whenever its size changes. What
@@ -44,7 +46,8 @@ function drawParchment(
   // Two edges would cross at a corner, so the corner is cut off instead.
   const outline = edge([left, top], [right, bottom], [], seed).filter(
     ([x, y]) =>
-      Math.min(x - left, right - x) + Math.min(y - top, bottom - y) > 34,
+      Math.max(Math.min(x - left, right - x), Math.min(y - top, bottom - y)) >=
+      CORNER,
   );
   isolated(context, () => {
     context.shadowColor = "rgba(20,8,24,.6)";
