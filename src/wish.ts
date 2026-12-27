@@ -55,6 +55,7 @@ export interface WishRequest {
 export const MAX_WISH_LENGTH = 200;
 const MAX_TYPES = 3;
 const MAX_PLAN_LENGTH = 200;
+const MAX_ASKED_LENGTH = 60;
 
 export const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
   physical: "weapons, steel, strength",
@@ -153,10 +154,17 @@ const COOLDOWN_WORDS = {
   "5_turns": [MAX_COOLDOWN, "the longest cooldown"],
 } as const;
 
-/** The order matters: the model plans first, and names the skill last. */
+/**
+ * The order matters: the model copies what the wish says about cost and cooldown
+ * before it plans, because its plan leaves that out. It names the skill last.
+ */
 export const WISH_SCHEMA = {
   type: "object",
   properties: {
+    cost_words: { type: "string", maxLength: MAX_ASKED_LENGTH },
+    asked_cost: { enum: Object.keys(COST_WORDS) },
+    cooldown_words: { type: "string", maxLength: MAX_ASKED_LENGTH },
+    asked_cooldown: { enum: Object.keys(COOLDOWN_WORDS) },
     plan: { type: "string", maxLength: MAX_PLAN_LENGTH },
     types: {
       type: "array",
@@ -164,8 +172,6 @@ export const WISH_SCHEMA = {
       maxItems: MAX_TYPES,
       items: { enum: SPELL_CLASSES },
     },
-    asked_cost: { enum: Object.keys(COST_WORDS) },
-    asked_cooldown: { enum: Object.keys(COOLDOWN_WORDS) },
     cost: { type: "integer", minimum: 1, maximum: MAX_COST },
     drawback: { enum: ["none", ...DRAWBACKS] },
     effects: {
@@ -189,10 +195,12 @@ export const WISH_SCHEMA = {
     flavour: { type: "string", maxLength: MAX_FLAVOUR_LENGTH },
   },
   required: [
+    "cost_words",
+    "asked_cost",
+    "cooldown_words",
+    "asked_cooldown",
     "plan",
     "types",
-    "asked_cost",
-    "asked_cooldown",
     "cost",
     "drawback",
     "effects",
@@ -242,22 +250,24 @@ function example(
   effects: readonly ExampleEffect[],
   [shape, name, flavour]: readonly [Shape, string, string],
   {
-    askedCost = "not_mentioned",
-    askedCooldown = "not_mentioned",
+    askedCost = ["", "not_mentioned"],
+    askedCooldown = ["", "not_mentioned"],
     cost = 2,
     drawback = "none",
   }: {
-    askedCost?: keyof typeof COST_WORDS;
-    askedCooldown?: keyof typeof COOLDOWN_WORDS;
+    askedCost?: readonly [string, keyof typeof COST_WORDS];
+    askedCooldown?: readonly [string, keyof typeof COOLDOWN_WORDS];
     cost?: number;
     drawback?: string;
   } = {},
 ): string[] {
   const answer = {
+    cost_words: askedCost[0],
+    asked_cost: askedCost[1],
+    cooldown_words: askedCooldown[0],
+    asked_cooldown: askedCooldown[1],
     plan,
     types,
-    asked_cost: askedCost,
-    asked_cooldown: askedCooldown,
     cost,
     drawback,
     effects: effects.map(({ when, effect, boost = "none", lasts }) => ({
@@ -347,7 +357,11 @@ const WISH_EXAMPLES = [
     ["fire"],
     [{ when: "at_once", effect: "burn_enemy" }],
     ["bolt", "Restless Ember", "A red spark hops from palm to palm."],
-    { askedCost: "1_energy", askedCooldown: "no_cooldown", cost: 1 },
+    {
+      askedCost: ["cheap", "1_energy"],
+      askedCooldown: ["again and again", "no_cooldown"],
+      cost: 1,
+    },
   ),
   ...example(
     "call a bear, long cooldown is fine",
@@ -355,7 +369,7 @@ const WISH_EXAMPLES = [
     ["nature"],
     [{ when: "at_once", effect: "summon_ally" }],
     ["summon", "Old Cave Waker", "A huge shape yawns behind the pines."],
-    { askedCooldown: "4_turns" },
+    { askedCooldown: ["long cooldown", "4_turns"] },
   ),
 ];
 
@@ -399,9 +413,12 @@ export function wishPrompt({
     ...meanings("drawback, or none:", DRAWBACK_MEANINGS),
     "",
     "Answer with JSON:",
-    "- plan: first say in one short sentence what happens and when, using the words above. Every effect must come from the plan.",
+    "- cost_words: first copy the words of the wish about its cost or energy, such as low cost, cheap or 3 energy. Empty if there are none.",
+    "- asked_cost: what those words mean. not_mentioned only if there are none.",
+    "- cooldown_words: copy the words of the wish about its cooldown or how often it can be used. Empty if there are none.",
+    "- asked_cooldown: what those words mean. not_mentioned only if there are none.",
+    "- plan: say in one short sentence what happens and when, using the words above. Every effect must come from the plan.",
     "- types: the types that fit the wish, the most important one first.",
-    "- asked_cost and asked_cooldown: only what the player's own words say about them. A strong or weak effect says nothing about them.",
     "- cost: as asked. If not_mentioned, 1 for a small skill, 2 for a medium one, 3 for a huge one.",
     "- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.",
     "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. weight is 1 to 3 for its importance.",
