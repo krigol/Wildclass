@@ -82,11 +82,6 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
       create(
         "div",
         "",
-        create(
-          "p",
-          "energy",
-          `${fight.energy} of ${energyPerTurn(fight)} energy left`,
-        ),
         statusLine([
           fight.shield > 0 &&
             `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
@@ -104,6 +99,32 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
       ...paintedGearRow(fight.gear, fight.level),
     ),
   );
+}
+
+/** A glowing orb for each energy left, and a dark one for each that is missing. */
+function energyOrbs(fight: Fight): HTMLElement {
+  const { energy } = fight;
+  // Skills and cores can give more energy than a turn begins with.
+  const total = Math.max(energy, energyPerTurn(fight));
+  const orbs = create(
+    "div",
+    "orbs",
+    ...Array.from({ length: total }, (_, index) =>
+      create("span", index < energy ? "orb" : "orb spent"),
+    ),
+  );
+  // They share one square, so that the skills beside them never move.
+  orbs.style.setProperty("--columns", `${Math.ceil(Math.sqrt(total))}`);
+  const element = create(
+    "div",
+    "energy-left",
+    create("strong", "", `${energy}`),
+    orbs,
+    create("span", "name", "Energy"),
+  );
+  element.role = "img";
+  element.ariaLabel = `${energy} of ${total} energy left`;
+  return element;
 }
 
 const BONUS_NAMES = { damage: "damage", heal: "healing", shield: "shield" };
@@ -145,7 +166,7 @@ function skillSlot(
     "button",
     "icon",
     skillIcon(skill),
-    create("span", "cost", `${skill.cost}`),
+    create("span", "cost orb", `${skill.cost}`),
     ...(wait > 0
       ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
       : []),
@@ -210,7 +231,7 @@ export function fightView(
     create(
       "div",
       "skill-bar",
-      asPlank(create("div", "slots", ...slots)),
+      asPlank(create("div", "slots", energyOrbs(fight), ...slots)),
       create("div", "turn", create("span", "", `Turn ${fight.turn}`), end),
     ),
   );
