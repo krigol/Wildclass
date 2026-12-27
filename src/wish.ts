@@ -4,6 +4,7 @@ import {
   budgetFor,
   cooldownFor,
   MAX_COOLDOWN,
+  maxOf,
   powerOf,
   priceOf,
   SMALLEST_EFFECT,
@@ -386,14 +387,20 @@ function readTypes(
   }
   const room = Math.max(0, MAX_TYPES - needed.length);
   // It waits for skills that share a type, so without the hero's types it could
-  // wait forever. The most important type of the wish still stays.
+  // wait forever. The most important type of the wish stays if there is room.
   const [first, ...others] = wanted;
-  const shared = effects.some(({ when }) => when === "skill")
+  const shared: readonly SpellClass[] = effects.some(
+    ({ when }) => when === "skill",
+  )
     ? skills.flatMap(({ types }) => types)
     : [];
   const kept = new Set([...(first ? [first] : []), ...shared, ...others]);
   for (const type of needed) kept.delete(type);
-  return [...[...kept].slice(0, room), ...needed];
+  const types = [...[...kept].slice(0, room), ...needed].slice(0, MAX_TYPES);
+  const [own] = shared;
+  return !own || types.some((type) => shared.includes(type))
+    ? types
+    : [...types.slice(1 - MAX_TYPES), own];
 }
 
 /** What only works at once, because repeating it would break the game. */
@@ -848,19 +855,27 @@ function isWorth(effects: readonly Effect[], budget: number): boolean {
   return budget - powerOf(effects) < SMALLEST_EFFECT && gain >= SMALLEST_EFFECT;
 }
 
-/** Spends the power that the effects of the wish have no use for. */
+/**
+ * Spends the power that the effects of the wish have no use for. It takes the first
+ * effect that can use all of it. It may be a fourth effect, because dropping a part
+ * of the wish or losing the power would be worse.
+ */
 function withExtra(
   effects: readonly Effect[],
   budget: number,
   extra: EffectType,
 ): Effect[] {
-  const type = [extra, "damage" as const, "shield" as const].find(
-    (other) => !effects.some((effect) => effect.type === other && !effect.when),
-  );
-  const amount = type
-    ? Math.floor((budget - powerOf(effects)) / priceOf({ type }))
-    : 0;
-  return type && amount > 0 ? [...effects, { type, amount }] : [...effects];
+  const left = budget - powerOf(effects);
+  for (const type of [extra, "damage", "shield"] as const) {
+    const amount = Math.floor(left / priceOf({ type }));
+    const isThere = effects.some(
+      (effect) => effect.type === type && !effect.when,
+    );
+    if (!isThere && amount > 0 && amount <= maxOf({ type })) {
+      return [...effects, { type, amount }];
+    }
+  }
+  return [...effects];
 }
 
 function dealWith(
@@ -876,38 +891,47 @@ function dealWith(
   }
 }
 
-/** The first deal that fits. Power that the wish can't use lowers the cost, or buys the extra effect. */
+/** The same deal for less energy, the cheapest first. */
+function cheaperDeals(deal: Deal, asked: Terms): Deal[] {
+  if (asked.cost !== undefined) return [];
+  return Array.from({ length: deal.cost - 1 }, (_, index) => ({
+    ...deal,
+    cost: index + 1,
+    cooldown:
+      asked.cooldown === undefined ? cooldownFor(index + 1) : deal.cooldown,
+  }));
+}
+
+/**
+ * The first deal that fits. If the wish can't use all of its power, the cost goes
+ * down. If that isn't enough or not allowed, the extra effect takes the rest.
+ */
 function bestDeal(
   effects: readonly WeightedEffect[],
-  bargain: Bargain,
+  { cost, drawback, asked, extra }: Bargain,
 ): Priced | undefined {
-  const { cost, drawback, asked, extra } = bargain;
   for (const deal of dealsFor(effects, cost, drawback, asked)) {
     const found = dealWith(effects, deal);
     if (!found) continue;
-    if (isWorth(found.effects, found.budget)) {
-      return { ...deal, effects: found.effects, hasExtra: false };
+    const options = [{ deal, ...found }];
+    for (const cheaper of cheaperDeals(deal, asked)) {
+      const less = dealWith(effects, cheaper);
+      if (less) options.push({ deal: cheaper, ...less });
     }
-    if (asked.cost === undefined) {
-      for (let energy = 1; energy < deal.cost; energy++) {
-        const cheaper = {
-          ...deal,
-          cost: energy,
-          cooldown:
-            asked.cooldown === undefined ? cooldownFor(energy) : deal.cooldown,
-        };
-        const less = dealWith(effects, cheaper);
-        if (less && isWorth(less.effects, less.budget)) {
-          return { ...cheaper, effects: less.effects, hasExtra: false };
-        }
-      }
+    const fair = options.find((one) => isWorth(one.effects, one.budget));
+    if (fair) return { ...fair.deal, effects: fair.effects, hasExtra: false };
+    const filled = options.map((one) => {
+      const all = withExtra(one.effects, one.budget, extra);
+      const hasExtra = all.length > one.effects.length;
+      return { ...one, effects: all, hasExtra };
+    });
+    const [itself, ...cheaper] = filled;
+    const best =
+      cheaper.find((one) => isWorth(one.effects, one.budget)) ?? itself;
+    if (best) {
+      const { effects: all, hasExtra } = best;
+      return { ...best.deal, effects: all, hasExtra };
     }
-    const filled = withExtra(found.effects, found.budget, extra);
-    return {
-      ...deal,
-      effects: filled,
-      hasExtra: filled.length > found.effects.length,
-    };
   }
   return undefined;
 }
@@ -1019,7 +1043,7 @@ function noteOn(
         ? "works once per fight"
         : `takes ${cooldown} ${cooldown === 1 ? "turn" : "turns"}`;
     notes.push(
-      `This is too strong for the cooldown you asked for, so it ${instead}.`,
+      `This can't work with the cooldown you asked for, so it ${instead}.`,
     );
   }
   return notes.join(" ");

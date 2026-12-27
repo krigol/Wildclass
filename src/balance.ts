@@ -226,6 +226,11 @@ export function priceOf({ type, when, boost, lasts }: EffectPlan): number {
   );
 }
 
+/** The most units of an effect that one skill may have. */
+export function maxOf({ type }: EffectPlan): number {
+  return PRICES[type].max;
+}
+
 export function powerOf(effects: readonly Effect[]): number {
   return effects.reduce(
     (sum, effect) => sum + effect.amount * priceOf(effect),
