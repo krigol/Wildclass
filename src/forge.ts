@@ -499,13 +499,18 @@ type Parts = Pick<Gear, "name" | "flavour" | "types"> & {
   readonly powers: readonly WeightedEffect[];
 };
 
-function assemble({ law, powers, ...looks }: Parts): Gear {
+function assemble({ law, powers, types, ...looks }: Parts): Gear {
   const { effects, left } = priced(
     powers,
     GEAR_POWER - (law ? LAW_PRICES[law] : 0),
   );
+  const waitsForTypes = effects.some(({ when }) => when === "skill");
   return {
     ...looks,
+    types: types.slice(
+      0,
+      waitsForTypes ? MAX_TYPES_TO_WAIT_FOR : MAX_GEAR_TYPES,
+    ),
     health: GEAR_HEALTH + Math.round(left),
     ...(law ? { law } : {}),
     effects,
@@ -543,12 +548,7 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
   const piece = assemble({
     name,
     flavour,
-    types: [...new Set(read)].slice(
-      0,
-      powers.some(({ when }) => when === "skill")
-        ? MAX_TYPES_TO_WAIT_FOR
-        : MAX_GEAR_TYPES,
-    ),
+    types: [...new Set(read)],
     law,
     powers,
   });
@@ -610,8 +610,7 @@ export function handmadeGear(request: GearRequest, random: Random): Gear {
   if (law) {
     const name = HANDMADE_LAWS[law];
     // Without a power that waits for a type, they are only its colours.
-    const mixed = types.slice(0, MAX_GEAR_TYPES);
-    return assemble({ name, flavour, types: mixed, law, powers: [] });
+    return assemble({ name, flavour, types, law, powers: [] });
   }
   const all = types.flatMap((type) =>
     HANDMADE[type].map((made) => ({ type, made })),

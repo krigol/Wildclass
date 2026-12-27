@@ -189,7 +189,16 @@ describe("buildGear", () => {
         hero,
       ).types;
     expect(types("every_turn")).toEqual(["fire", "frost", "holy"]);
-    expect(types("each_time_hero_uses_same_type")).toEqual(["fire", "frost"]);
+    const same = "each_time_hero_uses_same_type";
+    expect(types(same)).toEqual(["fire", "frost"]);
+    // This rule leaves nothing for the power, so no effect waits for the types.
+    const answer = proposal([power("hurt_enemy", same)], {
+      types: hero.types,
+      rule: "more_energy",
+    });
+    expect(
+      buildGear(answer, { ...hero, goal: "wild", laws: LAWS }).types,
+    ).toHaveLength(3);
   });
 
   it("drops a boost that can't help when the fight begins", () => {

@@ -36,13 +36,14 @@ function coreIcon(core: Gear, flows = true): HTMLCanvasElement {
     !flows || matchMedia("(prefers-reduced-motion: reduce)").matches;
   let last = Number.NEGATIVE_INFINITY;
   const draw = (milliseconds: number) => {
+    if (!canvas.isConnected) return;
     if (milliseconds - last >= MILLISECONDS_PER_PICTURE) {
       last = milliseconds;
       context.clearRect(0, 0, ICON_SIZE, ICON_SIZE);
       const time = isStill ? 0 : milliseconds / 1000;
       drawCore(context, core, [middle, middle], middle * 0.94, { time });
     }
-    if (canvas.isConnected && !isStill) requestAnimationFrame(draw);
+    if (!isStill) requestAnimationFrame(draw);
   };
   void loadImages().then(
     () => requestAnimationFrame(draw),
