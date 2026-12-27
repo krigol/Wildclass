@@ -109,3 +109,62 @@ main:has(.painted) #log {
 main:has(.painted) #log:empty {
   display: none;
 }
+/* A page with one column under a title. */
+.painted:is(.leveling, .cores) {
+  max-width: 88em;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0.4em 1em 1em;
+  box-sizing: border-box;
+}
+.painted:is(.leveling, .cores, .eating) > .title {
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.6em;
+  text-align: center;
+}
+.painted:is(.leveling, .cores) .title {
+  text-align: center;
+}
+.painted .gear-row {
+  justify-content: center;
+}
+.painted .gear-slot > .gear {
+  width: 19em;
+  /* The parchment has a shadow of its own shape. */
+  box-shadow: none;
+}
+.painted .note {
+  width: fit-content;
+  max-width: 50em;
+  margin: 0.4em auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+/* A ribbon like the one on the map says what kind of offer it is. */
+.painted .offer .ribbon {
+  align-self: center;
+  margin: 0.1em 0 0.2em;
+  padding: 0.15em 1.6em 0.2em;
+  background: #b3302c;
+  color: #ffeec4;
+  font-size: 1.4em;
+  line-height: 1.2;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - 0.7em) 50%,
+    100% 100%,
+    0 100%,
+    0.7em 50%
+  );
+}
+.offer .hint {
+  text-align: center;
+}
+.offer .origin {
+  font-size: 0.9em;
+}
+.painted .offer h3 {
+  margin-top: 0.25em;
+}
