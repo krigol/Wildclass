@@ -309,7 +309,7 @@ function isStage(value: unknown, { path, route }: Run): value is Stage {
         isMissingOr(value.forged, (forged) => isListOf(forged, isForged))
       );
     case "training":
-      return true;
+      return stop?.place === "event";
     default:
       return value.at === "done" && isMissingOr(value.offers, isOffers);
   }

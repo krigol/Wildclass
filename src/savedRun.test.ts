@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canUse, endTurn, type Fight, useSkill } from "./fight";
 import { forgeGear } from "./forge";
+import type { Path } from "./path";
 import {
   currentStop,
   finishFight,
@@ -93,7 +94,6 @@ describe("a saved run", () => {
       { at: "done", offers: { choices, wished: [second] } },
       { at: "drop" },
       { at: "drop", forged },
-      { at: "training" },
     ];
     for (const stage of stages) {
       const before = saved(learned, stage);
@@ -143,10 +143,17 @@ describe("a saved run", () => {
     }
   });
 
+  it("remembers the training that an event brought", () => {
+    const path: Path = [[{ place: "event", event: "shrine", next: [] }]];
+    const before = saved(travel({ ...start, path }, 0), { at: "training" });
+    expect(readRun(writeRun(before))).toMatchObject(before);
+  });
+
   it("is refused if its stage doesn't fit the stop", () => {
     for (const stage of [
       { at: "stop", actions: [] },
       { at: "drop" },
+      { at: "training" },
       { at: "nowhere" },
     ]) {
       const text = JSON.stringify({
