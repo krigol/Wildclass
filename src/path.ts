@@ -81,9 +81,9 @@ function dealer<T>(all: readonly T[], random: Random) {
     const isFree = (card: T) => !beside.includes(card);
     const isNew = (card: T) => isFree(card) && !before.includes(card);
     if (!deck.some(isNew)) deck = [...deck, ...shuffled(all, random)];
-    const index = deck.findIndex(isNew);
-    const [card] = deck.splice(index < 0 ? deck.findIndex(isFree) : index, 1);
+    const card = deck.find(isNew) ?? deck.find(isFree);
     if (card === undefined) throw new RangeError("There are too few to deal");
+    deck.splice(deck.indexOf(card), 1);
     return card;
   };
 }

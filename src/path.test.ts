@@ -97,10 +97,7 @@ describe("a path", () => {
       const met = path
         .flat()
         .flatMap((stop) => (stop.place === "fight" ? [stop.enemy] : []));
-      const first = met.slice(0, 6);
-      // A deck can start while the last one still has a card that was beside.
-      expect(new Set(first).size).toBeGreaterThanOrEqual(5);
-      expect(new Set(met).size).toBe(6);
+      expect(new Set(met.slice(0, 6)).size).toBe(6);
     }
   });
 
