@@ -33,24 +33,6 @@ body:has(.leveling) {
 .leveling .wish-cards:not(:empty) {
   margin: 0.4em 0;
 }
-.leveling .full {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0 1.5em;
-}
-/* Wide enough for the longest sign. */
-.leveling .cards > .skill,
-.training .cards > .skill {
-  min-width: 19em;
-}
-.leveling .cards > .offer {
-  flex-basis: calc((100% - 1.2em) / 3);
-}
-.leveling .full p {
-  flex: 1 1 18em;
-}
 /* The skills of this run stay at the bottom of the window, below every offer and wish. */
 .leveling .known {
   position: sticky;
@@ -82,4 +64,22 @@ body:has(.leveling) {
 /* A control that gets the focus scrolls to above the skills, not behind them. */
 html:has(.leveling .known) {
   scroll-padding-bottom: 16rem;
+}
+.leveling .full {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 1.5em;
+}
+/* Wide enough for the longest sign. */
+.leveling .cards > .skill,
+.training .cards > .skill {
+  min-width: 19em;
+}
+.leveling .cards > .offer {
+  flex-basis: calc((100% - 1.2em) / 3);
+}
+.leveling .full p {
+  flex: 1 1 18em;
 }
