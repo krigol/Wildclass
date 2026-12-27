@@ -65,7 +65,7 @@ The form's questions can be changed freely in Google Forms, except the last one.
 
 ## Independent review
 
-`reviewer/` asks Google's Gemini to review every new pull request, and `.github/workflows/review.yml` runs it. The reviewer sees the code but not the pull request's description, and it is told to assume the author is not very good. It only comments, so it never blocks a merge.
+`reviewer/` asks Google's Gemini to review every new pull request, and `.github/workflows/review.yml` runs it. The reviewer sees the code but not the pull request's description, and it is told to assume the author is not very good. It only comments, so GitHub never blocks a merge because of it. The rule in `CLAUDE.md` does: at least one review, by Claude or Gemini, has to pass first.
 
 - It needs a free [Gemini API key](https://aistudio.google.com/apikey) saved as the repository secret `GEMINI_API_KEY`. Leave billing off for that key's project, so that reaching the free limit stops the review instead of costing money.
 - When a model is overloaded or its free daily limit is used up, the next one in `GEMINI_MODELS` takes over. Each has its own limit of about 20 requests a day.
@@ -75,8 +75,8 @@ The form's questions can be changed freely in Google Forms, except the last one.
 
 ### Claude's review
 
-A Claude scheduled task also reviews every new pull request by the owner, following `.claude/review-task.md` and the brief in `.claude/agents/critical-reviewer.md`. It starts without any context, and unlike Gemini it runs the code to prove what it reports. Gemini is the second opinion, so a pull request can go ahead without it.
+A Claude scheduled task also reviews every new pull request by the owner, following `.claude/review-task.md` and the brief in `.claude/agents/critical-reviewer.md`. It starts without any context, and unlike Gemini it runs the code to prove what it reports. Gemini is the second opinion, so a pull request can go ahead without it when Claude's review has passed.
 
 - The task is set up at [claude.ai/code/routines](https://claude.ai/code/routines), and its reviews appear under the owner's GitHub name.
 - It uses the normal limits of the owner's Claude subscription. Keep usage credits off, so that reaching a limit skips the review instead of costing money.
-- To review a pull request that has no Claude review yet, choose **Run now** on the task. It takes the oldest open one.
+- To get a review where the newest commit has no Claude review, choose **Run now** on the task. It takes the oldest open pull request like that.

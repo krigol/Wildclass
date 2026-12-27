@@ -12,6 +12,7 @@
 - Keep each pull request to one change, and explain what changed and why in plain language.
 - Run `npm run check` before pushing. It runs the same checks as CI.
 - Fix the cause of a failing check. Do not skip or weaken a test to make it pass.
+- Merge a pull request only after at least one review, by Claude or Gemini, has finished on its newest commit and found it safe to merge. A review that is missing, still running, stopped or posted nothing does not count. After pushing anything else, get a new review.
 
 ## Code
 
