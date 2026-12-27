@@ -378,32 +378,30 @@ function readTypes(
   const wanted = new Set(
     value.map((type: unknown) => pick(type, SPELL_CLASSES, "type")),
   );
-  const needed: SpellClass[] = [];
-  for (const { type } of effects) {
-    const owners = OWNERS[type];
-    const has = (owner: SpellClass) =>
-      wanted.has(owner) || needed.includes(owner);
-    if (owners?.[0] && !owners.some(has)) needed.push(owners[0]);
-  }
-  const room = Math.max(0, MAX_TYPES - needed.length);
+  // Each effect keeps a type that it belongs to, from the wish if there is one.
+  const needed = effects.flatMap(({ type }): SpellClass[] => {
+    const owners = OWNERS[type] ?? [];
+    const owner = [...wanted].find((other) => owners.includes(other));
+    return [owner ?? owners[0] ?? []].flat();
+  });
   // The model is told that this effect works with every skill of the hero, so the
   // hero's types join those of the wish.
-  const shared: readonly SpellClass[] = effects.some(
-    ({ when }) => when === "skill",
-  )
-    ? skills.flatMap(({ types }) => types)
-    : [];
-  const kept = [...new Set([...wanted, ...shared])].filter(
-    (type) => !needed.includes(type),
-  );
-  const types = [...kept.slice(0, room), ...needed].slice(0, MAX_TYPES);
+  const waits = effects.some(({ when }) => when === "skill");
+  const shared = waits ? skills.flatMap(({ types }) => types) : [];
+  const possible = [...new Set([...wanted, ...needed, ...shared])];
+  const choose = (important: readonly SpellClass[]): SpellClass[] => {
+    const chosen = [...new Set([...important, ...possible])].slice(
+      0,
+      MAX_TYPES,
+    );
+    return possible.filter((type) => chosen.includes(type));
+  };
+  const types = choose(needed);
   const [own] = shared;
-  if (!own || types.some((type) => shared.includes(type))) return types;
   // Without any of the hero's types it would wait forever, so one takes a place.
-  return [...kept.slice(0, Math.max(0, room - 1)), own, ...needed].slice(
-    0,
-    MAX_TYPES,
-  );
+  return !own || types.some((type) => shared.includes(type))
+    ? types
+    : choose([own, ...needed]);
 }
 
 /** What only works at once, because repeating it would break the game. */
@@ -894,50 +892,66 @@ function dealWith(
   }
 }
 
-/** The same deal for less energy, the highest cost first. */
-function cheaperDeals(deal: Deal, asked: Terms): Deal[] {
-  if (asked.cost !== undefined) return [];
-  const deals: Deal[] = [];
-  for (let cost = deal.cost - 1; cost >= 1; cost--) {
+interface Offer {
+  readonly deal: Deal;
+  readonly budget: number;
+  readonly effects: readonly Effect[];
+}
+
+/** The deal, after the same skill for less energy, the cheapest first. */
+function withCheaper(
+  offer: Offer,
+  effects: readonly WeightedEffect[],
+  asked: Terms,
+): Offer[] {
+  if (asked.cost !== undefined) return [offer];
+  const cheaper: Offer[] = [];
+  for (let cost = 1; cost < offer.deal.cost; cost++) {
     const cooldown =
-      asked.cooldown === undefined ? cooldownFor(cost) : deal.cooldown;
-    deals.push({ ...deal, cost, cooldown });
+      asked.cooldown === undefined ? cooldownFor(cost) : offer.deal.cooldown;
+    const deal = { ...offer.deal, cost, cooldown };
+    const found = dealWith(effects, deal);
+    // A big wish must not get weaker only because it can't use the last points.
+    const isSame = found?.effects.every(
+      ({ amount }, index) => amount === offer.effects[index]?.amount,
+    );
+    if (found && isSame) cheaper.push({ deal, ...found });
   }
-  return deals;
+  return [...cheaper, offer];
 }
 
 /**
  * The first deal that fits. If the wish can't use all of its power, the cost goes
- * down. If that isn't enough or not allowed, the extra effect takes the rest.
+ * down as long as nothing gets weaker, and the extra effect takes the rest.
  */
 function bestDeal(
   effects: readonly WeightedEffect[],
   { cost, drawback, asked, extra }: Bargain,
 ): Priced | undefined {
+  const isFair = (offer: Offer) => isWorth(offer.effects, offer.budget);
   for (const deal of dealsFor(effects, cost, drawback, asked)) {
     const found = dealWith(effects, deal);
     if (!found) continue;
-    const options = [{ deal, ...found }];
-    for (const cheaper of cheaperDeals(deal, asked)) {
-      const less = dealWith(effects, cheaper);
-      if (less) options.push({ deal: cheaper, ...less });
+    const itself = { deal, ...found };
+    if (isFair(itself)) {
+      return { ...deal, effects: found.effects, hasExtra: false };
     }
-    // The highest cost that the wish can use up keeps a big wish big.
-    const fair = options.find((one) => isWorth(one.effects, one.budget));
+    const offers = withCheaper(itself, effects, asked);
+    const fair = offers.find(isFair);
     if (fair) return { ...fair.deal, effects: fair.effects, hasExtra: false };
-    const filled = options.map((one) => {
-      const all = withExtra(one.effects, one.budget, extra);
-      const hasExtra = all.length > one.effects.length;
-      return { ...one, effects: all, hasExtra };
-    });
-    const [itself, ...cheaper] = filled;
-    // The extra effect should be as small as possible, so the lowest cost is best.
-    const best =
-      cheaper.findLast((one) => isWorth(one.effects, one.budget)) ?? itself;
-    if (best) {
-      const { effects: all, hasExtra } = best;
-      return { ...best.deal, effects: all, hasExtra };
-    }
+    const filled = offers.map((offer) => ({
+      ...offer,
+      effects: withExtra(offer.effects, offer.budget, extra),
+    }));
+    const best = filled.find(isFair) ?? {
+      ...itself,
+      effects: withExtra(found.effects, found.budget, extra),
+    };
+    return {
+      ...best.deal,
+      effects: best.effects,
+      hasExtra: best.effects.length > found.effects.length,
+    };
   }
   return undefined;
 }
@@ -1024,17 +1038,13 @@ function noteOn(
   const isLost = ({ type, when }: EffectPlan) =>
     !effects.some((effect) => effect.type === type && effect.when === when);
   const lostSome = wanted.some(isLost);
-  // It would confuse next to the note that something didn't fit.
-  if (hasExtra && !lostSome) {
-    notes.push(
-      "The wish alone can't use all the power of this skill, so it does a bit more.",
-    );
-  }
-  if (asked.cost === undefined && asked.cooldown === undefined) {
-    return notes.join(" ");
-  }
   if (lostSome) {
-    notes.push("Not everything you wished for fits that cost and cooldown.");
+    notes.push("Not everything you wished for fits into this skill.");
+  }
+  if (hasExtra) {
+    notes.push(
+      `${lostSome ? "What fits" : "The wish alone"} can't use all of its power, so it does a bit more.`,
+    );
   }
   if (asked.cost !== undefined && asked.cost !== cost) {
     notes.push(
