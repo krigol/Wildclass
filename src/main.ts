@@ -6,7 +6,6 @@ import { levelUpMoment } from "./art/levelUpMoment";
 import type { Rescue } from "./askModel";
 import { addPlace, type Collection, keep } from "./collection";
 import { CONCEPTS } from "./concepts";
-import { wasConnected } from "./connection";
 import { connectView } from "./connectView";
 import { continueView } from "./continueView";
 import { capitalise } from "./describe";
@@ -73,6 +72,7 @@ import {
   loadRun,
   saveCollection,
   saveRun,
+  wasConnected,
 } from "./storage";
 import { inSeconds, type TimedSkill } from "./timing";
 import { grantWish } from "./wish";
@@ -636,6 +636,8 @@ function showReplace(
 }
 
 function describeOrigin({ made }: Choice): string {
+  // A run saved by an older version can still offer hand-made ones.
+  if (!made.skill.byAi) return "Hand-made skill.";
   const time = made.timing ? ` in ${inSeconds(made.timing.ms)}` : "";
   return `Designed by AI on this computer${time}.`;
 }

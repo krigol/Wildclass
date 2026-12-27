@@ -93,7 +93,9 @@ export function gearRow(gear: readonly Gear[], level: number): HTMLElement[] {
   return [create("div", "gear-row", ...pieces)];
 }
 
-function describeOrigin({ timing }: ForgedGear): string {
+function describeOrigin({ gear, timing }: ForgedGear): string {
+  // A run saved by an older version can still offer hand-made ones.
+  if (!gear.byAi) return "Hand-made core.";
   const time = timing ? ` in ${inSeconds(timing.ms)}` : "";
   return `Designed by AI on this computer${time}.`;
 }

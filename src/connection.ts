@@ -1,6 +1,5 @@
 import { type Connection, checkConnection } from "./ollama";
-
-const REMEMBER_KEY = "wildclass.ai-connected";
+import { rememberConnection } from "./storage";
 
 export const CONNECTION_MESSAGES: Readonly<Record<Connection, string>> = {
   connected: "The AI is connected, so you can go back to the game and play.",
@@ -19,11 +18,6 @@ export const CONNECTION_MESSAGES: Readonly<Record<Connection, string>> = {
  */
 export async function connect(): Promise<Connection> {
   const connection = await checkConnection();
-  if (connection === "connected") localStorage.setItem(REMEMBER_KEY, "yes");
+  if (connection === "connected") rememberConnection();
   return connection;
-}
-
-/** Without this, the browser's permission prompt would greet every first-time visitor. */
-export function wasConnected(): boolean {
-  return localStorage.getItem(REMEMBER_KEY) === "yes";
 }
