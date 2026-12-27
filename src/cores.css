@@ -30,7 +30,8 @@
 }
 /* Beside the slime, which can fill the middle. */
 .eating .note {
-  position: absolute;
+  /* Stays in sight when the warning about saving moves the page down. */
+  position: fixed;
   right: 1em;
   bottom: 0.8em;
   max-width: 24em;
