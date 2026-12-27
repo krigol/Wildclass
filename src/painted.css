@@ -74,7 +74,8 @@ body:has(.painted) {
 }
 .painted .skill .sign {
   align-self: center;
-  min-width: 11em;
+  /* Never wider than what a small card has room for. */
+  min-width: min(11em, 100%);
   padding-inline: 2.2em;
   margin-top: auto;
   margin-bottom: -0.3em;
