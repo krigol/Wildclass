@@ -40,7 +40,8 @@ export async function askUntilGood<Made, Goal>(
   read: (answer: unknown) => Made,
   { onFailure, waitForPlayer }: Rescue<Goal>,
 ): Promise<{ readonly made: Made; readonly timing: SkillTiming }> {
-  for (let tries = 1; ; tries++) {
+  let badInARow = 0;
+  for (;;) {
     const start = performance.now();
     let work: ModelWork | undefined;
     const timing = (): SkillTiming => ({
@@ -58,7 +59,10 @@ export async function askUntilGood<Made, Goal>(
         ? `The AI's answer couldn't be used: ${reason}.`
         : `The AI didn't answer: ${reason}.`;
       onFailure({ goal, problem, timing: timing() });
-      if (!isBad || tries % TRIES === 0) await waitForPlayer(problem);
+      if (isBad) badInARow++;
+      if (isBad && badInARow < TRIES) continue;
+      await waitForPlayer(problem);
+      badInARow = 0;
     }
   }
 }

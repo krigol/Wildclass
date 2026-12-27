@@ -52,6 +52,13 @@ describe("askUntilGood", () => {
     expect(waits).toEqual([TRIES, TRIES * 2]);
   });
 
+  it("counts bad answers anew after the player helped", async () => {
+    const gone = new TypeError("Failed to fetch");
+    const bad = Array.from({ length: TRIES }, () => "bad");
+    const { waits } = await askWith("bad", gone, ...bad, "good");
+    expect(waits).toEqual([2, 2 + TRIES]);
+  });
+
   it("waits for the player as soon as the model is gone", async () => {
     const gone = new TypeError("Failed to fetch");
     const { result, failures, waits } = await askWith(gone, gone, "good");

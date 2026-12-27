@@ -33,10 +33,12 @@ describe("makeSkill", () => {
     ["breaks a rule", { name: "Broken" }],
     ["reuses a taken name", { ...proposal, name: "strike" }],
   ])("asks again when the AI's skill %s", async (_, answer) => {
+    const failed: string[] = [];
     const made = await makeSkill(request, answering(answer, proposal), {
       ...NO_RESCUE,
-      onFailure: () => {},
+      onFailure: ({ goal }) => failed.push(goal),
     });
+    expect(failed).toEqual(["strengthen"]);
     expect(made.skill.name).toBe("Braced Bulwark");
   });
 
