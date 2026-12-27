@@ -61,8 +61,7 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.scene, .map, .moment, .level-up, .landing, .painted)
-  :is(h1, #tagline) {
+main:has(.scene, .map, .moment, .landing, .painted) :is(h1, #tagline) {
   display: none;
 }
 body:has(.scene) {
@@ -843,7 +842,7 @@ body:has(.landing) {
   object-fit: cover;
   border-radius: 12px;
 }
-main:has(.landing, .painted) #log {
+main:has(.landing) #log {
   display: none;
 }
 :root:has(.painted) #save-problem {

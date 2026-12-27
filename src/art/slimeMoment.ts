@@ -79,6 +79,8 @@ export interface Moment {
 }
 
 const DENSITY = 2;
+/** A picture as big as the window would otherwise be too much work on a big screen. */
+const MAX_DOTS = 4_000_000;
 /** Where feet stand, as a share of the forest's height. */
 const GROUND = 0.87;
 /** A slime of rank 3 is about three quarters of this, and rank 1 half as tall. */
@@ -169,7 +171,7 @@ export function drawNote(
   if (share <= 0) return;
   isolated(context, () => {
     context.globalAlpha = Math.min(1, share * 4);
-    context.font = `700 ${size * 0.075}px system-ui, sans-serif`;
+    context.font = `${size * 0.085}px Fondamento, serif`;
     context.textAlign = "center";
     context.lineJoin = "round";
     context.lineWidth = size * 0.018;
@@ -259,14 +261,16 @@ export function playMoment(plan: MomentPlan): Moment {
       const at = isSkipped ? plan.seconds : Math.min(elapsed, plan.seconds);
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
-      const pixelWidth = Math.round(width * DENSITY);
-      const pixelHeight = Math.round(height * DENSITY);
+      const most = Math.sqrt(MAX_DOTS / (width * height || 1));
+      const dots = Math.min(DENSITY, most);
+      const pixelWidth = Math.round(width * dots);
+      const pixelHeight = Math.round(height * dots);
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
         canvas.width = pixelWidth;
         canvas.height = pixelHeight;
       }
       if (pixelWidth > 0 && pixelHeight > 0) {
-        context.setTransform(DENSITY, 0, 0, DENSITY, 0, 0);
+        context.setTransform(dots, 0, 0, dots, 0, 0);
         context.imageSmoothingQuality = "high";
         const time = stillness.matches ? 0 : elapsed;
         drawMoment(context, width, height, plan, at, time);

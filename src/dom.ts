@@ -37,14 +37,14 @@ export function slideAway(element: HTMLElement): void {
     element.remove();
     return;
   }
-  // Without the element, the margins around it overlap. The slide ends just there,
-  // so that nothing jumps when the element is removed.
+  // Without the element, the margins around it overlap, and a negative margin of its
+  // own is gone. The slide ends just there, so that nothing jumps when it is removed.
   const below = element.nextElementSibling;
   const topBelow = () => below?.getBoundingClientRect().top ?? 0;
   const height = element.offsetHeight;
   const before = topBelow();
   element.style.display = "none";
-  const overlap = Math.max(0, before - topBelow() - height);
+  const overlap = before - topBelow() - height;
   element.style.display = "";
   const slide = element.animate(
     [

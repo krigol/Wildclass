@@ -1,11 +1,12 @@
-import { asSign, asTypeSign, onParchment } from "./art/painted";
-import { portrait, scenery } from "./art/scenery";
+import { asSign, onParchment } from "./art/painted";
+import { portrait } from "./art/scenery";
 import { mixDamage } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import type { Collection } from "./collection";
 import { savedCards } from "./collectionView";
 import { capitalise } from "./describe";
 import { button, create } from "./dom";
+import { paintedCard, paintedPage, paintedTitle } from "./paintedView";
 import { needsBasicAttack, STARTING_SKILLS, type StartingPick } from "./run";
 import { SPELL_CLASSES, type SpellClass } from "./skill";
 import { typeCard } from "./skillCard";
@@ -77,7 +78,6 @@ export function startView(
       update();
     });
     control.ariaLabel = `Pick ${nameOf(pick)}`;
-    asTypeSign(control, typesOf(pick));
     buttons.set(pick, control);
     return control;
   };
@@ -85,15 +85,16 @@ export function startView(
   const types = SPELL_CLASSES.map((type, index) => {
     const control = pickButton(type);
     control.dataset.key = `pick-${type}`;
-    return onParchment(typeCard(type, control), PAPERS.types + index * 700);
+    const seed = PAPERS.types + index * 700;
+    return paintedCard(typeCard(type, control), [type], seed);
   });
   // The cards come last, after the search if there is one.
-  const saved = skills.length > 0 ? savedCards(skills, 1, pickButton) : [];
-  saved
-    .flatMap((part) => [...part.querySelectorAll<HTMLElement>(".skill")])
-    .forEach((card, index) => {
-      onParchment(card, PAPERS.skills + index * 700);
-    });
+  const saved =
+    skills.length > 0
+      ? savedCards(skills, 1, pickButton, (card, { types }, index) =>
+          paintedCard(card, types, PAPERS.skills + index * 700),
+        )
+      : [];
   update();
 
   const intro = create(
@@ -112,10 +113,9 @@ export function startView(
       `Each type starts with a simple attack for 1 energy, and you learn more skills from how you fight. Switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
     ),
   );
-  return create(
-    "div",
-    "painted picking",
-    scenery("twilight"),
+  return paintedPage(
+    "picking",
+    "twilight",
     create(
       "div",
       "picks",
@@ -146,7 +146,7 @@ export function startView(
               PAPERS.saved,
             ),
             ...saved.slice(-1),
-            create("h2", "", "Types"),
+            paintedTitle("Types"),
           ]
         : []),
       create("div", "cards", ...types),

@@ -1,15 +1,15 @@
 import "./style.css";
+import "./painted.css";
 import "./picking.css";
+import "./levelUp.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
 import type { Rescue } from "./askModel";
 import { addPlace, type Collection, keep } from "./collection";
-import { CONCEPTS } from "./concepts";
 import { connectView } from "./connectView";
 import { continueView } from "./continueView";
-import { capitalise } from "./describe";
 import { button, byId, create, slideAway } from "./dom";
 import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
@@ -22,7 +22,15 @@ import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
 import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
 import { keepView } from "./keepView";
 import { landingView } from "./landingView";
+import {
+  CHOICE_TITLES,
+  levelUpPage,
+  offersView,
+  paintedGearRow,
+  replaceView,
+} from "./levelUpView";
 import { ollamaModel, warmUp } from "./ollama";
+import { paintedNote, paintedTitle, signs } from "./paintedView";
 import { EXPERIENCE } from "./path";
 import { pathView } from "./pathView";
 import { restView, trainingView } from "./restView";
@@ -75,20 +83,9 @@ import {
   saveRun,
   wasConnected,
 } from "./storage";
-import { inSeconds, type TimedSkill } from "./timing";
+import type { TimedSkill } from "./timing";
 import { grantWish } from "./wish";
 import { wishPanel } from "./wishView";
-
-const CHOICE_TITLES: Readonly<Record<Choice["kind"], string>> = {
-  strengthen: "Strengthen",
-  twist: "Twist",
-  new: "Something new",
-};
-const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
-  strengthen: "Built on what you use most.",
-  twist: "Your style, taken somewhere unexpected.",
-  new: "A type you don't have yet, mixed with your favourite.",
-};
 
 const GEAR_TITLES: Readonly<Record<GearGoal, string>> = {
   fits: "Monster core",
@@ -507,7 +504,7 @@ async function showLevelUp(
 ): Promise<void> {
   showLog(news);
   const level = run.hero.level + 1;
-  const title = create("h2", "level-up", `You reach level ${level}!`);
+  const title = paintedTitle(`You reach level ${level}!`);
   const wished: Skill[] = [...(offers?.wished ?? [])];
   let choices: readonly Choice[] = offers?.choices ?? [];
   let isFinished = false;
@@ -519,14 +516,25 @@ async function showLevelUp(
     continueRun(levelUp(run, skill, replaced), []);
   };
   const isFull = run.hero.skills.length >= MAX_SKILLS;
-  const area = create(
-    "div",
-    "",
-    create("p", "", "The AI is designing your choices…"),
-  );
+  const area = create("div", "");
+  const showNote = (content: HTMLElement): void =>
+    area.replaceChildren(paintedNote(content, 15_000));
+  showNote(create("p", "", "The AI is designing your choices…"));
   const choose = (skill: Skill): void => {
-    if (isFull) showReplace(run, skill, finish, showAll);
-    else finish(skill);
+    if (!isFull) {
+      finish(skill);
+      return;
+    }
+    show(
+      replaceView(
+        skill,
+        run.hero.skills,
+        level,
+        (index) => canReplace(run, index, skill),
+        (index) => finish(skill, index),
+        showAll,
+      ),
+    );
   };
   const saveOffers = () =>
     save(run, { at: "done", offers: { choices, wished } });
@@ -568,16 +576,22 @@ async function showLevelUp(
     granted: wished,
   });
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
-  const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
-  const showAll = (): void => show(title, ...everything());
+  const everything = () => [
+    ...paintedGearRow(run.hero.gear, level),
+    wishes,
+    area,
+  ];
+  const showAll = (): void => show(levelUpPage(title, ...everything()));
   // The slime has the screen to itself first, while the offers are being made.
   const { element: slime, finished } = levelUpMoment(run.hero, run.usage);
   const skip = button("Skip", () => slime.click());
   const scene = create("div", "slide", slime);
-  show(title, scene, create("div", "actions", skip));
+  const skipping = signs(skip);
+  skipping.classList.add("skip");
+  show(levelUpPage(title, scene, skipping));
   void finished.then(() => {
     const hadFocus = document.activeElement === skip;
-    skip.parentElement?.replaceWith(...everything());
+    skipping.replaceWith(...everything());
     slideAway(scene);
     if (!hadFocus) return;
     title.tabIndex = -1;
@@ -588,7 +602,7 @@ async function showLevelUp(
       run,
       ollamaModel,
       Math.random,
-      rescue(level, CHOICE_TITLES, (panel) => area.replaceChildren(panel)),
+      rescue(level, CHOICE_TITLES, showNote),
     );
     for (const { made } of choices) {
       const { skill, timing } = made;
@@ -598,79 +612,10 @@ async function showLevelUp(
     }
     saveOffers();
   }
-  const cards = choices.map((choice) => choiceCard(choice, level, choose));
-  const keep = button("Keep your skills", () => finish());
   area.replaceChildren(
-    create(
-      "p",
-      "",
-      isFull
-        ? `Or choose one of these. You already know ${MAX_SKILLS} skills, so a new one replaces another.`
-        : "Or choose one of these.",
-    ),
-    create("div", "cards", ...cards),
-    ...(isFull ? [create("div", "actions", keep)] : []),
+    ...offersView(choices, level, choose, isFull ? () => finish() : undefined),
   );
   offersReady();
-}
-
-/** Asks which skill makes room for the new one. */
-function showReplace(
-  run: Run,
-  skill: Skill,
-  onReplace: (skill: Skill, replaced: number) => void,
-  onBack: () => void,
-): void {
-  const level = run.hero.level + 1;
-  const cards = run.hero.skills.map((known, index) => {
-    const allowed = canReplace(run, index, skill);
-    const forget = button(
-      allowed ? "Forget this one" : "Your only basic attack",
-      () => onReplace(skill, index),
-      allowed,
-    );
-    forget.ariaLabel = `${forget.textContent}: ${known.name}`;
-    return skillCard(known, level, forget);
-  });
-  show(
-    create("h2", "level-up", `Which skill makes room for ${skill.name}?`),
-    create("div", "cards", ...cards),
-    create("div", "actions", button("Back", onBack)),
-  );
-}
-
-function describeOrigin({ made }: Choice): string {
-  // A run saved by an older version can still offer hand-made ones.
-  if (!made.skill.byAi) return "Hand-made skill.";
-  const time = made.timing ? ` in ${inSeconds(made.timing.ms)}` : "";
-  return `Designed by AI on this computer${time}.`;
-}
-
-/** A new type is a new way to play, so the hint says which one. */
-function describeChoice({ kind, made }: Choice): string {
-  const [type] = made.skill.types;
-  const hint = CHOICE_HINTS[kind];
-  return kind === "new" && type
-    ? `${hint} ${capitalise(type)}: ${CONCEPTS[type].text}`
-    : hint;
-}
-
-function choiceCard(
-  choice: Choice,
-  level: number,
-  onChoose: (skill: Skill) => void,
-): HTMLElement {
-  const { skill } = choice.made;
-  const choose = button("Choose", () => onChoose(skill));
-  choose.ariaLabel = `Choose ${skill.name}`;
-  return create(
-    "section",
-    "choice",
-    create("h2", "", CHOICE_TITLES[choice.kind]),
-    create("p", "", describeChoice(choice)),
-    skillCard(skill, level, choose),
-    create("p", "origin", describeOrigin(choice)),
-  );
 }
 
 /** Opens in a new tab, so the run's end screen stays. */
