@@ -1,0 +1,60 @@
+import { capitalise } from "./describe";
+import type { EnemyMove } from "./enemies";
+import { AILMENT_TURNS, type Fight, nextMove, SAP_SHARE } from "./fight";
+
+/** What the move does, so that every trick can be seen coming. */
+export function describeMove(move: EnemyMove): string {
+  const {
+    damage,
+    hits = 1,
+    shield,
+    heals,
+    drains,
+    ailment,
+    saps,
+    grows,
+  } = move;
+  const parts = [
+    ...(damage > 0
+      ? [`${damage} damage${hits > 1 ? `, ${hits} times` : ""}`]
+      : []),
+    ...(drains ? ["heals by the health you lose"] : []),
+    ...(ailment
+      ? [
+          `${ailment.name} for ${ailment.amount} a turn over ${AILMENT_TURNS} turns if it gets through your shield`,
+        ]
+      : []),
+    ...(saps
+      ? [`your attacks deal ${Math.round(SAP_SHARE * 100)}% less for a while`]
+      : []),
+    ...(shield > 0 ? [`gains ${shield} shield`] : []),
+    ...(heals ? [`recovers ${heals} health`] : []),
+    ...(grows ? [`hits ${grows} harder from then on`] : []),
+  ];
+  return parts.join(", ") || "no damage";
+}
+
+export function describePlan(fight: Fight): string {
+  const move = nextMove(fight);
+  return fight.enemy.frozen
+    ? `Frozen: it will skip ${move.name}.`
+    : `Next move: ${move.name} (${describeMove(move)})`;
+}
+
+/** What the enemy did to the hero that still lasts. */
+export function describeTroubles({ ailments, sappedTurns }: Fight): string[] {
+  const names = [...new Set(ailments.map(({ name }) => name))];
+  return [
+    ...names.map((name) => {
+      const amount = ailments
+        .filter((ailment) => ailment.name === name)
+        .reduce((sum, ailment) => sum + ailment.amount, 0);
+      return `${capitalise(name)} takes ${amount} a turn`;
+    }),
+    ...(sappedTurns > 0
+      ? [
+          `Attacks ${Math.round(SAP_SHARE * 100)}% weaker for ${sappedTurns} ${sappedTurns === 1 ? "turn" : "turns"}`,
+        ]
+      : []),
+  ];
+}

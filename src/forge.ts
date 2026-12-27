@@ -88,6 +88,10 @@ const REMAINS: Readonly<Record<EnemyId, string>> = {
     "a dead knight in grave armour: a cracked shield, a rusty helmet, a grave lamp",
   witch: "a swamp witch: hexed beads, a bottle of mist, a crooked wand",
   ogre: "a huge ogre bound in iron: broken chains, an iron tooth, a boulder fist",
+  toad: "a bloated swamp toad: a poison sac, a warty hide, a sticky tongue",
+  bat: "a huge blood-drinking bat: a long fang, a torn wing, a sharp ear",
+  boar: "a raging boar full of brambles: a curved tusk, bristles, a hot snout",
+  tree: "a walking gallows tree: an old noose, a black root, a rusty lantern",
   reeve: "a hollow judge of the dead: a scythe, a bone seal, a black robe",
 };
 

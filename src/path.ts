@@ -32,11 +32,15 @@ const START_STEPS = 2;
 const MIDDLE_STEPS = 6;
 const FIRST_ELITE_STEP = 3;
 
-const NORMAL_ENEMIES: readonly [EnemyId, ...EnemyId[]] = [
+const NORMAL_ENEMIES: readonly EnemyId[] = [
   "wolf",
   "sentinel",
   "witch",
+  "toad",
+  "bat",
+  "boar",
 ];
+const ELITE_ENEMIES: readonly EnemyId[] = ["ogre", "tree"];
 
 /** The most important ones first, because the last ones don't always fit. */
 const SPECIAL_PLACES = [
@@ -64,6 +68,24 @@ function shuffled<T>(list: readonly T[], random: Random): T[] {
     result.push(...left.splice(pickIndex(left.length, random), 1));
   }
   return result;
+}
+
+/**
+ * Deals from a shuffled deck and starts a new one when it runs out, so that
+ * everything turns up before anything comes back. It never deals what is beside, and
+ * what was just before only if there is nothing else.
+ */
+function dealer<T>(all: readonly T[], random: Random) {
+  let deck: T[] = [];
+  return (beside: readonly T[], before: readonly T[]): T => {
+    const isFree = (card: T) => !beside.includes(card);
+    const isNew = (card: T) => isFree(card) && !before.includes(card);
+    if (!deck.some(isNew)) deck = [...deck, ...shuffled(all, random)];
+    const index = deck.findIndex(isNew);
+    const [card] = deck.splice(index < 0 ? deck.findIndex(isFree) : index, 1);
+    if (card === undefined) throw new RangeError("There are too few to deal");
+    return card;
+  };
 }
 
 /** Roads between two steps. They never cross, and every stop has one on each side. */
@@ -141,27 +163,43 @@ export function makePath(random: Random): Path {
   addPlaces(steps, random);
 
   const events = shuffled(Object.keys(EVENTS) as EventId[], random);
+  const dealEnemy = dealer(NORMAL_ENEMIES, random);
+  const dealElite = dealer(ELITE_ENEMIES, random);
+  let before: readonly EnemyId[] = [];
   return steps.map((stops) => {
     // Different enemies side by side, so the choice between two fights matters.
-    const enemies = shuffled(NORMAL_ENEMIES, random);
-    return stops.map(({ place, next }) => ({
-      ...fill(place, enemies, events),
+    const beside: EnemyId[] = [];
+    const meet = (deal: typeof dealEnemy): EnemyId => {
+      const enemy = deal(beside, before);
+      beside.push(enemy);
+      return enemy;
+    };
+    const filled = stops.map(({ place, next }) => ({
+      ...fill(place, {
+        enemy: () => meet(dealEnemy),
+        elite: () => meet(dealElite),
+        events,
+      }),
       next,
     }));
+    before = beside;
+    return filled;
   });
 }
 
-/** Takes the enemy or event for this place from what is left. */
-function fill(
-  place: Stop["place"],
-  enemies: EnemyId[],
-  events: EventId[],
-): Place {
+interface Supply {
+  readonly enemy: () => EnemyId;
+  readonly elite: () => EnemyId;
+  readonly events: EventId[];
+}
+
+/** Decides who or what waits at this place. */
+function fill(place: Stop["place"], { enemy, elite, events }: Supply): Place {
   switch (place) {
     case "fight":
-      return { place, enemy: enemies.pop() ?? NORMAL_ENEMIES[0] };
+      return { place, enemy: enemy() };
     case "elite":
-      return { place, enemy: "ogre" };
+      return { place, enemy: elite() };
     case "boss":
       return { place, enemy: "reeve" };
     case "event": {
