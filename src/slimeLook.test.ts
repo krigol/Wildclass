@@ -39,10 +39,10 @@ it("shows only used types, with the most used one first", () => {
     storm: { ready: 5, used: 5 },
     frost: { ready: 5, used: 0 },
   };
-  expect(slimeLook(3, usage).types).toEqual(["storm", "fire"]);
+  expect(slimeLook(MAX_LEVEL, usage).types).toEqual(["storm", "fire"]);
 });
 
-it("shows at most three types", () => {
+it("shows one more of the most used types with each rank", () => {
   const usage = {
     ...NO_USAGE,
     fire: { ready: 5, used: 1 },
@@ -50,5 +50,11 @@ it("shows at most three types", () => {
     frost: { ready: 5, used: 3 },
     holy: { ready: 5, used: 4 },
   };
-  expect(slimeLook(3, usage).types).toEqual(["holy", "frost", "storm"]);
+  const typesAfter = (act: number) => {
+    const experience = experienceLimit(act - 1) + 2 * EXPERIENCE.fight;
+    return slimeLook(levelFor(experience), usage).types;
+  };
+  expect(typesAfter(1)).toEqual(["holy"]);
+  expect(typesAfter(2)).toEqual(["holy", "frost"]);
+  expect(typesAfter(3)).toEqual(["holy", "frost", "storm"]);
 });

@@ -66,8 +66,8 @@ export function startView(
         ? `You also get ${BASE_SKILLS[extra].name}, because both of your skills need time between uses.`
         : "",
     );
-    const types = [...new Set(picks.flatMap(typesOf))].slice(0, 3);
     const rank = picks.length === 0 ? 1 : isDone ? 3 : 2;
+    const types = [...new Set(picks.flatMap(typesOf))].slice(0, rank);
     slime.update({ rank, types });
   };
   const pickButton = (pick: StartingPick) => {
