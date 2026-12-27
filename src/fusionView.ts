@@ -44,8 +44,9 @@ interface FusionActions {
 }
 
 /**
- * Where the player picks two skills and sees what becomes of them, always beside the
- * two. Like the wishes, these parts of a page can leave the screen and come back.
+ * Where the player picks two skills and sees what becomes of them. It works like a
+ * wish: each try puts one more card in the row, and the two stay marked below. These
+ * parts of a page can leave the screen and come back.
  */
 export function fusionPanels(
   skills: readonly Skill[],
@@ -71,7 +72,7 @@ export function fusionPanels(
   const form = create("form", "", label, field, submit);
   const status = create("p", "", `You have ${left} tries.`);
   status.role = "status";
-  const results = create("div", "fusions");
+  const results = create("div", "cards wish-cards fusions");
 
   const others = (index: number) =>
     [...skills.keys()].filter((other) => other !== index);
@@ -123,22 +124,20 @@ export function fusionPanels(
     submit.disabled = isBusy || left <= 0 || !pairOf();
   };
 
+  const shown: Fusion[] = [];
   const addResult = (fusion: Fusion): void => {
     const { pair, skill } = fusion;
-    const seed = PAPERS.made + results.childElementCount * 2100;
-    const cardOf = (one: Skill, offset: number, ...extra: Node[]) =>
-      paintedCard(skillCard(one, level, ...extra), one.types, seed + offset);
-    const parts = pair.flatMap((index, place) => {
-      const part = skills[index];
-      if (!part) return [];
-      const sign = create("span", "joins", place === 0 ? "+" : "=");
-      return [cardOf(part, place * 700), sign];
-    });
     const choose = button("Choose", () => onChoose(fusion));
     choose.ariaLabel = `Choose ${skill.name}`;
-    const result = cardOf(skill, 1400, choose);
-    result.classList.add("result");
-    results.prepend(create("section", "fusion", ...parts, result));
+    const parts = pair.map((index) => skills[index]?.name).join(" + ");
+    const card = skillCard(skill, level, choose);
+    card.prepend(create("p", "hint parts", parts));
+    const seed = PAPERS.made + shown.length * 700;
+    results.prepend(paintedCard(card, skill.types, seed));
+    shown.push(fusion);
+    // The picked skills are marked below, so this only helps once there were others.
+    const pairs = new Set(shown.map((one) => one.pair.toSorted().join()));
+    results.classList.toggle("mixed", pairs.size > 1);
   };
   const showLeft = (): void => {
     status.textContent =
@@ -148,6 +147,7 @@ export function fusionPanels(
   };
   if (earlier.length > 0) {
     earlier.forEach(addResult);
+    picked = [...(earlier.at(-1)?.pair ?? [])];
     showLeft();
   }
 
@@ -169,15 +169,14 @@ export function fusionPanels(
       addResult({ pair, skill: result.skill });
       showLeft();
       update();
-      results.scrollIntoView({ block: "start" });
     });
   });
   update();
   const panel = create("section", "wish", names, form, status);
   return [
     paintedTitle("Fuse two skills"),
-    results,
     onParchment(panel, PAPERS.form),
+    results,
     create("div", "cards fusible", ...picks.map(({ card }) => card)),
     signs(button("Back to the offers", onBack)),
   ];

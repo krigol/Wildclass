@@ -35,7 +35,7 @@ The small model misreads some wishes, and a wish for something outside the list 
 
 Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two, may add a wish, and gets three tries. The new skill takes one place, so there is room for a new skill at the next level.
 
-1. `src/fusionView.ts` shows the skills to pick from, and each result beside the two old skills.
+1. `src/fusionView.ts` shows the skills to pick from. Each try adds one more result to a row above them, and the picked two stay marked.
 2. `src/fusion.ts` works out what each skill could set off or strengthen in the other, and asks the model to pick one of those links and build a skill around it. A link is something that neither skill did before, such as a shield that bites whoever hits it. There are no recipes.
 3. The same file refuses an answer that only adds the two skills up, loses one of them, or brings in something that neither had and the player didn't wish for. The model is then asked again.
 4. A fused skill has 1.5 times the usual power for its cost, and 2 times if one of the two was fused already. That is the most. It is trained if one of the two was.
