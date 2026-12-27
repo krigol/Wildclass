@@ -38,7 +38,14 @@ export type Stage =
   /** Choosing a skill to train after an event. */
   | { readonly at: "training" }
   /** Done with the stop. A level-up, the next act or the map comes next. */
-  | { readonly at: "done"; readonly offers?: Offers };
+  | {
+      readonly at: "done";
+      readonly offers?: Offers;
+      /** Whether the choice of a skill to save is over, after a boss. */
+      readonly kept?: boolean;
+    }
+  /** The last boss is beaten, and the skill to save isn't chosen yet. */
+  | { readonly at: "won"; readonly health: number };
 
 export interface SavedRun {
   readonly run: Run;
@@ -102,7 +109,7 @@ function isText(value: unknown): value is string {
 }
 
 /** No amount in a run is ever below zero. */
-function isCount(value: unknown): value is number {
+export function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
@@ -310,6 +317,8 @@ function isStage(value: unknown, { path, route }: Run): value is Stage {
       );
     case "training":
       return stop?.place === "event";
+    case "won":
+      return stop?.place === "boss" && isCount(value.health);
     default:
       return value.at === "done" && isMissingOr(value.offers, isOffers);
   }

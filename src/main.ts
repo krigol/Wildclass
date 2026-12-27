@@ -3,7 +3,7 @@ import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
-import { mixDamage } from "./balance";
+import { addPlace, type Collection, keep } from "./collection";
 import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { continueView } from "./continueView";
@@ -18,6 +18,7 @@ import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear } from "./forge";
 import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
+import { keepView } from "./keepView";
 import { ollamaModel, warmUp } from "./ollama";
 import { EXPERIENCE } from "./path";
 import { pathView } from "./pathView";
@@ -38,14 +39,19 @@ import {
   type Run,
   rest,
   rollResult,
-  STARTING_SKILLS,
   startRun,
   startStopFight,
   swallow,
   train,
   travel,
 } from "./run";
-import { fightLine, gearLine, levelUpLine, stopLine } from "./runLog";
+import {
+  fightLine,
+  gearLine,
+  levelUpLine,
+  startLine,
+  stopLine,
+} from "./runLog";
 import {
   type Action,
   type Offers,
@@ -53,11 +59,18 @@ import {
   type SavedRun,
   type Stage,
 } from "./savedRun";
-import { type Skill, SPELL_CLASSES, type SpellClass } from "./skill";
-import { skillCard, typeCard } from "./skillCard";
+import type { Skill } from "./skill";
+import { skillCard } from "./skillCard";
 import { slimeLook } from "./slimeLook";
+import { startView } from "./startView";
 import { stayAwake } from "./stayAwake";
-import { forgetRun, loadRun, saveRun } from "./storage";
+import {
+  forgetRun,
+  loadCollection,
+  loadRun,
+  saveCollection,
+  saveRun,
+} from "./storage";
 import { inSeconds, type TimedSkill } from "./timing";
 import { grantWish } from "./wish";
 import { wishPanel } from "./wishView";
@@ -135,7 +148,15 @@ function resume({ run, stage, ...saved }: SavedRun): void {
       showTraining(run, []);
       return;
     case "done":
-      continueRun(run, [], 0, stage.offers);
+      if (stage.kept) showNextAct(run, []);
+      else continueRun(run, [], 0, stage.offers);
+      return;
+    case "won":
+      showWon(run, {
+        ...startStopFight(run),
+        outcome: "won",
+        health: stage.health,
+      });
   }
 }
 
@@ -143,44 +164,16 @@ function showLog(lines: readonly string[]): void {
   log.replaceChildren(...lines.map((line) => create("p", "", line)));
 }
 
-function showStart(picked: readonly SpellClass[] = []): void {
+function showStart(): void {
   showLog([]);
-  const cards = SPELL_CLASSES.map((type) => {
-    const isPicked = picked.includes(type);
-    const pick = button(
-      isPicked ? "Picked" : "Pick",
-      () =>
-        showStart(
-          isPicked
-            ? picked.filter((other) => other !== type)
-            : [...picked, type],
-        ),
-      isPicked || picked.length < STARTING_SKILLS,
-    );
-    pick.dataset.key = `pick-${type}`;
-    pick.ariaPressed = String(isPicked);
-    pick.ariaLabel = `Pick ${capitalise(type)}`;
-    return typeCard(type, pick);
-  });
-  const begin = button(
-    "Start the run",
-    () => {
-      timedSkills = [];
-      story = [];
-      showPath(startRun(picked, Math.random));
-    },
-    picked.length === STARTING_SKILLS,
-  );
   show(
     ...continueView(loadRun(), resume),
-    create("h2", "", `Pick ${STARTING_SKILLS} types to mix`),
-    create(
-      "p",
-      "",
-      `Your road leads through ${LAST_ACT} acts, and a boss waits at the end of each. On the way you swallow gear that makes you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
-    ),
-    create("div", "cards", ...cards),
-    create("div", "actions", begin),
+    ...startView(loadCollection(), (picks) => {
+      const run = startRun(picks, Math.random);
+      timedSkills = [];
+      story = [startLine(run, picks)];
+      showPath(run);
+    }),
   );
 }
 
@@ -281,8 +274,51 @@ function continueRun(
 ): void {
   save(run, { at: "done", ...(offers ? { offers } : {}) });
   if (canLevelUp(run)) void showLevelUp(run, news, offers);
-  else if (isActDone(run)) showNextAct(run, news);
-  else showPath(run, news, gained);
+  else if (isActDone(run)) {
+    showKeep(run, loadCollection(), news, () => {
+      save(run, { at: "done", kept: true });
+      showNextAct(run, []);
+    });
+  } else showPath(run, news, gained);
+}
+
+/** A beaten boss lets the player save a skill, in one of the places there are now. */
+function showKeep(
+  run: Run,
+  collection: Collection,
+  news: readonly string[],
+  onDone: () => void,
+): void {
+  const stop = currentStop(run);
+  if (stop?.place !== "boss") return;
+  const isWon = isRunWon(run);
+  // Another tab may have saved something since this screen appeared.
+  const latest = () => (isWon ? addPlace(loadCollection()) : loadCollection());
+  const finish = (changed: Collection): void => {
+    // Without saving, the game still goes on, and the note says what is lost.
+    saveProblem.hidden = saveCollection(changed);
+    onDone();
+  };
+  showLog(news);
+  show(
+    keepView(ENEMIES[stop.enemy].name, run.hero, collection, isWon, {
+      onKeep: (skill, replaced) => {
+        story.push(
+          `Saved ${skill.name} for later runs${replaced ? `, instead of ${replaced.name}` : ""}.`,
+        );
+        finish(keep(latest(), skill, replaced));
+      },
+      onSkip: () => finish(latest()),
+    }),
+  );
+}
+
+/** The last boss brings one more place for saved skills, then the run ends. */
+function showWon(run: Run, fight: Fight): void {
+  save(run, { at: "won", health: fight.health });
+  showKeep(run, addPlace(loadCollection()), fight.log, () =>
+    showEnd(run, fight),
+  );
 }
 
 /** Between two acts, the hero rests and hears where the road leads. */
@@ -311,8 +347,12 @@ function showFight(
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
     story.push(fightLine(run, fight));
-    if (fight.outcome === "lost" || isRunWon(run)) {
+    if (fight.outcome === "lost") {
       showEnd(run, fight);
+      return;
+    }
+    if (isRunWon(run)) {
+      showWon(run, fight);
       return;
     }
     const finished = finishFight(run, fight);
@@ -631,7 +671,7 @@ function showEnd(run: Run, fight: Fight): void {
       "p",
       "",
       won
-        ? `${fight.enemy.kind.name} is defeated, and you have ${fight.health} health left.`
+        ? `${fight.enemy.kind.name} is defeated, and you have ${fight.health} health left. You now have ${loadCollection().places} places for saved skills.`
         : `${fight.enemy.kind.name} won in act ${act}, step ${route.length} of ${path.length}, with ${fight.enemy.health} health left.`,
     ),
     create(

@@ -191,12 +191,17 @@ main:has(.scene) #ai {
 .origin {
   opacity: 0.85;
 }
+.search,
 .wish form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
+.search {
+  margin: 1rem 0;
+}
+.search input,
 .wish input {
   flex: 1 1 20rem;
   padding: 0.6rem 0.8rem;
@@ -205,6 +210,14 @@ main:has(.scene) #ai {
   background: #f6f1e3;
   color: #14172a;
   font: inherit;
+}
+/* Always in reach, however many saved skills there are above it. */
+.actions.start {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 0.8rem 0;
+  background: #1d2440;
 }
 .choice {
   display: flex;

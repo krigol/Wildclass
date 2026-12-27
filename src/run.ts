@@ -65,19 +65,37 @@ export interface Choice {
   readonly made: MadeSkill;
 }
 
-export function startRun(types: readonly SpellClass[], random: Random): Run {
+/** A type brings its basic attack. A skill comes from an earlier run. */
+export type StartingPick = SpellClass | Skill;
+
+const skillOf = (pick: StartingPick): Skill =>
+  typeof pick === "string" ? BASE_SKILLS[pick] : pick;
+
+/**
+ * The type whose basic attack comes on top. Saved skills all have a cooldown, so a
+ * hero with nothing else could often do nothing, or never hurt anyone.
+ */
+export function needsBasicAttack(
+  picks: readonly StartingPick[],
+): SpellClass | undefined {
+  const skills = picks.map(skillOf);
+  return hasReadySkill(skills) ? undefined : skills[0]?.types[0];
+}
+
+export function startRun(picks: readonly StartingPick[], random: Random): Run {
   if (
-    types.length !== STARTING_SKILLS ||
-    new Set(types).size !== STARTING_SKILLS
+    picks.length !== STARTING_SKILLS ||
+    new Set(picks).size !== STARTING_SKILLS
   ) {
-    throw new RangeError(`Pick ${STARTING_SKILLS} different types`);
+    throw new RangeError(`Pick ${STARTING_SKILLS} different types or skills`);
   }
+  const extra = needsBasicAttack(picks);
   return {
     act: 1,
     hero: {
       level: 1,
       health: maxHealth({ level: 1, gear: [] }),
-      skills: types.map((type) => BASE_SKILLS[type]),
+      skills: [...(extra ? [extra] : []), ...picks].map(skillOf),
       gear: [],
     },
     usage: NO_USAGE,
