@@ -796,6 +796,14 @@ describe("tricks of enemies", () => {
     expect(useSkill(risen, FIRST).outcome).toBe("won");
   });
 
+  it("also stands up without burns when burning made it fall", () => {
+    const bones: EnemyKind = { ...withMove({ damage: 0 }), rises: 0.4 };
+    const burning = useSkill(fightWith([skill(["burn", 100])], bones), FIRST);
+    const risen = endTurn(burning);
+    expect(risen.enemy).toMatchObject({ health: 40, burns: [], risen: true });
+    expect(endTurn(risen).enemy.health).toBe(40);
+  });
+
   it("feeds a draining hero only what an enemy lost before it stood up", () => {
     const bones: EnemyKind = { ...dummy, health: 12, rises: 0.5 };
     const start = { ...fightWith([skill(["drain", 30])], bones), health: 20 };

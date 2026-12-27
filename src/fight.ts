@@ -841,11 +841,10 @@ function hurtPastShield(fight: Fight, damage: number, source: string): Fight {
 function enemyBurns(fight: Fight): Fight {
   const { burns } = fight.enemy;
   if (burns.length === 0 || fight.outcome !== "fighting") return fight;
-  const burned = hurtPastShield(fight, total(burns), "Burning");
-  return trigger(
-    { ...burned, enemy: { ...burned.enemy, burns: passTurn(burns) } },
-    "burn",
-  );
+  // The turn passes first, because an enemy that stands up again loses its burns.
+  const enemy = { ...fight.enemy, burns: passTurn(burns) };
+  const burned = hurtPastShield({ ...fight, enemy }, total(burns), "Burning");
+  return trigger(burned, "burn");
 }
 
 /** Poison and fire hurt the hero, whatever its shield. */
