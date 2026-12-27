@@ -196,7 +196,7 @@ function drawMoment(
   const look = plan.look(at);
   const { lift = 0, stretch = 1, scale = 1, lean = 0, ...pose } = plan.pose(at);
   const { mouth = 0, glow = 0 } = pose;
-  const size = height * SLIME_SIZE;
+  const size = Math.min(height, width * 1.1) * SLIME_SIZE;
   const feet: Point = [width / 2, height * 0.93];
 
   /** The same steps for the slime and for finding its parts. */

@@ -14,7 +14,7 @@ body:has(.leveling) {
   position: relative;
   z-index: 1;
   /* The scene below moves up by exactly this much. */
-  height: 1.3em;
+  min-height: 1.3em;
   margin: 0;
   padding: 0.2em 0;
   font-size: 2.6em;
@@ -64,8 +64,14 @@ body:has(.leveling) {
 }
 .leveling .full {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 1.5em;
+  gap: 0 1.5em;
+}
+/* Wide enough for the longest sign. */
+.leveling .cards > .skill {
+  min-width: 19em;
 }
 .leveling .cards > .offer {
   flex-basis: calc((100% - 1.2em) / 3);
@@ -96,4 +102,7 @@ body:has(.leveling) {
 }
 .painted .offer h3 {
   margin-top: 0.25em;
+}
+.leveling .full p {
+  flex: 1 1 18em;
 }
