@@ -141,23 +141,16 @@ main:has(.painted) #log:empty {
   box-sizing: border-box;
   text-align: center;
 }
-/* A ribbon like the one on the map says what kind of offer it is. */
+/* A banner like the one on the map says what kind of offer it is. */
 .painted .offer .ribbon {
   align-self: center;
   margin: 0.1em 0 0.2em;
-  padding: 0.15em 1.6em 0.2em;
-  background: #b3302c;
+  padding: 0.45em 1.8em 0.5em;
   color: #ffeec4;
   font-size: 1.4em;
   line-height: 1.2;
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    calc(100% - 0.7em) 50%,
-    100% 100%,
-    0 100%,
-    0.7em 50%
-  );
+  text-shadow: 0 0.08em 0 #5a1524;
+  text-align: center;
 }
 .offer .hint {
   text-align: center;
