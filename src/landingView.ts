@@ -3,7 +3,7 @@ import { urlOf } from "./art/images";
 import { asSign, onParchment } from "./art/painted";
 import { splash } from "./art/splash";
 import { connectView } from "./connectView";
-import { create } from "./dom";
+import { button, create } from "./dom";
 import { coreIcon } from "./gearView";
 
 function painting(name: Parameters<typeof urlOf>[0]): HTMLElement {
@@ -94,6 +94,16 @@ function steps(): HTMLElement[] {
   ];
 }
 
+/** A button at the bottom of the first view, so that nobody misses what is below. */
+function leadDown(label: string, target: HTMLElement): HTMLButtonElement {
+  const isStill = matchMedia("(prefers-reduced-motion: reduce)");
+  const more = button(label, () =>
+    target.scrollIntoView({ behavior: isStill.matches ? "auto" : "smooth" }),
+  );
+  more.classList.add("more");
+  return more;
+}
+
 /** Welcomes the player, and goes on once the AI works. */
 export function landingView(
   isReturning: boolean,
@@ -113,9 +123,17 @@ export function landingView(
     create("h2", "", "Wildclass"),
     create("p", "", "Fight your way, and your class grows from how you fight."),
   );
-  // Whoever has played before knows the way, and wants to get on.
-  const parts = isReturning
-    ? [onParchment(create("section", "start", connect), 5000), intro()]
-    : [intro(), onParchment(create("section", "", ...steps(), connect), 6000)];
-  return [create("div", "landing", splash(), title, ...parts)];
+  const about = intro();
+  if (isReturning) {
+    // Whoever has played before knows the way, and wants to get on.
+    const start = onParchment(create("section", "start", connect), 5000);
+    const more = leadDown("About the game", about);
+    const first = create("div", "first-view", title, start, more);
+    return [create("div", "landing returning", splash(), first, about)];
+  }
+  const setup = onParchment(create("section", "", ...steps(), connect), 6000);
+  const more = leadDown("How to start", setup);
+  asSign(more);
+  const first = create("div", "first-view", title, about, more);
+  return [create("div", "landing", splash(), first, setup)];
 }
