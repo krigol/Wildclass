@@ -1,10 +1,16 @@
+import { asSign, onParchment } from "./art/painted";
 import { button, create } from "./dom";
+import { paintedCard } from "./paintedView";
 import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
 import { type FailedWish, type GrantedWish, MAX_WISH_LENGTH } from "./wish";
 
 /** Wishes for each level-up. A bad one can be reworded, but not forever. */
 export const MAX_WISHES = 3;
+
+/** Which sheets of parchment they are. */
+const PAPER = 12000;
+const CARD_PAPERS = 13000;
 
 const EXAMPLES = [
   "wolves jump out when my ice breaks",
@@ -38,16 +44,18 @@ export function wishPanel(
   label.htmlFor = field.id;
   const submit = create("button", "", "Make my wish");
   submit.type = "submit";
+  asSign(submit);
   const form = create("form", "", label, field, submit);
   const status = create("p", "", `You have ${left} tries.`);
   status.role = "status";
-  const granted = create("div", "cards");
+  const granted = create("div", "cards wish-cards");
 
   const addCard = (skill: Skill) => {
     const choose = button("Choose", () => onChoose(skill));
     choose.ariaLabel = `Choose ${skill.name}`;
+    const seed = CARD_PAPERS + granted.childElementCount * 700;
     granted.prepend(
-      create("section", "choice", skillCard(skill, level, choose)),
+      paintedCard(skillCard(skill, level, choose), skill.types, seed),
     );
   };
   const showLeft = (note = "") => {
@@ -85,12 +93,12 @@ export function wishPanel(
       showResult(result);
     });
   });
-  return create(
+  const panel = create(
     "section",
-    "panel wish",
+    "wish",
     create("h2", "", "Make a wish"),
     form,
     status,
-    granted,
   );
+  return create("div", "", onParchment(panel, PAPER), granted);
 }

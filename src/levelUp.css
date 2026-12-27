@@ -1,0 +1,108 @@
+/* Reaching a level: first the slime has the window to itself, then come the skills. */
+/* The scene is as wide as the window, without its scroll bar or not. */
+body:has(.leveling) {
+  overflow-x: clip;
+}
+.leveling {
+  max-width: 88em;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0.4em 1em 1em;
+  box-sizing: border-box;
+}
+.leveling > .title {
+  position: relative;
+  z-index: 1;
+  /* The scene below moves up by exactly this much. */
+  min-height: 1.3em;
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.6em;
+  text-align: center;
+}
+.leveling .slide {
+  height: 100vh;
+  /* The title is 1.7 times its own font size high, and the page has a padding. */
+  margin: calc(-1.7em * 2.6 - 0.4em) calc(50% - 50vw) 0;
+}
+.leveling .moment {
+  height: 100vh;
+  border-radius: 0;
+}
+.leveling .skip {
+  position: fixed;
+  z-index: 1;
+  /* Beside the slime, which can fill the middle. */
+  right: 2em;
+  bottom: 1em;
+}
+.leveling .gear-row {
+  justify-content: center;
+}
+.leveling .gear-slot > .gear {
+  width: 19em;
+  /* The parchment has a shadow of its own shape. */
+  box-shadow: none;
+}
+.leveling .wish {
+  max-width: 62em;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.leveling .wish-cards:not(:empty) {
+  margin: 0.4em 0;
+}
+.leveling .note {
+  width: fit-content;
+  max-width: 50em;
+  margin: 0.4em auto;
+  box-sizing: border-box;
+  text-align: center;
+}
+.leveling .title {
+  text-align: center;
+}
+.leveling .full {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 1.5em;
+}
+/* Wide enough for the longest sign. */
+.leveling .cards > .skill {
+  min-width: 19em;
+}
+.leveling .cards > .offer {
+  flex-basis: calc((100% - 1.2em) / 3);
+}
+/* A ribbon like the one on the map says what kind of offer it is. */
+.painted .offer .ribbon {
+  align-self: center;
+  margin: 0.1em 0 0.2em;
+  padding: 0.15em 1.6em 0.2em;
+  background: #b3302c;
+  color: #ffeec4;
+  font-size: 1.4em;
+  line-height: 1.2;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - 0.7em) 50%,
+    100% 100%,
+    0 100%,
+    0.7em 50%
+  );
+}
+.offer .hint {
+  text-align: center;
+}
+.offer .origin {
+  font-size: 0.9em;
+}
+.painted .offer h3 {
+  margin-top: 0.25em;
+}
+.leveling .full p {
+  flex: 1 1 18em;
+}

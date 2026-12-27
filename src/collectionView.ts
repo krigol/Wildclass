@@ -11,10 +11,17 @@ export function savedCards(
   skills: readonly Skill[],
   level: number,
   buttonFor: (skill: Skill) => HTMLElement,
+  /** Changes how a finished card looks. */
+  dress: (card: HTMLElement, skill: Skill, index: number) => HTMLElement = (
+    card,
+  ) => card,
 ): HTMLElement[] {
   // Made once, so that a card keeps its state while the search hides it.
   const cards = new Map(
-    skills.map((skill) => [skill, skillCard(skill, level, buttonFor(skill))]),
+    skills.map((skill, index) => {
+      const card = skillCard(skill, level, buttonFor(skill));
+      return [skill, dress(card, skill, index)];
+    }),
   );
   const list = create("div", "cards", ...cards.values());
   if (skills.length < SEARCH_FROM) return [list];
