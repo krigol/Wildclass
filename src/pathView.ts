@@ -20,6 +20,7 @@ import {
   seedOf,
   stillPossible,
 } from "./mapLayout";
+import { paintedNote, paintedPage } from "./paintedView";
 import type { Path, Stop } from "./path";
 import { nextStops, type Position, type Run } from "./run";
 import { slimeLook } from "./slimeLook";
@@ -38,6 +39,9 @@ const HINTS: readonly (readonly [Stop["place"], string])[] = [
   ["rest", "recover health or train a skill."],
   ["boss", "beat it to save a skill for later runs."],
 ];
+
+/** Which sheets of parchment they are. */
+const PAPERS = { status: 70_000, hints: 71_000 };
 
 /** How wide the drawings are, in units of the map. */
 const FIGURE_WIDTHS = {
@@ -189,7 +193,7 @@ export function pathView(
   run: Run,
   gained: number,
   onTravel: (index: number) => void,
-): HTMLElement[] {
+): HTMLElement {
   const { hero, path, route } = run;
   const seed = seedOf(path);
   const reachable = nextStops(run);
@@ -236,22 +240,30 @@ export function pathView(
     const x = (heroAt[0] / MAP_WIDTH) * scroller.scrollWidth;
     scroller.scrollLeft = x - scroller.clientWidth * 0.35;
   });
-  return [
-    create(
-      "div",
-      "path-status",
+  return paintedPage(
+    "traveling",
+    actPlan(run.act).places.fight,
+    paintedNote(
       create(
-        "span",
-        "energy",
-        `Level ${hero.level} · ${hero.health} of ${maxHealth(hero)} health`,
+        "div",
+        "path-status",
+        create(
+          "span",
+          "energy",
+          `Level ${hero.level} · ${hero.health} of ${maxHealth(hero)} health`,
+        ),
+        experienceBar(run, { gained }),
       ),
-      experienceBar(run, { gained }),
+      PAPERS.status,
     ),
     scroller,
-    create(
-      "p",
-      "",
-      HINTS.map(([place, hint]) => `${PLACES[place]}: ${hint}`).join(" "),
+    paintedNote(
+      create(
+        "p",
+        "",
+        HINTS.map(([place, hint]) => `${PLACES[place]}: ${hint}`).join(" "),
+      ),
+      PAPERS.hints,
     ),
-  ];
+  );
 }

@@ -323,7 +323,7 @@ function drawSign(
       top + 9,
       right - left - 18,
       tall - 18,
-      tall * 0.26 - 4.5,
+      Math.max(0, tall * 0.26 - 4.5),
     );
     context.clip();
     // Each end takes the light of its element.

@@ -25,7 +25,7 @@ Report wrong results, crashes, broken state, security holes, text that misleads 
 
 Leave out formatting, matters of taste, problems the change didn't touch, praise, and claims that a version or API doesn't exist only because you don't know it. A false alarm costs as much trust as a missed bug, and an empty list is a good answer for a clean change.
 
-The game is played on a PC only, because its AI runs on the player's own computer. Leave out problems that show only on a phone, on a touch screen or in a window narrower than 800 pixels. Problems in smaller PC windows, such as 1024 by 768, do count.
+The game is played on a PC only, because its AI runs on the player's own computer. Leave out problems that show only on a phone or in a window narrower than 800 pixels. Problems in smaller PC windows, such as 1024 by 768, do count.
 
 ## Answer
 
