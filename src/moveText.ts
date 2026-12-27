@@ -31,7 +31,9 @@ export function describeMove(move: EnemyMove): string {
     ...(pierces && damage > 0 ? ["ignores your shield"] : []),
     ...(drains && !isStopped ? ["heals by the health you lose"] : []),
     ...(through.length > 0 && !isStopped
-      ? [`${through.join(" and ")} if it gets through your shield`]
+      ? [
+          `${through.join(" and ")}${pierces ? "" : " if it gets through your shield"}`,
+        ]
       : []),
     ...(saps
       ? [

@@ -289,7 +289,7 @@ function hitEnemy(fight: Fight, damage: number, source: string): Fight {
     : say({ ...next, outcome: "won" }, `${enemy.kind.name} falls.`);
 }
 
-/** Its first fall only ends what the hero had put on it. */
+/** Its first fall puts out its burns. Everything else on it stays. */
 function standUp(fight: Fight, share: number): Fight {
   const { enemy } = fight;
   const health = Math.round(enemy.kind.health * share);
@@ -835,7 +835,10 @@ function hurtPastShield(fight: Fight, damage: number, source: string): Fight {
     damage,
     source,
   );
-  return { ...burned, enemy: { ...burned.enemy, shield } };
+  // An enemy that fell and stood up again lost its shield on the way.
+  return burned.enemy.risen === fight.enemy.risen
+    ? { ...burned, enemy: { ...burned.enemy, shield } }
+    : burned;
 }
 
 function enemyBurns(fight: Fight): Fight {

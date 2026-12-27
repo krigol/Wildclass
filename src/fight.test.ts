@@ -799,8 +799,16 @@ describe("tricks of enemies", () => {
   it("also stands up without burns when burning made it fall", () => {
     const bones: EnemyKind = { ...withMove({ damage: 0 }), rises: 0.4 };
     const burning = useSkill(fightWith([skill(["burn", 100])], bones), FIRST);
-    const risen = endTurn(burning);
-    expect(risen.enemy).toMatchObject({ health: 40, burns: [], risen: true });
+    const risen = endTurn({
+      ...burning,
+      enemy: { ...burning.enemy, shield: 68 },
+    });
+    expect(risen.enemy).toMatchObject({
+      health: 40,
+      shield: 0,
+      burns: [],
+      risen: true,
+    });
     expect(endTurn(risen).enemy.health).toBe(40);
   });
 

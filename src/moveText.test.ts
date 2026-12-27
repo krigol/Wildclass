@@ -65,6 +65,18 @@ it("says together what needs an attack that gets through", () => {
   );
 });
 
+it("doesn't mention a shield that the attack ignores", () => {
+  expect(
+    describeMove({
+      name: "Thrust",
+      damage: 5,
+      shield: 0,
+      pierces: true,
+      tires: 1,
+    }),
+  ).toBe("5 damage, ignores your shield, you have 1 less energy next turn");
+});
+
 it("says when a move does nothing", () => {
   expect(describeMove({ name: "Yawn", damage: 0, shield: 0 })).toBe(
     "no damage",
