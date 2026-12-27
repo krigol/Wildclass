@@ -1,4 +1,5 @@
 import "./style.css";
+import "./picking.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
@@ -172,13 +173,16 @@ function showLog(lines: readonly string[]): void {
 function showStart(): void {
   showLog([]);
   show(
-    ...continueView(loadRun(), resume),
-    ...startView(loadCollection(), (picks) => {
-      const run = startRun(picks, Math.random);
-      timedSkills = [];
-      story = [startLine(run, picks)];
-      showPath(run);
-    }),
+    startView(
+      loadCollection(),
+      (picks) => {
+        const run = startRun(picks, Math.random);
+        timedSkills = [];
+        story = [startLine(run, picks)];
+        showPath(run);
+      },
+      continueView(loadRun(), resume),
+    ),
   );
 }
 

@@ -1,22 +1,27 @@
 import { actPlan } from "./acts";
+import { asSign, onParchment } from "./art/painted";
 import { button, create } from "./dom";
 import { maxHealth } from "./fight";
 import type { SavedRun } from "./savedRun";
+
+/** Which sheet of parchment it is. */
+const PAPER = 8000;
 
 /** Offers to go on with the saved run, above the start of a new one. */
 export function continueView(
   saved: SavedRun | "unreadable" | undefined,
   onContinue: (saved: SavedRun) => void,
-): HTMLElement[] {
-  if (!saved) return [];
+): HTMLElement | undefined {
+  if (!saved) return undefined;
   if (saved === "unreadable") {
-    return [
+    return onParchment(
       create(
         "p",
-        "panel",
+        "",
         "The game has changed since your last visit, so your saved run can't be continued. Sorry! You can start a new one.",
       ),
-    ];
+      PAPER,
+    );
   }
   const { act, hero, route, path } = saved.run;
   const isWon = saved.stage.at === "won";
@@ -24,10 +29,11 @@ export function continueView(
     onContinue(saved),
   );
   go.dataset.key = "continue";
-  return [
+  asSign(go);
+  return onParchment(
     create(
       "section",
-      "panel",
+      "",
       create(
         "h2",
         "",
@@ -49,5 +55,6 @@ export function continueView(
           : "Starting a new run replaces this one.",
       ),
     ),
-  ];
+    PAPER,
+  );
 }
