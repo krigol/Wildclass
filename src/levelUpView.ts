@@ -1,8 +1,6 @@
 import { CONCEPTS } from "./concepts";
 import { capitalise } from "./describe";
 import { button, create } from "./dom";
-import type { Gear } from "./gear";
-import { gearRow } from "./gearView";
 import {
   paintedCard,
   paintedNote,
@@ -27,25 +25,11 @@ const CHOICE_HINTS: Readonly<Record<Choice["kind"], string>> = {
 };
 
 /** Which sheets of parchment they are. */
-const PAPERS = { note: 15_000, offers: 16_000, known: 19_000, gear: 24_000 };
+const PAPERS = { note: 15_000, offers: 16_000, known: 19_000 };
 
 /** The same forest that the slime grew in. */
 export function levelUpPage(...content: readonly HTMLElement[]): HTMLElement {
   return paintedPage("leveling", "twilight", ...content);
-}
-
-/** The cores inside the slime, with their cards on parchment. */
-export function paintedGearRow(
-  gear: readonly Gear[],
-  level: number,
-): HTMLElement[] {
-  const row = gearRow(gear, level);
-  row
-    .flatMap((part) => [...part.querySelectorAll<HTMLElement>(".skill")])
-    .forEach((card, index) => {
-      paintedCard(card, [], PAPERS.gear + index * 700);
-    });
-  return row;
 }
 
 function describeOrigin({ made }: Choice): string {

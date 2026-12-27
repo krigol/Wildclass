@@ -44,7 +44,7 @@ export function slideAway(element: HTMLElement): void {
   const height = element.offsetHeight;
   const before = topBelow();
   element.style.display = "none";
-  const overlap = before - topBelow() - height;
+  const overlap = below ? before - topBelow() - height : 0;
   element.style.display = "";
   const slide = element.animate(
     [

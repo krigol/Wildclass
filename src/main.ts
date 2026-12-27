@@ -2,6 +2,7 @@ import "./style.css";
 import "./painted.css";
 import "./picking.css";
 import "./levelUp.css";
+import "./cores.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
@@ -10,6 +11,7 @@ import type { Rescue } from "./askModel";
 import { addPlace, type Collection, keep } from "./collection";
 import { connectView } from "./connectView";
 import { continueView } from "./continueView";
+import { dropView, eatingView, wakingView } from "./coreView";
 import { button, byId, create, slideAway } from "./dom";
 import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
@@ -19,14 +21,13 @@ import { feedbackUrl, runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
-import { dropTitle, dropView, eatingView, gearCard, gearRow } from "./gearView";
+import { gearCard, paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
 import { landingView } from "./landingView";
 import {
   CHOICE_TITLES,
   levelUpPage,
   offersView,
-  paintedGearRow,
   replaceView,
 } from "./levelUpView";
 import { ollamaModel, warmUp } from "./ollama";
@@ -457,11 +458,13 @@ async function showDrop(
   if (!made) {
     save(run, { at: "drop" });
     show(
-      dropTitle(name),
-      create(
-        "p",
-        "",
-        "The AI looks at how you fought, and wakes the essence inside the core…",
+      wakingView(
+        name,
+        create(
+          "p",
+          "",
+          "The AI looks at how you fought, and wakes the essence inside the core…",
+        ),
       ),
     );
     made = await forgeGear(
@@ -475,25 +478,24 @@ async function showDrop(
       },
       ollamaModel,
       Math.random,
-      rescue(hero.level, GEAR_TITLES, (panel) => show(dropTitle(name), panel)),
+      rescue(hero.level, GEAR_TITLES, (panel) => show(wakingView(name, panel))),
     );
     timeGear(made, hero.level);
     save(run, { at: "drop", forged: made });
   }
   const forged = made;
   show(
-    ...dropView(name, hero.level, forged, (gear) => {
+    dropView(name, hero.level, hero.gear, forged, (gear) => {
       story.push(gearLine(forged, gear, hero.level));
       showLog([]);
       const after = swallow(run, gear);
       save(after, { at: "done" });
       show(
-        ...eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
+        eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
           continueRun(after, news, gained),
         ),
       );
     }),
-    ...gearRow(hero.gear, hero.level),
   );
 }
 
