@@ -1,6 +1,7 @@
 import type { Proposal } from "./askModel";
 import { type Direction, directionFor } from "./direction";
 import { type GearModel, gearPrompt, gearSchema } from "./forge";
+import { type FusionModel, fusionPrompt, fusionSchema } from "./fusion";
 import {
   type Drawback,
   type EffectType,
@@ -323,7 +324,7 @@ async function ask(question: Question, maxTokens: number): Promise<Proposal> {
   };
 }
 
-export const ollamaModel: SkillModel & WishModel & GearModel = {
+export const ollamaModel: SkillModel & WishModel & FusionModel & GearModel = {
   propose: (request) => ask(skillQuestion(request), MAX_SKILL_TOKENS),
   // It only has to find something, so it needs no imagination.
   findTerms: (wish) =>
@@ -337,6 +338,15 @@ export const ollamaModel: SkillModel & WishModel & GearModel = {
       {
         prompt: wishPrompt(request),
         format: WISH_SCHEMA,
+        temperature: 0.7,
+      },
+      MAX_WISH_TOKENS,
+    ),
+  fuse: (request) =>
+    ask(
+      {
+        prompt: fusionPrompt(request),
+        format: fusionSchema(request),
         temperature: 0.7,
       },
       MAX_WISH_TOKENS,

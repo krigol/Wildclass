@@ -55,6 +55,7 @@ export function runReport(finished: FinishedRun): string[] {
         `${skill.cost} energy`,
         describeCooldown(skill),
         ...(skill.byAi ? ["by AI"] : []),
+        ...(skill.fused ? ["fused"] : []),
         ...(skill.trained ? ["trained"] : []),
       ];
       return `Skill: ${skill.name} (${about.join(", ")}): ${describeSkill(skill, hero.level).join(". ")}`;

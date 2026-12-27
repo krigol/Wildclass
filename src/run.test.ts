@@ -16,6 +16,10 @@ import {
   dropsGear,
   experienceLeft,
   finishFight,
+  fuse,
+  fusionProblem,
+  fusionRequest,
+  hasFusion,
   isActDone,
   levelUp,
   levelUpChoices,
@@ -232,6 +236,42 @@ describe("levelling up", () => {
     expect(() => levelUp(full, slow, 0)).toThrow(RangeError);
     // The new skill can also be left behind.
     expect(levelUp(full).hero.skills).toEqual(skills);
+  });
+
+  it("fuses two skills once every place was taken", () => {
+    const slow = ["Ice", "Oath", "Root", "Hex", "Pyre"].map(
+      (name): Skill => ({ ...holy, name, cooldown: 1 }),
+    );
+    const skills = [strike, ...slow];
+    const full: Run = { ...start, hero: { ...start.hero, skills } };
+    const fused: Skill = { ...holy, name: "New", cooldown: 1, fused: 1 };
+    expect(hasFusion(onlyStrikes)).toBe(false);
+    expect(() => fuse(onlyStrikes, [0, 1], fused)).toThrow(RangeError);
+
+    const after = fuse(full, [2, 4], fused);
+    expect(after.hero.level).toBe(full.hero.level + 1);
+    expect(after.hero.health).toBe(levelUp(full).hero.health);
+    expect(after.hero.skills.map(({ name }) => name)).toEqual([
+      strike.name,
+      "Ice",
+      "New",
+      "Root",
+      "Pyre",
+    ]);
+    // With a place free, the next level can bring another fusion or a new skill.
+    expect(hasFusion(after)).toBe(true);
+    expect(fuse(after, [1, 2], fused).hero.skills).toHaveLength(4);
+    expect(levelUp(after, iceSpike).hero.skills).toHaveLength(MAX_SKILLS);
+
+    // Strike is the only basic attack, and nothing goes with itself.
+    expect(fusionProblem(full, [0, 1])).toBe("Only basic attack");
+    expect(() => fuse(full, [1, 0], fused)).toThrow(RangeError);
+    expect(() => fuse(full, [1, 1], fused)).toThrow(RangeError);
+    expect(fusionRequest(full, [2, 4], "a wish")).toEqual({
+      parts: [slow[1], slow[3]],
+      others: [strike, slow[0], slow[2], slow[4]],
+      wish: "a wish",
+    });
   });
 });
 

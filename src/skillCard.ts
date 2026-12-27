@@ -51,7 +51,7 @@ function cardWith(
     create(
       "p",
       "kind",
-      `${skill.cost} energy · ${describeCooldown(skill)}${skill.trained ? " · trained" : ""}`,
+      `${skill.cost} energy · ${describeCooldown(skill)}${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
     ),
     create(
       "ul",

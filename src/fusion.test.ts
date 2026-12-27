@@ -1,0 +1,251 @@
+import { describe, expect, it } from "vitest";
+import type { FailedAnswer } from "./askModel";
+import { powerOf } from "./balance";
+import { BASE_SKILLS } from "./baseSkills";
+import {
+  buildFusion,
+  canJoin,
+  type FusionRequest,
+  fuseSkills,
+  fusionPrompt,
+  fusionSchema,
+  isLink,
+} from "./fusion";
+import type { Effect, Skill } from "./skill";
+
+const made = (
+  name: string,
+  effects: readonly Effect[],
+  more: Partial<Skill> = {},
+): Skill => ({
+  name,
+  flavour: "",
+  types: ["shadow"],
+  shape: "bolt",
+  cost: 1,
+  cooldown: 1,
+  effects,
+  ...more,
+});
+const hex = made("Withering Hex", [{ type: "weaken", amount: 4 }]);
+const wall = made("Stone Wall", [{ type: "shield", amount: 9 }], {
+  types: ["physical"],
+});
+const bite = made("Bite", [{ type: "damage", amount: 8 }], {
+  types: ["nature"],
+});
+const wolves = made("Wolves", [{ type: "summon", amount: 2 }], {
+  types: ["nature"],
+});
+const request: FusionRequest = {
+  parts: [wall, bite],
+  others: [BASE_SKILLS.fire],
+};
+
+const effect = (word: string, when = "at_once", boost = "none") => ({
+  effect: word,
+  when,
+  boost,
+  lasts: "few_turns",
+  weight: 2,
+});
+const biteBack = effect("hurt_enemy", "each_time_shield_blocks");
+const shield = effect("shield_hero");
+const proposal = (link: object, others: object[], more: object = {}) => ({
+  plan: "Each time the shield stops a hit, it bites.",
+  types: ["physical", "nature"],
+  cost: 2,
+  drawback: "none",
+  link,
+  others,
+  extra: "hurt_enemy",
+  shape: "shield",
+  name: "The Biting Wall",
+  flavour: "Stone lips part in the grey wall.",
+  ...more,
+});
+const answer = proposal(biteBack, [shield]);
+
+describe("a link", () => {
+  const parts = [wall, bite] as const;
+
+  it("is a part of one skill that the other sets off", () => {
+    expect(isLink({ type: "damage", when: "block" }, parts)).toBe(true);
+    expect(isLink({ type: "shield", when: "attack" }, parts)).toBe(true);
+    // Damage and healing at once is still the damage of the bite.
+    expect(isLink({ type: "drain", when: "block" }, parts)).toBe(true);
+  });
+
+  it("can also be a part that the other makes stronger", () => {
+    expect(isLink({ type: "damage", boost: "spend" }, parts)).toBe(true);
+    expect(isLink({ type: "damage", boost: "burning" }, parts)).toBe(false);
+  });
+
+  it("is never what one of the skills does alone", () => {
+    expect(isLink({ type: "damage" }, parts)).toBe(false);
+    expect(isLink({ type: "shield" }, parts)).toBe(false);
+    // The bite's own attack is no reason for more damage from the bite.
+    expect(isLink({ type: "damage", when: "attack" }, parts)).toBe(false);
+    const thorns = made("Thorns", [
+      { type: "damage", amount: 6, when: "block" },
+    ]);
+    const link = { type: "damage", when: "block" } as const;
+    expect(isLink(link, [wall, thorns])).toBe(false);
+  });
+
+  it("needs something that can work together", () => {
+    const echo = made("Echo", [{ type: "echo", amount: 1 }]);
+    const refresh = made("Breath", [{ type: "refresh", amount: 1 }]);
+    expect(canJoin(echo, refresh)).toBe(false);
+    expect(canJoin(echo, bite)).toBe(true);
+    const basics = Object.values(BASE_SKILLS);
+    for (const one of basics) {
+      for (const other of basics) {
+        if (one !== other) expect(canJoin(one, other)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("a fused skill", () => {
+  it("keeps something from both skills and joins them", () => {
+    const skill = buildFusion(answer, request);
+    expect(skill).toMatchObject({
+      name: "The Biting Wall",
+      types: ["physical", "nature"],
+      byAi: true,
+      fused: 1,
+    });
+    const does = skill.effects.map(({ type, when }) => [type, when]);
+    expect(does).toContainEqual(["damage", "block"]);
+    expect(does).toContainEqual(["shield", undefined]);
+    expect(skill).not.toHaveProperty("wish");
+    expect(skill).not.toHaveProperty("trained");
+  });
+
+  it("is refused if it only adds the two skills up", () => {
+    const sum = proposal(shield, [effect("hurt_enemy")]);
+    expect(() => buildFusion(sum, request)).toThrow("Nothing joins");
+  });
+
+  it("is refused if a skill or the link gets lost, or something strays in", () => {
+    const strays = [effect("burn_enemy"), effect("summon_ally")];
+    for (const stray of strays) {
+      const odd = proposal(biteBack, [shield, stray]);
+      expect(() => buildFusion(odd, request)).toThrow("neither skill");
+    }
+    const price = { ...answer, drawback: "once" };
+    expect(() => buildFusion(price, request)).toThrow("drawback");
+    const copy = { ...answer, name: "stone wall" };
+    expect(() => buildFusion(copy, request)).toThrow("name of an old skill");
+  });
+
+  it("can have more in it if the player wishes for it", () => {
+    const wish = "my wall should call wolves";
+    const wild = proposal(biteBack, [shield, effect("summon_ally")]);
+    const skill = buildFusion(wild, { ...request, wish });
+    expect(skill.wish).toBe(wish);
+    expect(skill.effects.map(({ type }) => type)).toContain("summon");
+  });
+
+  it("is stronger than others with its cost, and stronger still with a fused one", () => {
+    const once = buildFusion(answer, request);
+    const fused = { ...wall, fused: 1 as const };
+    const twice = buildFusion(answer, { ...request, parts: [fused, bite] });
+    const thrice = buildFusion(answer, {
+      ...request,
+      parts: [{ ...wall, fused: 2 }, bite],
+    });
+    // 6 points for each energy, and 1.3 times as many for a cooldown.
+    const usual = 6 * 1.3 * once.cost;
+    expect(twice.cost).toBe(once.cost);
+    expect(powerOf(once.effects) / usual).toBeCloseTo(1.5, 0);
+    expect(powerOf(twice.effects) / usual).toBeCloseTo(2, 0);
+    expect(twice.fused).toBe(2);
+    expect(thrice.effects).toEqual(twice.effects);
+  });
+
+  it("stays trained if one of the two was", () => {
+    const parts = [wall, { ...bite, trained: true }] as const;
+    expect(buildFusion(answer, { ...request, parts }).trained).toBe(true);
+  });
+});
+
+/** Every answer that the schema allows for the link. */
+function linksOf(asked: FusionRequest) {
+  return fusionSchema(asked).properties.link.anyOf.flatMap(({ properties }) =>
+    properties.effect.enum.flatMap((word) =>
+      properties.when.enum.flatMap((when) =>
+        properties.boost.enum.map((boost) => effect(word, when, boost)),
+      ),
+    ),
+  );
+}
+
+describe("the model", () => {
+  it("can only pick links that the game accepts", () => {
+    const pairs = [
+      [wall, bite],
+      [hex, wolves],
+      [wolves, bite],
+      [BASE_SKILLS.storm, BASE_SKILLS.nature],
+    ] as const;
+    for (const parts of pairs) {
+      const asked = { ...request, parts };
+      const links = linksOf(asked);
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        const read = proposal(link, [], { types: [...parts[0].types] });
+        try {
+          expect(buildFusion(read, asked).fused).toBe(1);
+        } catch (error) {
+          // It can still leave one of the two out, and is asked again.
+          expect(String(error)).toMatch(/got lost/);
+        }
+      }
+    }
+  });
+
+  it("reads both skills in the words it answers with, and the wish", () => {
+    const prompt = fusionPrompt({ ...request, wish: "bite back" });
+    expect(prompt).toContain("- Stone Wall (physical): shield_hero at_once");
+    expect(prompt).toContain("- Bite (nature): hurt_enemy at_once");
+    expect(prompt).toMatch(/The player wishes: "bite back"$/);
+    // The basic storm attack has a boost that the model has no word for.
+    const storm = fusionPrompt({ ...request, parts: [BASE_SKILLS.storm, hex] });
+    expect(storm).not.toContain("undefined");
+  });
+
+  it("is asked again when its answer only adds the skills up", async () => {
+    const answers = [proposal(shield, [effect("hurt_enemy")]), answer];
+    const failures: FailedAnswer<"fusion">[] = [];
+    const result = await fuseSkills(
+      request,
+      { fuse: async () => ({ answer: answers.shift() }) },
+      (failure) => failures.push(failure),
+    );
+    expect(result).toHaveProperty("skill.name", "The Biting Wall");
+    expect(failures).toHaveLength(1);
+  });
+
+  it("costs the player nothing when it is gone or keeps failing", async () => {
+    const gone = await fuseSkills(
+      request,
+      { fuse: () => Promise.reject(new Error("Failed to fetch")) },
+      () => {},
+    );
+    expect(gone).toHaveProperty(
+      "problem",
+      expect.stringContaining("Failed to fetch"),
+    );
+    let asked = 0;
+    const bad = async () => {
+      asked++;
+      return { answer: {} };
+    };
+    expect(await fuseSkills(request, { fuse: bad }, () => {})).toHaveProperty(
+      "problem",
+    );
+    expect(asked).toBe(3);
+  });
+});

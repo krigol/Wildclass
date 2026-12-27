@@ -120,6 +120,8 @@ export interface Skill {
   readonly wish?: string;
   /** Set if the AI designed it. */
   readonly byAi?: boolean;
+  /** Set if it was made from two others. At 2, one of them was a fusion already. */
+  readonly fused?: 1 | 2;
   /** Set once the player has trained it. effectsAt adds the extra strength. */
   readonly trained?: boolean;
   /** The strength at level 1. effectsAt gives the strength at other levels. */

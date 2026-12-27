@@ -45,11 +45,24 @@ it("lists what a level-up offered, not only what was taken", () => {
     { kind: "new", made: { skill: holy } },
   ];
   const offered = `Offered strengthen Embers (Fire, by AI), new ${holy.name} (Holy)`;
-  expect(levelUpLine(2, choices, embers)).toBe(
+  expect(levelUpLine(2, { choices, taken: embers })).toBe(
     `Level 2: took Embers. ${offered}`,
   );
-  expect(levelUpLine(6, choices, embers, frost)).toBe(
+  expect(levelUpLine(6, { choices, taken: embers, forgotten: frost })).toBe(
     `Level 6: took Embers, forgot ${frost.name}. ${offered}`,
   );
-  expect(levelUpLine(6, choices)).toBe(`Level 6: took nothing. ${offered}`);
+  expect(levelUpLine(6, { choices })).toBe(`Level 6: took nothing. ${offered}`);
+});
+
+it("names both skills of a fusion, because they are gone afterwards", () => {
+  const skill = { ...fire, name: "Steam", fused: 1 } as const;
+  const other = { ...fire, name: "Slush" };
+  const fusions = [skill, other].map((made) => ({
+    parts: [fire.name, frost.name],
+    skill: made,
+  }));
+  const both = `${fire.name} + ${frost.name}`;
+  const line = levelUpLine(8, { choices: [], taken: skill, fusions });
+  expect(line).toContain(`Level 8: fused ${both} into Steam.`);
+  expect(line).toContain(`Tried ${both}, got Slush (Fire, 1 energy)`);
 });

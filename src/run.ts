@@ -7,6 +7,7 @@ import { directionFor } from "./direction";
 import { enemyAt } from "./enemies";
 import { type EventChoice, type Result, shareOf } from "./events";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
+import { canJoin, type FusionRequest } from "./fusion";
 import type { Gear } from "./gear";
 import { pickIdea } from "./ideas";
 import { levelUpTypes, type Random, type TypeMix } from "./levelUp";
@@ -59,6 +60,8 @@ export interface Run {
   readonly path: Path;
   /** Every stop so far. The last one is where the hero is now. */
   readonly route: readonly Position[];
+  /** Set by the first fusion, because it leaves a skill place empty again. */
+  readonly fusing?: true;
 }
 
 export interface Choice {
@@ -301,20 +304,69 @@ export function levelUp(run: Run, skill?: Skill, replaced?: number): Run {
   if (skill && replaced !== undefined && !canReplace(run, replaced, skill)) {
     throw new RangeError(`Skill ${replaced} can't be replaced`);
   }
-  const level = hero.level + 1;
   const learned = (known: Skill) =>
     replaced === undefined
       ? [...hero.skills, known]
       : hero.skills.with(replaced, known);
-  return {
-    ...run,
-    hero: {
-      ...hero,
-      level,
-      health: hero.health + maxHealth({ ...hero, level }) - maxHealth(hero),
-      skills: skill ? learned(skill) : hero.skills,
-    },
-  };
+  return gainLevel(run, skill ? learned(skill) : hero.skills);
+}
+
+function gainLevel(run: Run, skills: readonly Skill[]): Run {
+  const { hero } = run;
+  const level = hero.level + 1;
+  const health = hero.health + maxHealth({ ...hero, level }) - maxHealth(hero);
+  return { ...run, hero: { ...hero, level, health, skills } };
+}
+
+/** The places of two skills of the hero. */
+export type Pair = readonly [number, number];
+
+/** What the model made of two skills. The player can still say no. */
+export interface Fusion {
+  readonly pair: Pair;
+  readonly skill: Skill;
+}
+
+/** Fusion begins once every skill place was taken, and then stays for the run. */
+export function hasFusion({ hero, fusing }: Run): boolean {
+  return fusing === true || hero.skills.length >= MAX_SKILLS;
+}
+
+function withoutPair({ hero }: Run, pair: Pair): Skill[] {
+  return hero.skills.filter((_, index) => !pair.includes(index));
+}
+
+/** The two skills, and what the hero knows beside them. */
+export function fusionRequest(
+  run: Run,
+  pair: Pair,
+  wish = "",
+): FusionRequest | undefined {
+  const [one, other] = pair.map((index) => run.hero.skills[index]);
+  if (!one || !other || one === other) return undefined;
+  const others = withoutPair(run, pair);
+  return { parts: [one, other], others, ...(wish ? { wish } : {}) };
+}
+
+/** Why the hero can't fuse these two, or nothing if they can. */
+export function fusionProblem(run: Run, pair: Pair): string | undefined {
+  const request = fusionRequest(run, pair);
+  if (!request) return "Pick two skills";
+  // A fused skill always has a cooldown, so it is never a basic attack.
+  if (!hasBasicAttack(request.others)) return "Only basic attack";
+  return canJoin(...request.parts) ? undefined : "Nothing in common";
+}
+
+/** Gains a level like a new skill does. The fused skill takes the place of the first. */
+export function fuse(run: Run, pair: Pair, skill: Skill): Run {
+  if (!hasFusion(run) || fusionProblem(run, pair)) {
+    throw new RangeError("These skills can't be fused");
+  }
+  const [first, second] = pair;
+  const skills = run.hero.skills
+    .with(first, skill)
+    .filter((_, index) => index !== second);
+  return { ...gainLevel(run, skills), fusing: true };
 }
 
 function isSameMix(one: TypeMix, other: TypeMix): boolean {

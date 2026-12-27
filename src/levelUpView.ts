@@ -68,11 +68,13 @@ function choiceCard(
   return paintedCard(card, skill.types, seed);
 }
 
-/** The skills that the AI offers. With every place taken, the player can also keep what they have. */
+/** The skills that the AI offers. Later in a run, the player can also keep what they have. */
 export function offersView(
   choices: readonly Choice[],
   level: number,
   onChoose: (skill: Skill) => void,
+  /** Whether a new skill has to replace another. */
+  isFull: boolean,
   onKeep?: () => void,
 ): HTMLElement[] {
   const cards = choices.map((choice, index) =>
@@ -86,7 +88,9 @@ export function offersView(
           create(
             "p",
             "",
-            `Or choose one of these. You already know ${MAX_SKILLS} skills, so a new one replaces another.`,
+            isFull
+              ? `Or choose one of these. You already know ${MAX_SKILLS} skills, so a new one replaces another.`
+              : "Or choose one of these. You have a free skill place.",
           ),
           button("Keep your skills", onKeep),
         ),
