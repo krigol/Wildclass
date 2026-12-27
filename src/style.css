@@ -639,15 +639,75 @@ body:has(.landing) {
 .steps li {
   margin: 0.5rem 0;
 }
-/* As high as the window, except for the top of the parchments below it. */
-.landing header {
-  min-height: calc(100vh - 11rem);
-  padding-top: 1.2rem;
+/* Fills the window. The button at its bottom leads to the rest of the page. */
+.first-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 1.2rem 0 4.6rem;
   box-sizing: border-box;
+}
+.landing header {
+  align-self: stretch;
+  margin-bottom: auto;
   color: #fff3d8;
   text-shadow:
     0 0 0.3rem #2b1a22,
     0 0.15rem 1rem #2b1a22;
+}
+.more {
+  position: relative;
+}
+.more:not(.sign) {
+  padding: 0.2rem 1rem;
+  background: none;
+  color: #fff3d8;
+  font-size: 1.5rem;
+  font-weight: 400;
+  text-shadow:
+    0 0 0.3rem #2b1a22,
+    0 0 0.6rem #2b1a22,
+    0 0.15rem 1rem #2b1a22;
+}
+/* With enough room, all of it fits in the first view. */
+@media (min-height: 55rem) and (min-width: 70rem) {
+  .landing.returning {
+    display: flex;
+    flex-direction: column;
+    /* Less the padding of the page. */
+    min-height: calc(100vh - 2rem);
+  }
+  .returning .first-view {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .returning .more {
+    display: none;
+  }
+}
+/* A golden arrow that points down. */
+.more::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 0.1rem);
+  left: calc(50% - 1.8rem);
+  width: 3.6rem;
+  height: 2.3rem;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 46' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12 36 32 60 12' stroke='%232b1a22' stroke-width='20'/%3E%3Cpath d='M12 12 36 32 60 12' stroke='%23e0a63c' stroke-width='12'/%3E%3Cpath d='M12 10 36 30 60 10' stroke='%23ffdc82' stroke-width='4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .more::after {
+    animation: nod 1.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes nod {
+  to {
+    transform: translateY(0.6rem);
+  }
 }
 .landing header h2 {
   margin: 0;
@@ -662,6 +722,7 @@ body:has(.landing) {
 }
 .landing .cards {
   align-items: stretch;
+  padding-top: 1rem;
   margin-bottom: 1rem;
 }
 .landing .cards :is(img, canvas) {
@@ -670,9 +731,6 @@ body:has(.landing) {
   height: 5.5rem;
   margin: 0 0 0.3rem 0.6rem;
   object-fit: contain;
-}
-.landing header:has(+ .start) {
-  min-height: calc(100vh - 15rem);
 }
 #log {
   min-height: 6rem;
