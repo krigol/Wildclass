@@ -1,3 +1,4 @@
+import { asPlank, asSign, onParchment } from "./art/painted";
 import { skillIcon } from "./art/skillIcon";
 import { button, create } from "./dom";
 import {
@@ -9,10 +10,14 @@ import {
   mixBonus,
   mixBonusType,
 } from "./fight";
-import { gearRow } from "./gearView";
+import { paintedGearRow } from "./gearView";
 import { describePlan, describeTroubles } from "./moveText";
+import { paintedCard } from "./paintedView";
 import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
+
+/** Which sheets of parchment they are. */
+const PAPERS = { hero: 60_000, enemy: 61_000, skills: 62_000 };
 
 interface FightActions {
   readonly onUse: (index: number) => void;
@@ -40,7 +45,7 @@ function enemyPanel(fight: Fight): HTMLElement {
   const enemy: Enemy = fight.enemy;
   return create(
     "section",
-    "panel enemy",
+    "enemy",
     create("h2", "", enemy.kind.name),
     healthBar(enemy.kind.name, enemy.health, enemy.kind.health),
     create("p", "plan", describePlan(fight)),
@@ -63,7 +68,7 @@ function enemyPanel(fight: Fight): HTMLElement {
 function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
   return create(
     "section",
-    "panel hero",
+    "hero",
     create(
       "div",
       "hero-title",
@@ -96,7 +101,7 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
           ),
         ]),
       ),
-      ...gearRow(fight.gear, fight.level),
+      ...paintedGearRow(fight.gear, fight.level),
     ),
   );
 }
@@ -133,6 +138,7 @@ function skillSlot(
     create("p", "use", label),
     ...(usable ? [create("p", "tap-hint", "Tap again to use")] : []),
   );
+  paintedCard(card, skill.types, PAPERS.skills + index * 700);
   card.id = `skill-card-${index}`;
 
   const icon = create(
@@ -178,26 +184,34 @@ function skillSlot(
   return slot;
 }
 
-/** The scene is between the numbers and the skills, so a card never hides numbers. */
+/** The scene fills the window. The numbers are at its top, and the skills at its bottom. */
 export function fightView(
   fight: Fight,
   scene: HTMLElement,
   experience: HTMLElement,
   { onUse, onEndTurn }: FightActions,
-): HTMLElement[] {
+): HTMLElement {
   const slots = fight.skills.map((skill, index) =>
     skillSlot(fight, index, skill, () => onUse(index)),
   );
   const end = button("End turn", onEndTurn);
   end.dataset.key = "end-turn";
-  return [
-    create("div", "sides", heroPanel(fight, experience), enemyPanel(fight)),
+  asSign(end);
+  return create(
+    "div",
+    "painted fighting",
     scene,
     create(
       "div",
-      "skill-bar",
-      create("div", "slots", ...slots),
-      create("div", "turn", end, create("span", "", `Turn ${fight.turn}`)),
+      "sides",
+      onParchment(heroPanel(fight, experience), PAPERS.hero),
+      onParchment(enemyPanel(fight), PAPERS.enemy),
     ),
-  ];
+    create(
+      "div",
+      "skill-bar",
+      asPlank(create("div", "slots", ...slots)),
+      create("div", "turn", create("span", "", `Turn ${fight.turn}`), end),
+    ),
+  );
 }

@@ -1,0 +1,201 @@
+/* A fight. The scene fills the window, with the numbers on top and the skills below. */
+main:has(.fighting) {
+  display: grid;
+  grid-template: "problem" auto "fight" 1fr / minmax(0, 1fr);
+  min-height: 100vh;
+}
+main:has(.fighting) #save-problem {
+  grid-area: problem;
+}
+main:has(.fighting) #screen {
+  display: grid;
+  grid-area: fight;
+}
+.fighting {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0.5em 0.8em 0.3em;
+  box-sizing: border-box;
+}
+.painted.fighting,
+main:has(.fighting) #log {
+  /* Smaller than on other screens in a low window, so that the slime stays in sight. */
+  font-size: clamp(0.85rem, min(1vw, 1.85vh), 1.7rem);
+}
+.fighting .sides {
+  /* The log is between them. */
+  grid-template-columns: 35% 35%;
+  justify-content: space-between;
+  align-items: start;
+}
+.fighting .sides .parchment {
+  padding: 1.3em 1.9em 1.8em;
+}
+.fighting .sides h2 {
+  font-size: 1.6em;
+}
+.fighting .sides p {
+  margin: 0.15em 0;
+}
+.fighting .experience {
+  font-size: 0.95em;
+}
+.fighting .health {
+  position: relative;
+  margin: 0.2em 0 0.3em;
+  color: #fff3d8;
+  line-height: 1.6;
+  text-align: center;
+  text-shadow:
+    0 0 0.2em #2b1a22,
+    0 0 0.4em #2b1a22;
+}
+.fighting progress {
+  --light: #a4e86f;
+  --full: #4c9f3f;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  height: 100%;
+  border: 0.15em solid #2b1a22;
+  border-radius: 0.6em;
+  overflow: hidden;
+  appearance: none;
+  background: #6d3b2a;
+}
+.fighting .enemy progress {
+  --light: #ff8d6b;
+  --full: #b3302c;
+}
+.fighting progress::-webkit-progress-bar {
+  background: #6d3b2a;
+}
+.fighting progress::-webkit-progress-value {
+  background: linear-gradient(var(--light) 25%, var(--full) 60%);
+}
+.fighting progress::-moz-progress-bar {
+  background: linear-gradient(var(--light) 25%, var(--full) 60%);
+}
+.fighting .health,
+.fighting .sides .parchment {
+  isolation: isolate;
+}
+.fighting .gear-piece .gear-icon {
+  width: 2.2em;
+  height: 2.2em;
+}
+.fighting .hero-state > .gear-row {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+.fighting .hero-state > div:first-child {
+  flex: 1 0 9em;
+}
+.fighting .skill-bar {
+  /* Without room beside the skills, the button goes above them. */
+  flex-wrap: wrap-reverse;
+  align-items: end;
+  margin: 0;
+}
+.fighting .slots {
+  box-sizing: border-box;
+  gap: 0.5em;
+  padding: 1.4em 1.7em 1.5em;
+  color: #fff3d8;
+}
+.fighting .slot {
+  width: 6em;
+}
+.fighting .slot .name {
+  font-size: 0.95em;
+  line-height: 1.05;
+  text-shadow: 0 0 0.3em #2b1a22;
+}
+.fighting .icon {
+  width: 4.8em;
+  height: 4.8em;
+  font-size: 1em;
+}
+.fighting .icon span {
+  font-family: Fondamento, serif;
+}
+.fighting .slot .skill {
+  width: 21em;
+  color: #3a1c14;
+  text-shadow: none;
+  /* The parchment has a shadow of its own shape. */
+  box-shadow: none;
+}
+.fighting .skill .use {
+  color: #8f1f1c;
+}
+.fighting .turn {
+  flex-direction: column;
+  gap: 0;
+  margin-left: auto;
+  color: #fff3d8;
+  font-size: 1.2em;
+  text-shadow:
+    0 0 0.3em #2b1a22,
+    0 0 0.6em #2b1a22;
+}
+/* Between the two parchments. */
+main:has(.fighting) #log {
+  grid-area: fight;
+  place-self: start center;
+  z-index: 1;
+  width: 27%;
+  max-width: none;
+  max-height: 11em;
+  margin: 0.8em 0 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+/* The card of any core opens at the right end of the row, so that it stays in the window. */
+.fighting .hero-state {
+  position: relative;
+}
+.fighting .gear-slot {
+  position: static;
+}
+.fighting .gear-slot > .gear {
+  right: 0;
+  left: auto;
+}
+.fighting .sides .hero {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 60rem) {
+  /* The card of any skill starts at the left, so that it stays in the window. */
+  .fighting .slot {
+    position: static;
+  }
+}
+@media (max-width: 40rem) {
+  main:has(.fighting) {
+    grid-template: "problem" auto "fight" 1fr "log" auto / minmax(0, 1fr);
+  }
+  main:has(.fighting) #log {
+    grid-area: log;
+    width: auto;
+    margin: 0.5em;
+  }
+  .fighting .sides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3em;
+  }
+  .fighting .slots {
+    width: 100%;
+  }
+  .fighting .slot {
+    width: auto;
+  }
+  .fighting .slot .skill {
+    width: 100%;
+  }
+}
