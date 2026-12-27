@@ -70,7 +70,7 @@ function steps(): HTMLElement[] {
     create(
       "p",
       "",
-      "The AI runs on your own computer, so it's free and needs no account. You set it up once, and there is no game without it. It needs about 4 GB of disk space, and works best with a graphics card with 8 GB of memory.",
+      "The AI runs on your own computer, so it's free and needs no account. You set it up once, and there is no game without it. It needs about 4 GB of disk space. A graphics card with 8 GB of its own memory is fastest, but less works too, and you just wait a bit longer for each new skill.",
     ),
     create(
       "ol",
