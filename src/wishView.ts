@@ -52,7 +52,7 @@ export function wishPanel(
       create("section", "choice", skillCard(skill, level, choose)),
     );
   };
-  const showLeft = () => {
+  const showLeft = (note = "") => {
     form.hidden = !canWish;
     if (!canWish) {
       status.textContent =
@@ -61,10 +61,11 @@ export function wishPanel(
     }
     submit.disabled = left <= 0;
     field.disabled = left <= 0;
-    status.textContent =
+    const next =
       left > 0
         ? `Take it, or word it differently. Tries left: ${left}.`
         : "That was your last try. Take one of these, or one of the offers.";
+    status.textContent = note ? `${note} ${next}` : next;
   };
   if (earlier.length > 0) {
     earlier.forEach(addCard);
@@ -78,7 +79,7 @@ export function wishPanel(
     }
     left--;
     addCard(result.skill);
-    showLeft();
+    showLeft(result.note);
   };
 
   form.addEventListener("submit", (event) => {

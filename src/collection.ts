@@ -1,6 +1,6 @@
 import { describeCooldown, describeSkill } from "./describe";
 import { isCount, isSkill } from "./savedRun";
-import { isRecord, type Skill } from "./skill";
+import { isBasic, isRecord, type Skill } from "./skill";
 
 /** The skills saved from earlier runs. It outlives every run. */
 export interface Collection {
@@ -24,9 +24,9 @@ function isSame(one: Skill, other: Skill): boolean {
   return JSON.stringify(untrained(one)) === JSON.stringify(untrained(other));
 }
 
-/** Basic attacks have no cooldown. Everyone can start with those anyway. */
+/** Everyone can start with the basic attacks anyway. */
 export function canKeep({ skills }: Collection, skill: Skill): boolean {
-  return skill.cooldown > 0 && !skills.some((known) => isSame(known, skill));
+  return !isBasic(skill) && !skills.some((known) => isSame(known, skill));
 }
 
 export function isFull({ places, skills }: Collection): boolean {

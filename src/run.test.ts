@@ -222,8 +222,10 @@ describe("levelling up", () => {
     expect(levelUp(full, iceSpike, 2).hero.skills).toEqual(
       skills.with(2, iceSpike),
     );
-    // Strike is the only skill that is always ready.
+    // Strike is the only basic attack.
     expect(canReplace(full, 0, slow)).toBe(false);
+    const wished: Skill = { ...holy, name: "Quick Vow", wish: "a quick vow" };
+    expect(canReplace(full, 0, wished)).toBe(false);
     expect(canReplace(full, 0, iceSpike)).toBe(true);
     expect(() => levelUp(full, slow, 0)).toThrow(RangeError);
     // The new skill can also be left behind.

@@ -34,6 +34,8 @@ const effect = (word: string, more: object = {}) => ({
 const proposal = (effects: object[], more: object = {}) => ({
   plan: "Wolves leave the ice.",
   types: ["frost", "nature"],
+  asked_cost: "not_mentioned",
+  asked_cooldown: "not_mentioned",
   cost: 2,
   drawback: "none",
   effects,
@@ -43,7 +45,7 @@ const proposal = (effects: object[], more: object = {}) => ({
   ...more,
 });
 const build = (effects: object[], more?: object) =>
-  buildWish(proposal(effects, more), request);
+  buildWish(proposal(effects, more), request).skill;
 
 /** A fight against an enemy that hits for 5 and has plenty of health. */
 function fightWith(...skills: Skill[]): Fight {
@@ -92,7 +94,7 @@ describe("buildWish", () => {
     expect(types(build(wolves))).toEqual(["freeze", "summon"]);
     const freezing = { ...request, skills: [build([effect("freeze_enemy")])] };
     const answer = proposal(wolves, { name: "Second Pack" });
-    expect(types(buildWish(answer, freezing))).toEqual(["summon"]);
+    expect(types(buildWish(answer, freezing).skill)).toEqual(["summon"]);
   });
 
   it("makes room for the setup by dropping the least important effect", () => {
@@ -172,7 +174,7 @@ describe("buildWish", () => {
       ...request,
       skills: [build([effect("freeze_enemy")], { name: "Deep Ice" })],
     };
-    expect(buildWish(answer, freezing).effects).toMatchObject([
+    expect(buildWish(answer, freezing).skill.effects).toMatchObject([
       { type: "damage", boost: "frozen" },
     ]);
     const late = build([
@@ -223,7 +225,7 @@ describe("buildWish", () => {
             const skill = build([effect(type, { when, boost, lasts })]);
             const { cost, drawback, effects } = skill;
             expect(powerOf(effects)).toBeLessThanOrEqual(
-              budgetFor(cost, drawback) + 0.001,
+              budgetFor(cost, drawback, skill.cooldown) + 0.001,
             );
             expect(describeSkill(skill, 1)[0]).not.toContain("undefined");
           }
@@ -248,6 +250,11 @@ describe("buildWish", () => {
         drawback: pickFrom(["none", ...DRAWBACKS], seed),
         shape: pickFrom(SHAPES, seed),
         cost: 1 + (seed % 3),
+        asked_cost: pickFrom(WISH_SCHEMA.properties.asked_cost.enum, seed),
+        asked_cooldown: pickFrom(
+          WISH_SCHEMA.properties.asked_cooldown.enum,
+          seed * 5,
+        ),
       });
       let fight = fightWith(skill, BASE_SKILLS.frost, BASE_SKILLS.fire);
       for (let turn = 0; turn < 8 && fight.outcome === "fighting"; turn++) {
@@ -265,6 +272,95 @@ describe("buildWish", () => {
         if (fight.outcome === "fighting") fight = endTurn(fight);
         expect(Number.isFinite(fight.health)).toBe(true);
         expect(Number.isFinite(fight.enemy.health)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("a cost or a cooldown that the wish asks for", () => {
+  const costs = WISH_SCHEMA.properties.asked_cost.enum;
+  const cooldowns = WISH_SCHEMA.properties.asked_cooldown.enum;
+  const ask = (effects: object[], more: object) =>
+    buildWish(proposal(effects, more), request);
+
+  it("is kept for every effect that can be as weak as needed", () => {
+    for (const word of ["hurt_enemy", "burn_enemy", "heal_hero"]) {
+      for (const [cost, asked_cost] of costs.entries()) {
+        for (const [index, asked_cooldown] of cooldowns.entries()) {
+          if (cost === 0 || index === 0) continue;
+          const more = { asked_cost, asked_cooldown, cost: 2 };
+          const { skill, note } = ask([effect(word)], more);
+          expect(skill).toMatchObject({ cost, cooldown: index - 1 });
+          expect(skill.drawback).toBeUndefined();
+          expect(note).toBe("");
+        }
+      }
+    }
+  });
+
+  it("makes the skill weaker or stronger instead", () => {
+    const damage = (asked_cost: string, asked_cooldown: string) =>
+      ask([effect("hurt_enemy")], { asked_cost, asked_cooldown }).skill
+        .effects[0]?.amount ?? 0;
+    expect(damage("1_energy", "1_turn")).toBeLessThan(
+      damage("3_energy", "1_turn"),
+    );
+    expect(damage("2_energy", "no_cooldown")).toBeLessThan(
+      damage("2_energy", "1_turn"),
+    );
+    expect(damage("2_energy", "1_turn")).toBeLessThan(
+      damage("2_energy", "5_turns"),
+    );
+  });
+
+  it("gives a cheap skill a longer cooldown if it needs more power", () => {
+    const { skill, note } = ask(
+      [
+        effect("freeze_enemy"),
+        effect("summon_ally", { when: "when_ice_breaks", weight: 3 }),
+      ],
+      { asked_cost: "1_energy" },
+    );
+    expect(skill.effects).toHaveLength(2);
+    expect(skill.cost).toBe(1);
+    expect(skill.cooldown).toBeGreaterThan(1);
+    expect(note).toBe("");
+  });
+
+  it("raises only the cost if only the cooldown was asked for", () => {
+    const { skill } = ask([effect("freeze_enemy", { when: "every_turn" })], {
+      asked_cooldown: "1_turn",
+      cost: 1,
+    });
+    expect(skill).toMatchObject({ cost: 2, cooldown: 1 });
+    expect(skill.drawback).toBeUndefined();
+  });
+
+  it("tells the player when it is impossible", () => {
+    const freeze = ask([effect("freeze_enemy")], {
+      asked_cooldown: "no_cooldown",
+    });
+    expect(freeze.skill.cooldown).toBe(1);
+    expect(freeze.note).toContain("cooldown");
+    const ice = ask([effect("freeze_enemy", { when: "every_turn" })], {
+      asked_cost: "1_energy",
+      asked_cooldown: "1_turn",
+    });
+    expect(ice.note).not.toBe("");
+  });
+
+  it("never lets a skill without a cooldown lock the enemy or grow", () => {
+    const risky = ["freeze", "curse", "energy", "echo", "refresh", "stoke"];
+    for (const word of EFFECT_WORDS) {
+      for (const boost of BOOST_WORDS) {
+        const { skill } = ask([effect(word, { boost })], {
+          asked_cooldown: "no_cooldown",
+        });
+        if (skill.cooldown > 0) continue;
+        for (const { type, boost: kept } of skill.effects) {
+          expect(risky).not.toContain(type);
+          expect(kept).not.toBe("ramp");
+        }
       }
     }
   });

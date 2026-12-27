@@ -2,6 +2,7 @@ import {
   balance,
   budgetFor,
   cooldownFor,
+  MAX_COOLDOWN,
   type WeightedEffect,
 } from "./balance";
 import { GUARD } from "./baseSkills";
@@ -131,6 +132,27 @@ export const BOOST_WORDS = {
   extra_healing_becomes_shield: ["overflow", "only for heal_hero"],
 } as const satisfies Words<Boost | "none">;
 
+/**
+ * What the player says about the energy cost and the cooldown. Unlike the rest of the
+ * answer, these are fixed, and the strength is balanced around them.
+ */
+const COST_WORDS = {
+  not_mentioned: [0, "the wish says nothing about energy or cost"],
+  "1_energy": [1, "low cost, cheap"],
+  "2_energy": [2, "medium cost"],
+  "3_energy": [3, "high cost, expensive"],
+} as const;
+
+const COOLDOWN_WORDS = {
+  not_mentioned: [undefined, "the wish says nothing about how often it works"],
+  no_cooldown: [0, "again and again, several times a turn"],
+  "1_turn": [1, "low or short cooldown"],
+  "2_turns": [2, "medium cooldown"],
+  "3_turns": [3, ""],
+  "4_turns": [4, "high or long cooldown"],
+  "5_turns": [MAX_COOLDOWN, "the longest cooldown"],
+} as const;
+
 /** The order matters: the model plans first, and names the skill last. */
 export const WISH_SCHEMA = {
   type: "object",
@@ -142,6 +164,8 @@ export const WISH_SCHEMA = {
       maxItems: MAX_TYPES,
       items: { enum: SPELL_CLASSES },
     },
+    asked_cost: { enum: Object.keys(COST_WORDS) },
+    asked_cooldown: { enum: Object.keys(COOLDOWN_WORDS) },
     cost: { type: "integer", minimum: 1, maximum: MAX_COST },
     drawback: { enum: ["none", ...DRAWBACKS] },
     effects: {
@@ -167,6 +191,8 @@ export const WISH_SCHEMA = {
   required: [
     "plan",
     "types",
+    "asked_cost",
+    "asked_cooldown",
     "cost",
     "drawback",
     "effects",
@@ -192,7 +218,7 @@ const DRAWBACK_MEANINGS: Readonly<Record<Drawback, string>> = {
 
 export function meanings(
   title: string,
-  words: Readonly<Record<string, Word<string> | string>>,
+  words: Readonly<Record<string, readonly [unknown, string] | string>>,
 ): string[] {
   const lines = Object.entries(words).map(([word, about]) => {
     const meaning = typeof about === "string" ? about : about[1];
@@ -215,11 +241,23 @@ function example(
   types: readonly SpellClass[],
   effects: readonly ExampleEffect[],
   [shape, name, flavour]: readonly [Shape, string, string],
-  { cost = 2, drawback = "none" }: { cost?: number; drawback?: string } = {},
+  {
+    askedCost = "not_mentioned",
+    askedCooldown = "not_mentioned",
+    cost = 2,
+    drawback = "none",
+  }: {
+    askedCost?: keyof typeof COST_WORDS;
+    askedCooldown?: keyof typeof COOLDOWN_WORDS;
+    cost?: number;
+    drawback?: string;
+  } = {},
 ): string[] {
   const answer = {
     plan,
     types,
+    asked_cost: askedCost,
+    asked_cooldown: askedCooldown,
     cost,
     drawback,
     effects: effects.map(({ when, effect, boost = "none", lasts }) => ({
@@ -303,6 +341,22 @@ const WISH_EXAMPLES = [
     [{ when: "every_turn", effect: "give_energy" }],
     ["burst", "Stolen Minutes", "Brass hands spin backwards in blue sparks."],
   ),
+  ...example(
+    "a cheap ember I can throw again and again",
+    "Burn the enemy.",
+    ["fire"],
+    [{ when: "at_once", effect: "burn_enemy" }],
+    ["bolt", "Restless Ember", "A red spark hops from palm to palm."],
+    { askedCost: "1_energy", askedCooldown: "no_cooldown", cost: 1 },
+  ),
+  ...example(
+    "call a bear, long cooldown is fine",
+    "Summon a bear.",
+    ["nature"],
+    [{ when: "at_once", effect: "summon_ally" }],
+    ["summon", "Old Cave Waker", "A huge shape yawns behind the pines."],
+    { askedCooldown: "4_turns" },
+  ),
 ];
 
 /** What works for the hero in every fight, so new things can build on it. */
@@ -338,12 +392,17 @@ export function wishPrompt({
     "",
     ...meanings("boost:", BOOST_WORDS),
     "",
+    ...meanings("asked_cost:", COST_WORDS),
+    "",
+    ...meanings("asked_cooldown:", COOLDOWN_WORDS),
+    "",
     ...meanings("drawback, or none:", DRAWBACK_MEANINGS),
     "",
     "Answer with JSON:",
     "- plan: first say in one short sentence what happens and when, using the words above. Every effect must come from the plan.",
     "- types: the types that fit the wish, the most important one first.",
-    "- cost: 1 for a small skill, 2 for a medium one, 3 for a huge one.",
+    "- asked_cost and asked_cooldown: only what the player's own words say about them. A strong or weak effect says nothing about them.",
+    "- cost: as asked. If not_mentioned, 1 for a small skill, 2 for a medium one, 3 for a huge one.",
     "- drawback: none, unless the wish asks for a price, a sacrifice or a one-time skill.",
     "- effects: as few as the wish needs. lasts is whole_fight only if the wish is about the whole fight or forever. weight is 1 to 3 for its importance.",
     "- shape: how it looks: bolt, beam, burst, rain, slash, shield or summon. summon is only for creatures.",
@@ -606,8 +665,83 @@ function withoutLeast(
   return least ? without(least) : [];
 }
 
+/** What the player asked for, which the balance has to respect. */
+interface Asked {
+  readonly cost?: number;
+  readonly cooldown?: number;
+}
+
+/** Used several times a turn, these would lock the enemy or grow without end. */
+const NEEDS_COOLDOWN: ReadonlySet<EffectType> = new Set([
+  "freeze",
+  "curse",
+  "energy",
+  "echo",
+  "refresh",
+  "stoke",
+  "momentum",
+]);
+
+function shortestCooldown(effects: readonly EffectPlan[]): number {
+  return effects.some(
+    ({ type, boost }) => NEEDS_COOLDOWN.has(type) || boost === "ramp",
+  )
+    ? 1
+    : 0;
+}
+
+interface Deal {
+  readonly cost: number;
+  readonly cooldown: number;
+  readonly drawback: Drawback | undefined;
+}
+
+/**
+ * What a skill could cost, the best for the player first. What was asked for never
+ * changes. Without a cooldown to respect, a skill that is too big for the cost that
+ * was asked for waits longer, and works only once per fight if that isn't enough.
+ */
+function dealsFor(
+  effects: readonly WeightedEffect[],
+  cost: number,
+  drawback: Drawback | undefined,
+  asked: Asked,
+): Deal[] {
+  const costs = [];
+  for (let energy = cost; energy <= (asked.cost ?? MAX_COST); energy++) {
+    costs.push(energy);
+  }
+  if (asked.cooldown !== undefined) {
+    const cooldown = Math.max(asked.cooldown, shortestCooldown(effects));
+    return costs.map((energy) => ({ cost: energy, cooldown, drawback }));
+  }
+  const deals = costs.map(
+    (energy): Deal => ({
+      cost: energy,
+      cooldown: cooldownFor(energy),
+      drawback,
+    }),
+  );
+  if (asked.cost !== undefined && drawback !== "once") {
+    for (let turns = cooldownFor(cost) + 1; turns <= MAX_COOLDOWN; turns++) {
+      deals.push({ cost, cooldown: turns, drawback });
+    }
+  }
+  // A skill that works once could never grow with each use.
+  if (effects.some(({ boost }) => boost === "ramp")) return deals;
+  const once = costs.map(
+    (energy): Deal => ({
+      cost: energy,
+      cooldown: cooldownFor(energy),
+      drawback: "once",
+    }),
+  );
+  return [...deals, ...once];
+}
+
 interface Priced {
   readonly cost: number;
+  readonly cooldown: number;
   readonly drawback: Drawback | undefined;
   readonly effects: readonly Effect[];
 }
@@ -616,38 +750,93 @@ interface Priced {
  * Finds the price of the wish, with everything it relies on. If it is too big for
  * its cost, it gets a higher cost, then works only once per fight, then lasts a few
  * turns instead of the whole fight, and only then loses its least important effect.
- * The player should get what they asked for, and pay for it.
+ * The player should get what they asked for, and pay for it. If they asked for a cost
+ * or a cooldown, the rest has to fit it.
  */
 function price(
   wanted: readonly WeightedEffect[],
   cost: number,
   drawback: Drawback | undefined,
+  asked: Asked,
   skills: readonly Skill[],
 ): Priced {
   if (wanted.length === 0) throw new InvalidSkillError("The wish is too big");
   const complete = withSetup(wanted, skills);
   if (complete.length > MAX_EFFECTS) {
-    return price(withoutLeast(wanted, skills), cost, drawback, skills);
+    return price(withoutLeast(wanted, skills), cost, drawback, asked, skills);
   }
-  // A skill that works once could never grow with each use.
-  const grows = wanted.some(({ boost }) => boost === "ramp");
-  const bargains = new Set(grows ? [drawback] : [drawback, "once" as const]);
-  for (const bargain of bargains) {
-    for (let energy = cost; energy <= MAX_COST; energy++) {
-      const budget = budgetFor(energy, bargain);
-      try {
-        const effects = balance(complete, budget, false);
-        return { cost: energy, drawback: bargain, effects };
-      } catch (error) {
-        if (!(error instanceof InvalidSkillError)) throw error;
-      }
+  for (const deal of dealsFor(complete, cost, drawback, asked)) {
+    const budget = budgetFor(deal.cost, deal.drawback, deal.cooldown);
+    try {
+      return { ...deal, effects: balance(complete, budget, false) };
+    } catch (error) {
+      if (!(error instanceof InvalidSkillError)) throw error;
     }
   }
   if (wanted.some(({ lasts }) => lasts)) {
     const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
-    return price(shorter, cost, drawback, skills);
+    return price(shorter, cost, drawback, asked, skills);
   }
-  return price(withoutLeast(wanted, skills), cost, drawback, skills);
+  return price(withoutLeast(wanted, skills), cost, drawback, asked, skills);
+}
+
+/** Gives up what was asked for only if not even one effect of the wish fits it. */
+function priceAsked(
+  wanted: readonly WeightedEffect[],
+  cost: number,
+  drawback: Drawback | undefined,
+  asked: Asked,
+  skills: readonly Skill[],
+): Priced {
+  const { cooldown: _, ...costOnly } = asked;
+  for (const kept of [asked, costOnly]) {
+    try {
+      return price(wanted, kept.cost ?? cost, drawback, kept, skills);
+    } catch (error) {
+      if (!(error instanceof InvalidSkillError)) throw error;
+    }
+  }
+  return price(wanted, asked.cost ?? cost, drawback, {}, skills);
+}
+
+function readAsked(
+  proposal: Record<string, unknown>,
+  drawback: Drawback | undefined,
+): Asked {
+  const costWord = pick(
+    proposal.asked_cost,
+    Object.keys(COST_WORDS) as (keyof typeof COST_WORDS)[],
+    "asked cost",
+  );
+  const cooldownWord = pick(
+    proposal.asked_cooldown,
+    Object.keys(COOLDOWN_WORDS) as (keyof typeof COOLDOWN_WORDS)[],
+    "asked cooldown",
+  );
+  const [cost] = COST_WORDS[costWord];
+  const [cooldown] = COOLDOWN_WORDS[cooldownWord];
+  return {
+    ...(cost ? { cost } : {}),
+    // A skill that works once has no cooldown to speak of.
+    ...(cooldown !== undefined && drawback !== "once" ? { cooldown } : {}),
+  };
+}
+
+/** Says where the skill differs from the cost or the cooldown that was asked for. */
+function noteOn(asked: Asked, { cost, cooldown, drawback }: Priced): string {
+  const notes: string[] = [];
+  if (asked.cost !== undefined && asked.cost !== cost) {
+    notes.push(
+      `This is too strong for ${asked.cost} energy, so it costs ${cost}.`,
+    );
+  }
+  if (
+    asked.cooldown !== undefined &&
+    (asked.cooldown !== cooldown || drawback === "once")
+  ) {
+    notes.push("This is too strong for the cooldown you asked for.");
+  }
+  return notes.join(" ");
 }
 
 /** A skill that works once per fight can't get stronger with each use. */
@@ -659,25 +848,34 @@ function withoutGrowth(effects: readonly WeightedEffect[]): WeightedEffect[] {
   });
 }
 
+export interface BuiltWish {
+  readonly skill: Skill;
+  /** What the player should know about it, or nothing. */
+  readonly note: string;
+}
+
 /** Turns the model's reading of a wish into a balanced skill. */
 export function buildWish(
   proposal: unknown,
   { wish, skills }: WishRequest,
-): Skill {
+): BuiltWish {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
   }
-  const asked =
+  const bargain =
     proposal.drawback === "none"
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
   const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
-  const { cost, drawback, effects } = price(
-    asked === "once" ? withoutGrowth(read) : read,
+  const asked = readAsked(proposal, bargain);
+  const priced = priceAsked(
+    bargain === "once" ? withoutGrowth(read) : read,
     wholeNumber(proposal.cost, MAX_COST, "Cost"),
+    bargain,
     asked,
     skills,
   );
+  const { cost, cooldown, drawback, effects } = priced;
   const name = text(proposal.name, MAX_NAME_LENGTH, "Name");
   const taken = [...skills, GUARD].map((skill) => skill.name.toLowerCase());
   if (taken.includes(name.toLowerCase())) {
@@ -687,19 +885,20 @@ export function buildWish(
   const summons = effects.some(({ type }) => type === "summon");
   const shape = pick(proposal.shape, SHAPES, "shape");
   const otherShape = shape === "summon" ? "burst" : shape;
-  return {
+  const skill: Skill = {
     name,
     // A sentence that promises too much would confuse, and the wish is on the card.
     flavour: isHonest(flavour, effects) ? flavour : "Your words took shape.",
     types: readTypes(proposal.types, effects),
     shape: summons ? "summon" : otherShape,
     cost,
-    cooldown: cooldownFor(cost),
+    cooldown,
     ...(drawback ? { drawback } : {}),
     wish,
     byAi: true,
     effects,
   };
+  return { skill, note: noteOn(asked, priced) };
 }
 
 /** The only way a wish reaches an AI model. */
@@ -707,8 +906,7 @@ export interface WishModel {
   grant(request: WishRequest): Promise<Proposal>;
 }
 
-export interface GrantedWish {
-  readonly skill: Skill;
+export interface GrantedWish extends BuiltWish {
   /** How the model understood the wish. It is only the model's own words. */
   readonly plan: string;
   readonly timing: SkillTiming;
@@ -734,10 +932,10 @@ export async function grantWish(
     const proposal = await model.grant(request);
     work = proposal.work;
     const { answer } = proposal;
-    const skill = buildWish(answer, request);
+    const built = buildWish(answer, request);
     const plan =
       isRecord(answer) && typeof answer.plan === "string" ? answer.plan : "";
-    return { skill, plan: plan.trim(), timing: timing() };
+    return { ...built, plan: plan.trim(), timing: timing() };
   } catch (error) {
     return {
       problem: error instanceof Error ? error.message : String(error),
