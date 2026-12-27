@@ -252,8 +252,11 @@ main:has(.fighting) #log {
   z-index: 1;
 }
 
-@media (max-width: 66rem) {
+@media (max-width: 63.9rem) {
   /* The card of any skill starts at the left, so that it stays in the window. */
+  .fighting .slots {
+    position: relative;
+  }
   .fighting .slot {
     position: static;
   }
