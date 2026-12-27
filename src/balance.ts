@@ -119,7 +119,7 @@ const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
   once: 1.8,
 };
 /** An effect worth less than this many points only clutters the skill. */
-const SMALLEST_EFFECT = 3;
+export const SMALLEST_EFFECT = 3;
 const DRAWBACK_HEALTH_PER_ENERGY = 4;
 /** Lower, because a base skill can be used several times a turn. */
 const BASE_DRAWBACK_HEALTH = 2;
@@ -224,6 +224,11 @@ export function priceOf({ type, when, boost, lasts }: EffectPlan): number {
     (lasts ? FIGHT_PRICE : 1) *
     (boost ? BOOST_PRICES[boost] : 1)
   );
+}
+
+/** The most units of an effect that one skill may have. */
+export function maxOf({ type }: EffectPlan): number {
+  return PRICES[type].max;
 }
 
 export function powerOf(effects: readonly Effect[]): number {

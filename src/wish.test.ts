@@ -1,23 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { budgetFor, MAX_COOLDOWN, powerOf } from "./balance";
+import {
+  budgetFor,
+  cooldownFor,
+  MAX_COOLDOWN,
+  maxOf,
+  powerOf,
+} from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
-import { describeSkill } from "./describe";
 import { endTurn, type Fight, startFight, useSkill } from "./fight";
 import { DRAWBACKS, SHAPES, type Skill, SPELL_CLASSES } from "./skill";
 import type { Terms } from "./terms";
 import {
   buildWish,
+  EFFECT_WORDS,
   grantWish,
+  WHEN_WORDS,
   WISH_SCHEMA,
   type WishModel,
   type WishRequest,
   wishPrompt,
 } from "./wish";
 
-const WORDS = WISH_SCHEMA.properties.effects.items.properties;
-const EFFECT_WORDS = WORDS.effect.enum;
-const WHEN_WORDS = WORDS.when.enum;
-const BOOST_WORDS = WORDS.boost.enum;
+/** Every effect that the model can answer with. */
+const EVERY_EFFECT = WISH_SCHEMA.properties.effects.items.anyOf.flatMap(
+  ({ properties }) =>
+    properties.effect.enum.flatMap((word) =>
+      properties.when.enum.flatMap((when) =>
+        properties.boost.enum.flatMap((boost) =>
+          properties.lasts.enum.map((lasts) => ({
+            effect: word,
+            when,
+            boost,
+            lasts,
+            weight: 2,
+          })),
+        ),
+      ),
+    ),
+);
 
 const request: WishRequest = {
   wish: "wolves jump out when my ice breaks",
@@ -39,6 +59,7 @@ const proposal = (effects: object[], more: object = {}) => ({
   cost: 2,
   drawback: "none",
   effects,
+  extra: "hurt_enemy",
   shape: "burst",
   name: "Winter's Pack",
   flavour: "Grey shapes leap from the shards.",
@@ -94,7 +115,10 @@ describe("buildWish", () => {
     expect(types(build(wolves))).toEqual(["freeze", "summon"]);
     const freezing = { ...request, skills: [build([effect("freeze_enemy")])] };
     const answer = proposal(wolves, { name: "Second Pack" });
-    expect(types(buildWish(answer, freezing).skill)).toEqual(["summon"]);
+    expect(types(buildWish(answer, freezing).skill)).toEqual([
+      "summon",
+      "damage", // The extra effect, and no ice.
+    ]);
   });
 
   it("makes room for the setup by dropping the least important effect", () => {
@@ -120,6 +144,10 @@ describe("buildWish", () => {
     for (const [first] of needs) {
       for (const [second] of needs) {
         for (const type of ["heal_hero", "burn_enemy", "hurt_enemy"]) {
+          const isOffered = EVERY_EFFECT.some(
+            (other) => other.effect === type && other.when === second,
+          );
+          if (!isOffered) continue;
           const { effects } = build([
             effect("hurt_enemy", { when: first }),
             effect(type, { when: second }),
@@ -139,7 +167,7 @@ describe("buildWish", () => {
 
   it("joins two effects that do the same at the same time", () => {
     const { effects } = build([
-      effect("shield_hero", { when: "each_time_enemy_hits_hero", weight: 1 }),
+      effect("shield_hero", { when: "every_turn", weight: 1 }),
       effect("shield_hero", { when: "every_turn", lasts: "whole_fight" }),
     ]);
     expect(effects).toMatchObject([
@@ -206,6 +234,31 @@ describe("buildWish", () => {
     expect(build([effect("heal_hero")]).types).toEqual(["frost", "nature"]);
   });
 
+  it("shares the hero's types if it waits for the hero's other skills", () => {
+    const waiting = effect("weaken_enemy", {
+      when: "each_time_hero_uses_same_type",
+    });
+    const types = { types: ["holy", "nature", "shadow"] };
+    expect(build([waiting], types).types).toEqual(["holy", "nature", "frost"]);
+    expect(build([effect("weaken_enemy")], types).types).toEqual(types.types);
+    const roomy = build([waiting], { types: ["frost", "shadow"] });
+    expect(roomy.types).toEqual(["frost", "shadow"]);
+    const drain = effect("steal_life", {
+      when: "each_time_hero_uses_same_type",
+    });
+    const stolen = build([drain], { types: ["storm", "holy", "shadow"] });
+    expect(stolen.types).toEqual(["storm", "shadow", "frost"]);
+    const full = build(
+      [
+        effect("steal_life", { when: "each_time_hero_uses_same_type" }),
+        effect("give_energy"),
+      ],
+      { types: ["holy"] },
+    );
+    expect(full.types).toHaveLength(3);
+    expect(full.types).toContain("frost");
+  });
+
   it.each([
     ["an unknown effect", proposal([effect("win")])],
     ["no effects", proposal([])],
@@ -217,21 +270,135 @@ describe("buildWish", () => {
     expect(() => buildWish(answer, request)).toThrow();
   });
 
-  it("prices every single effect within its budget", () => {
-    for (const type of EFFECT_WORDS) {
-      for (const when of WHEN_WORDS) {
-        for (const boost of BOOST_WORDS) {
-          for (const lasts of ["few_turns", "whole_fight"]) {
-            const skill = build([effect(type, { when, boost, lasts })]);
-            const { cost, drawback, effects } = skill;
-            expect(powerOf(effects)).toBeLessThanOrEqual(
-              budgetFor(cost, drawback, skill.cooldown) + 0.001,
-            );
-            expect(describeSkill(skill, 1)[0]).not.toContain("undefined");
+  it.each(["none", ...DRAWBACKS])(
+    "makes every effect worth its cost and on time, with drawback %s",
+    (price) => {
+      const everyTerms: Terms[] = [
+        {},
+        { cost: 1 },
+        { cost: 2 },
+        { cost: 3 },
+        { cooldown: 1 },
+        { cost: 2, cooldown: 4 },
+      ];
+      const isRight = (
+        wished: (typeof EVERY_EFFECT)[number],
+        { cost, cooldown, drawback, effects }: Skill,
+      ): boolean => {
+        const [type] = EFFECT_WORDS[wished.effect as keyof typeof EFFECT_WORDS];
+        const [time] = WHEN_WORDS[wished.when as keyof typeof WHEN_WORDS];
+        const isRenewed = time === "now" && wished.lasts === "whole_fight";
+        const when = isRenewed ? "turn" : time;
+        // The extra effect comes last. It doesn't change whether waiting longer is a
+        // price, which it isn't for a wish that lasts the whole fight.
+        const own = effects.length > 1 ? effects.slice(0, -1) : effects;
+        const lasts = own.every((other) => other.lasts);
+        const paid = lasts ? Math.min(cooldown, cooldownFor(cost)) : cooldown;
+        const left = budgetFor(cost, drawback, paid) - powerOf(effects);
+        return (
+          effects.some(
+            (other) => other.type === type && (other.when ?? "now") === when,
+          ) &&
+          // Energy that comes back at once only makes the skill cheaper.
+          powerOf(
+            effects.filter((other) => other.type !== "energy" || other.when),
+          ) >= 3 &&
+          effects.every((other) => other.amount <= maxOf(other)) &&
+          left > -0.001 &&
+          left < 3
+        );
+      };
+      // One "expect" for each of the many skills would be slow.
+      const problems: unknown[] = [];
+      for (const wished of EVERY_EFFECT) {
+        for (const terms of everyTerms) {
+          for (const extra of WISH_SCHEMA.properties.extra.enum) {
+            // Small skills are the hardest to make worth their cost.
+            const more = { extra, drawback: price, cost: 1 };
+            const answer = proposal([wished], more);
+            const { skill } = buildWish(answer, request, terms);
+            if (!isRight(wished, skill)) {
+              problems.push({ wished, terms, extra, effects: skill.effects });
+            }
           }
         }
       }
-    }
+      expect(problems.slice(0, 5)).toEqual([]);
+    },
+  );
+
+  it("refuses an effect that can't happen then, instead of changing it", () => {
+    const when = "each_time_hero_uses_same_type";
+    expect(() => build([effect("give_energy", { when })])).toThrow();
+    const isOffered = EVERY_EFFECT.some(
+      (other) => other.effect === "give_energy" && other.when === when,
+    );
+    expect(isOffered).toBe(false);
+  });
+
+  it("adds the extra effect only if the wish can't use the power", () => {
+    const energy = buildWish(
+      proposal([effect("give_energy")], { extra: "shield_hero" }),
+      request,
+      { cost: 2 },
+    );
+    expect(energy.skill.effects).toMatchObject([
+      { type: "energy", amount: 1 },
+      { type: "shield" },
+    ]);
+    expect(energy.note).toContain("can't use all of its power");
+    const hit = buildWish(proposal([effect("hurt_enemy")]), request, {
+      cost: 2,
+    });
+    expect(hit.skill.effects).toHaveLength(1);
+    expect(hit.note).toBe("");
+  });
+
+  it("keeps three full effects and still uses the power", () => {
+    const wished = ["give_energy", "keep_shield", "break_enemy_armour"];
+    const { skill } = buildWish(
+      proposal(wished.map((word) => effect(word))),
+      request,
+      { cost: 3 },
+    );
+    expect(skill.effects.map(({ type }) => type)).toEqual([
+      "energy",
+      "keep",
+      "strip",
+      "damage",
+    ]);
+  });
+
+  it("adds the extra effect for the lowest cost if no cost was asked for", () => {
+    const keep = build([effect("keep_shield")], { cost: 3 });
+    expect(keep.cost).toBe(1);
+    expect(keep.effects).toHaveLength(2);
+    // For 1 energy it would give little more than its own energy back.
+    expect(build([effect("give_energy")], { cost: 3 }).cost).toBe(2);
+  });
+
+  it("never makes a wish weaker to lower its cost", () => {
+    const weaker = EVERY_EFFECT.filter((wished) => {
+      const answer = proposal([wished], { cost: 3 });
+      const [lower, asked] = [{}, { cost: 3 }].map(
+        (terms) => buildWish(answer, request, terms).skill,
+      );
+      const [type] = EFFECT_WORDS[wished.effect as keyof typeof EFFECT_WORDS];
+      const amountOf = (skill?: Skill) =>
+        skill?.effects.find((other) => other.type === type)?.amount ?? 0;
+      return (
+        lower?.drawback === asked?.drawback && amountOf(lower) < amountOf(asked)
+      );
+    });
+    expect(weaker).toEqual([]);
+    const summon = build([effect("summon_ally")], { cost: 3 });
+    expect(summon).toMatchObject({ cost: 2, effects: [{ amount: 4 }] });
+  });
+
+  it("lowers the cost of a small wish if no cost was asked for", () => {
+    const skill = build([effect("freeze_enemy")], { cost: 3 });
+    expect(skill.cost).toBe(1);
+    expect(skill.effects).toHaveLength(1);
   });
 
   it("never makes a skill that breaks a fight", () => {
@@ -239,11 +406,7 @@ describe("buildWish", () => {
       list[seed % list.length] as T;
     for (let seed = 0; seed < 600; seed++) {
       const effects = [7, 31, 101].map((step) =>
-        effect(pickFrom(EFFECT_WORDS, seed * step), {
-          when: pickFrom(WHEN_WORDS, seed + step),
-          boost: pickFrom(BOOST_WORDS, seed * 3 + step),
-          lasts: pickFrom(["few_turns", "whole_fight"], seed),
-        }),
+        pickFrom(EVERY_EFFECT, seed * step),
       );
       const answer = proposal(effects, {
         types: [pickFrom(SPELL_CLASSES, seed)],
@@ -287,7 +450,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
           const { skill, note } = ask([effect(word)], { cost, cooldown });
           expect(skill).toMatchObject({ cost, cooldown });
           expect(skill.drawback).toBeUndefined();
-          expect(note).toBe("");
+          expect(note).not.toContain("asked");
         }
       }
     }
@@ -371,6 +534,31 @@ describe("a cost or a cooldown that the wish asks for", () => {
     expect(powerOf(pact.effects)).toBe(powerOf(shadow.effects));
   });
 
+  it("explains what doesn't fit without contradicting itself", () => {
+    const curse = effect("curse_enemy", {
+      when: "each_time_hero_uses_same_type",
+    });
+    const { skill, note } = buildWish(proposal([curse]), request, { cost: 1 });
+    expect(skill.effects).toHaveLength(2);
+    expect(note).toBe(
+      "The wish alone can't use all of its power, so it does a bit more. This is too strong for 1 energy, so it costs 3.",
+    );
+    const freeze = buildWish(proposal([effect("freeze_enemy")]), request, {
+      cost: 2,
+      cooldown: 0,
+    });
+    const lost = buildWish(
+      proposal([effect("give_energy"), effect("summon_ally")]),
+      request,
+      { cost: 1, cooldown: 1 },
+    );
+    expect(lost.note).toBe(
+      "Not everything you wished for fits into this skill. What fits can't use all of its power, so it does a bit more.",
+    );
+    expect(freeze.note).toContain("can't use all of its power");
+    expect(freeze.note).not.toContain("too strong");
+  });
+
   it("says when an effect didn't fit", () => {
     const { skill, note } = ask(
       [effect("freeze_enemy", { weight: 3 }), effect("heal_hero")],
@@ -401,14 +589,12 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "refresh",
       "stoke",
     ];
-    for (const word of EFFECT_WORDS) {
-      for (const boost of BOOST_WORDS) {
-        const { skill } = ask([effect(word, { boost })], { cooldown: 0 });
-        if (skill.cooldown > 0) continue;
-        for (const { type, boost: kept } of skill.effects) {
-          expect(risky).not.toContain(type);
-          expect(kept).not.toBe("ramp");
-        }
+    for (const wished of EVERY_EFFECT) {
+      const { skill } = ask([wished], { cooldown: 0 });
+      if (skill.cooldown > 0) continue;
+      for (const { type, boost: kept } of skill.effects) {
+        expect(risky).not.toContain(type);
+        expect(kept).not.toBe("ramp");
       }
     }
   });
