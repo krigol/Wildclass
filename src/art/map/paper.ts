@@ -35,12 +35,16 @@ const RIPS: readonly Rip[] = [
   [2, 0.88, 30, 30],
 ];
 
-/** The worn outline of a sheet, clockwise from the top left. Without rips it is whole. */
+/**
+ * The worn outline of a sheet, clockwise from the top left. Without rips it is
+ * whole. `cut` is how much of each side is left out at the corners.
+ */
 export function edge(
   [left, top]: Point,
   [right, bottom]: Point,
   rips: readonly Rip[] = [],
   seed = 0,
+  cut = 0,
 ): Point[] {
   const corners: readonly Point[] = [
     [left, top],
@@ -59,7 +63,7 @@ export function edge(
     const [endX, endY] = corners[(side + 1) % 4] as Point;
     const length = Math.hypot(endX - x, endY - y);
     const [inX, inY] = inward[side] as Point;
-    for (let along = 0; along < length; along += 6) {
+    for (let along = cut; along < length - cut; along += 6) {
       let depth =
         9 +
         noise(along / 70, seed + side * 90 + 4) * 9 +
