@@ -19,6 +19,8 @@ const HINTS: Readonly<Record<GearGoal, string>> = {
 };
 
 const ICON_SIZE = 200;
+/** The colours move slowly, so a few pictures a second are enough. */
+const MILLISECONDS_PER_PICTURE = 50;
 
 /** A picture of the core, whose colours keep flowing. It stays empty without paintings. */
 function coreIcon(core: Gear): HTMLCanvasElement {
@@ -31,10 +33,14 @@ function coreIcon(core: Gear): HTMLCanvasElement {
   context.imageSmoothingQuality = "high";
   const middle = ICON_SIZE / 2;
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = Number.NEGATIVE_INFINITY;
   const draw = (milliseconds: number) => {
-    context.clearRect(0, 0, ICON_SIZE, ICON_SIZE);
-    const time = isStill ? 0 : milliseconds / 1000;
-    drawCore(context, core, [middle, middle], middle * 0.94, { time });
+    if (milliseconds - last >= MILLISECONDS_PER_PICTURE) {
+      last = milliseconds;
+      context.clearRect(0, 0, ICON_SIZE, ICON_SIZE);
+      const time = isStill ? 0 : milliseconds / 1000;
+      drawCore(context, core, [middle, middle], middle * 0.94, { time });
+    }
     if (canvas.isConnected && !isStill) requestAnimationFrame(draw);
   };
   void loadImages().then(
