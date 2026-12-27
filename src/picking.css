@@ -30,11 +30,12 @@ body:has(.picking) {
 }
 .picking .notes {
   display: flex;
+  flex-wrap: wrap;
   margin-bottom: 0.4em;
   gap: 0.6em;
 }
 .picking .notes > * {
-  flex: 1;
+  flex: 1 1 28em;
 }
 /* The button is beside the text, so that the types below stay in sight. */
 .picking .notes > :has(.actions) {
