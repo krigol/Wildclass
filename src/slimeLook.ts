@@ -2,9 +2,12 @@ import type { SlimeLook } from "./art/slime/slime";
 import { SPELL_CLASSES, type SpellClass } from "./skill";
 import { scoreOf, type Usage } from "./usage";
 
-/** The levels at which the slime grows into rank 2 and rank 3. */
-const RANK_2_LEVEL = 3;
-const RANK_3_LEVEL = 5;
+/**
+ * The levels at which the slime grows into rank 2 and rank 3, spread over the run:
+ * the last level-up before the first boss, and the first one of the last act.
+ */
+const RANK_2_LEVEL = 6;
+const RANK_3_LEVEL = 12;
 const SHOWN_TYPES = 3;
 
 /**

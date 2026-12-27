@@ -1,12 +1,22 @@
 import { expect, it } from "vitest";
+import { LAST_ACT } from "./acts";
+import { experienceLimit, levelFor, MAX_LEVEL } from "./run";
 import { slimeLook } from "./slimeLook";
 import { NO_USAGE } from "./usage";
 
-it("grows at levels 3 and 5", () => {
-  const ranks = [1, 2, 3, 4, 5, 6].map(
-    (level) => slimeLook(level, NO_USAGE).rank,
-  );
-  expect(ranks).toEqual([1, 1, 2, 2, 3, 3]);
+const rankAt = (level: number) => slimeLook(level, NO_USAGE).rank;
+/** The highest level that a hero can have at the end of this act. */
+const lastLevel = (act: number) => levelFor(experienceLimit(act));
+
+it("grows for the first time with the last level-up of the first act", () => {
+  expect(rankAt(lastLevel(1) - 1)).toBe(1);
+  expect(rankAt(lastLevel(1))).toBe(2);
+});
+
+it("reaches its final form with the first level-up of the last act", () => {
+  expect(rankAt(lastLevel(LAST_ACT - 1))).toBe(2);
+  expect(rankAt(lastLevel(LAST_ACT - 1) + 1)).toBe(3);
+  expect(rankAt(MAX_LEVEL)).toBe(3);
 });
 
 it("is a plain slime until the player has used a type", () => {
