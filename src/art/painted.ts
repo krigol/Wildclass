@@ -1,3 +1,4 @@
+import type { SpellClass } from "../skill";
 import {
   type Context,
   isolated,
@@ -9,6 +10,8 @@ import {
 } from "./draw";
 import { loadImages } from "./images";
 import { blob, edge, LINE, noise } from "./map/paper";
+import { drawSign as drawTypeSign } from "./skillIcon";
+import { TYPE_LIGHT } from "./slimeMoment";
 
 type Paint = (context: Context, width: number, height: number) => void;
 
@@ -103,8 +106,72 @@ export function onParchment<T extends HTMLElement>(
   return element;
 }
 
-/** A wooden sign with a golden rim. Fire burns on one end, and ice grows on the other. */
-function drawSign(context: Context, width: number, height: number): void {
+interface SignEnd {
+  /** Red, green and blue of the light it throws on the wood. */
+  readonly light: string;
+  readonly draw: (
+    context: Context,
+    left: number,
+    right: number,
+    middle: number,
+    tall: number,
+  ) => void;
+}
+
+const FLAME_END: SignEnd = {
+  light: "255,120,40",
+  draw: (context, left, _, middle, tall) =>
+    place(
+      context,
+      "flame",
+      [left + tall * 0.34, middle - tall * 0.16],
+      tall * 0.72,
+    ),
+};
+const ICE_END: SignEnd = {
+  light: "72,196,255",
+  draw: (context, _, right, middle, tall) => {
+    const ice: Point = [right - tall * 0.3, middle];
+    place(
+      context,
+      "shard",
+      [ice[0] - tall * 0.26, ice[1] + tall * 0.16],
+      tall * 0.3,
+      { rotation: -24 },
+    );
+    place(
+      context,
+      "shard",
+      [ice[0] + tall * 0.24, ice[1] + tall * 0.14],
+      tall * 0.32,
+      { rotation: 26 },
+    );
+    place(context, "shard", [ice[0], ice[1] - tall * 0.1], tall * 0.4);
+  },
+};
+
+function typeEnd(type: SpellClass, isLeft: boolean): SignEnd {
+  return {
+    light: TYPE_LIGHT[type],
+    draw: (context, left, right, middle, tall) =>
+      drawTypeSign(
+        context,
+        type,
+        [isLeft ? left + tall * 0.4 : right - tall * 0.4, middle],
+        tall * 0.95,
+        isLeft ? -12 : 12,
+      ),
+  };
+}
+
+/** A wooden sign with a golden rim, and an element on each end. */
+function drawSign(
+  context: Context,
+  width: number,
+  height: number,
+  first: SignEnd,
+  last: SignEnd,
+): void {
   const [left, top, right, bottom] = [14, 18, width - 14, height - 8];
   const tall = bottom - top;
   const slab = (inset: number) => {
@@ -158,45 +225,50 @@ function drawSign(context: Context, width: number, height: number): void {
     }
     // Each end takes the light of its element.
     const light = context.createLinearGradient(left, 0, right, 0);
-    light.addColorStop(0, "rgba(255,120,40,.75)");
-    light.addColorStop(0.32, "rgba(255,120,40,0)");
-    light.addColorStop(0.68, "rgba(72,196,255,0)");
-    light.addColorStop(1, "rgba(72,196,255,.75)");
+    light.addColorStop(0, `rgba(${first.light},.75)`);
+    light.addColorStop(0.32, `rgba(${first.light},0)`);
+    light.addColorStop(0.68, `rgba(${last.light},0)`);
+    light.addColorStop(1, `rgba(${last.light},.75)`);
     context.fillStyle = light;
     context.fillRect(0, 0, width, height);
   });
   const middle = top + tall / 2;
-  place(
-    context,
-    "flame",
-    [left + tall * 0.34, middle - tall * 0.16],
-    tall * 0.72,
-  );
-  const ice: Point = [right - tall * 0.3, middle];
-  place(
-    context,
-    "shard",
-    [ice[0] - tall * 0.26, ice[1] + tall * 0.16],
-    tall * 0.3,
-    { rotation: -24 },
-  );
-  place(
-    context,
-    "shard",
-    [ice[0] + tall * 0.24, ice[1] + tall * 0.14],
-    tall * 0.32,
-    { rotation: 26 },
-  );
-  place(context, "shard", [ice[0], ice[1] - tall * 0.1], tall * 0.4);
+  first.draw(context, left, right, middle, tall);
+  last.draw(context, left, right, middle, tall);
 }
 
-/** Turns a button into a painted sign. Without the paintings it stays a plain one. */
-export function asSign(button: HTMLButtonElement): void {
+function paintSign(
+  button: HTMLButtonElement,
+  first: SignEnd,
+  last: SignEnd,
+): void {
   void loadImages().then(
     () => {
       button.classList.add("sign");
-      paintBehind(button, drawSign);
+      paintBehind(button, (context, width, height) =>
+        drawSign(context, width, height, first, last),
+      );
     },
     () => {},
+  );
+}
+
+/**
+ * Turns a button into a painted sign, with fire on one end and ice on the other.
+ * Without the paintings it stays a plain one.
+ */
+export function asSign(button: HTMLButtonElement): void {
+  paintSign(button, FLAME_END, ICE_END);
+}
+
+/** A sign that shows the first two of these types on its ends. */
+export function asTypeSign(
+  button: HTMLButtonElement,
+  [first, second = first]: readonly SpellClass[],
+): void {
+  paintSign(
+    button,
+    first ? typeEnd(first, true) : FLAME_END,
+    second ? typeEnd(second, false) : ICE_END,
   );
 }

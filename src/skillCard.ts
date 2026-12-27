@@ -1,3 +1,4 @@
+import { urlOf } from "./art/images";
 import { BASE_SKILLS } from "./baseSkills";
 import { CONCEPTS } from "./concepts";
 import {
@@ -73,9 +74,13 @@ export function typeCard(type: SpellClass, ...extra: Node[]): HTMLElement {
   const { title, text } = CONCEPTS[type];
   const base = BASE_SKILLS[type];
   const effects = describeSkill(base, 1).join(". ");
+  const slime = create("img", "");
+  slime.src = urlOf(`body-1-${type}`);
+  slime.alt = "";
   const card = create(
     "article",
     "skill",
+    slime,
     create("h3", "", capitalise(type)),
     create("p", "kind", title),
     create("p", "", text),

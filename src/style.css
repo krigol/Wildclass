@@ -61,7 +61,8 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.scene, .map, .moment, .level-up, .landing) :is(h1, #tagline) {
+main:has(.scene, .map, .moment, .level-up, .landing, .painted)
+  :is(h1, #tagline) {
   display: none;
 }
 body:has(.scene) {
@@ -200,14 +201,6 @@ body:has(.scene) {
   background: #f6f1e3;
   color: #14172a;
   font: inherit;
-}
-/* Always in reach, however many saved skills there are above it. */
-.actions.start {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  padding: 0.8rem 0;
-  background: #1d2440;
 }
 .choice {
   display: flex;
@@ -558,7 +551,7 @@ body:has(.scene) {
   pointer-events: none;
 }
 /* The first page. The painting fills the window, and everything lies on top of it. */
-:root:has(.landing) {
+:root:has(.landing, .painted) {
   background: #43233a;
   scrollbar-gutter: auto;
   scrollbar-color: #874c33 #2b1a22;
@@ -567,7 +560,7 @@ body:has(.landing) {
   max-width: 76rem;
   padding-block: 0 2rem;
 }
-.landing {
+:is(.landing, .painted) {
   color: #3a1c14;
   font:
     1.2rem / 1.4 Fondamento,
@@ -850,6 +843,12 @@ body:has(.landing) {
   object-fit: cover;
   border-radius: 12px;
 }
-main:has(.landing) #log {
+main:has(.landing, .painted) #log {
   display: none;
+}
+:root:has(.painted) #save-problem {
+  margin: 0;
+  border-radius: 0;
+  background: #efd29b;
+  color: #3a1c14;
 }
