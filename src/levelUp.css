@@ -41,7 +41,8 @@ body:has(.leveling) {
   gap: 0 1.5em;
 }
 /* Wide enough for the longest sign. */
-.leveling .cards > .skill {
+.leveling .cards > .skill,
+.training .cards > .skill {
   min-width: 19em;
 }
 .leveling .cards > .offer {

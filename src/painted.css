@@ -172,7 +172,7 @@ main:has(.painted) #log:empty {
 .painted .experience-steps .offered {
   color: #8f1f1c;
 }
-.painted.scenic .sign {
+.painted .scenic .sign {
   font-size: 1.1em;
 }
 .painted .change {
@@ -180,7 +180,7 @@ main:has(.painted) #log:empty {
   color: #ffdc82;
 }
 /* A page that tells what happens beside the slime, which stands on the left. */
-.painted.scenic {
+.painted .scenic {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -223,11 +223,39 @@ main:has(.painted) #log:empty {
 
 /* A narrow window has no room beside the slime. */
 @media (max-width: 60rem) {
-  .painted.scenic {
+  .painted .scenic {
     width: auto;
     padding: 1em;
   }
-  .painted.scenic .sign {
+  .painted .scenic .sign {
     white-space: normal;
+    flex-shrink: 1;
   }
+}
+
+.painted.keeping .title {
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.6em;
+  text-align: center;
+}
+/* The end of a run. The title of the skills looks in at the bottom, so that nobody misses them. */
+.ending .scenic {
+  min-height: calc(100vh - 5em);
+}
+.painted.ending > .title {
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.2em;
+  text-align: center;
+}
+.ending > .cards {
+  max-width: 88em;
+  margin: 0 auto;
+}
+.ending .note {
+  text-align: left;
+}
+.ending summary {
+  cursor: pointer;
 }
