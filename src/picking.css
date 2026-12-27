@@ -1,6 +1,7 @@
 /*
  * Picking what a run starts with. Everything is measured in em and grows with the
- * window, so that all types and the start button fit on one screen.
+ * window, so that all types and the start button fit on one big screen. On a small
+ * one the text stays big enough to read, and the types scroll beside the start.
  */
 body:has(.picking) {
   max-width: none;
@@ -124,11 +125,13 @@ body:has(.picking) {
 /* The whole card picks. */
 .picking .skill button::after {
   position: absolute;
-  inset: 0;
+  /* Reaches below the card, which moves up under the mouse. */
+  inset: 0 0 -0.3em;
   content: "";
 }
-/* The scale of a pressed sign would make it the box that the line above fills. */
+/* With either of these, a sign is the box that the line above fills, not the card. */
 .picking .skill .sign:is(:hover, :active):enabled {
+  filter: none;
   transform: none;
 }
 .picking button:focus-visible {
@@ -167,6 +170,10 @@ body:has(.picking) {
 .picking aside [role="status"] {
   min-height: 4.2em;
 }
+/* Without its picture, there is nothing to say about the slime. */
+.picking aside:has(.portrait[hidden]) .growth {
+  display: none;
+}
 /* A narrow window has no room beside the cards. */
 @media (max-width: 60rem) {
   .picking {
@@ -178,7 +185,8 @@ body:has(.picking) {
     z-index: 2;
     height: auto;
   }
-  .portrait {
+  .portrait,
+  .growth {
     display: none;
   }
   .picking aside [role="status"] {

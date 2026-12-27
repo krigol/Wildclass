@@ -51,17 +51,20 @@ export function startView(
     begin.disabled = !isDone;
     const extra = isDone ? needsBasicAttack(picks) : undefined;
     // A search can hide a picked card, so the names are down here too.
-    hint.textContent = [
+    const growth = isDone
+      ? "Your slime could grow into this. "
+      : picks.length === 0
+        ? "See here what your slime could grow into."
+        : "";
+    hint.replaceChildren(
       picks.length > 0
-        ? `Picked: ${picks.map(nameOf).join(" and ")}.`
-        : `Pick ${STARTING_SKILLS}, and see what your slime could grow into.`,
-      ...(isDone ? ["Your slime could grow into this."] : []),
-      ...(extra
-        ? [
-            `You also get ${BASE_SKILLS[extra].name}, because both of your skills need time between uses.`,
-          ]
-        : []),
-    ].join(" ");
+        ? `Picked: ${picks.map(nameOf).join(" and ")}. `
+        : "Nothing picked yet. ",
+      create("span", "growth", growth),
+      extra
+        ? `You also get ${BASE_SKILLS[extra].name}, because both of your skills need time between uses.`
+        : "",
+    );
     const types = [...new Set(picks.flatMap(typesOf))].slice(0, 3);
     const rank = picks.length === 0 ? 1 : isDone ? 3 : 2;
     slime.update({ rank, types });
