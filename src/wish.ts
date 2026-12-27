@@ -139,14 +139,14 @@ export const BOOST_WORDS = {
  */
 const COST_WORDS = {
   not_mentioned: [0, "the wish says nothing about energy or cost"],
-  "1_energy": [1, "low cost, cheap"],
+  "1_energy": [1, "low cost, cheap, the minimum"],
   "2_energy": [2, "medium cost"],
-  "3_energy": [3, "high cost, expensive"],
+  "3_energy": [3, "high cost, expensive, all energy"],
 } as const;
 
 const COOLDOWN_WORDS = {
   not_mentioned: [undefined, "the wish says nothing about how often it works"],
-  no_cooldown: [0, "again and again, several times a turn"],
+  no_cooldown: [0, "usable again and again, several times a turn"],
   "1_turn": [1, "low or short cooldown"],
   "2_turns": [2, "medium cooldown"],
   "3_turns": [3, ""],
@@ -362,6 +362,22 @@ const WISH_EXAMPLES = [
       askedCooldown: ["again and again", "no_cooldown"],
       cost: 1,
     },
+  ),
+  ...example(
+    "a quick stab with a low cooldown",
+    "Hurt the enemy.",
+    ["physical"],
+    [{ when: "at_once", effect: "hurt_enemy" }],
+    ["slash", "Rat's Tooth", "A short knife flickers out and back."],
+    { askedCooldown: ["low cooldown", "1_turn"], cost: 1 },
+  ),
+  ...example(
+    "a flood that drinks all the energy I have",
+    "Hurt the enemy.",
+    ["frost"],
+    [{ when: "at_once", effect: "hurt_enemy" }],
+    ["rain", "The River Rises", "Black water climbs over the banks."],
+    { askedCost: ["all the energy", "3_energy"], cost: 3 },
   ),
   ...example(
     "call a bear, long cooldown is fine",
