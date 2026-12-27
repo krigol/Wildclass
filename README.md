@@ -39,6 +39,14 @@ Gear makes heroes far stronger than the enemies on the way. The boss is tuned to
 
 Players set up the AI from the game's "Set up AI" page. For local development, install Ollama and run `ollama pull qwen3.5:4b`. Ollama allows pages on `localhost` by default.
 
+## Saved runs
+
+The game saves the run in the browser after every step, so it goes on exactly where it was, even in the middle of a fight. The save stays in that one browser, and clearing the site's data removes it.
+
+- `src/savedRun.ts` says what is saved, and checks a save before the game trusts it. A fight is saved as the list of things the player did, because nothing in a fight is random.
+- `src/storage.ts` puts it into the browser's local storage.
+- After an update that a saved run can't survive, such as a removed monster, the start screen says so. Raise `FORMAT` in `src/savedRun.ts` if old saves would load but no longer make sense.
+
 ## Playtest feedback
 
 Every run ends with one report: the result, the game version, the hero's skills, a line for each stop and level-up, and how long the AI took. `src/runLog.ts` writes the lines during the run and `src/feedback.ts` puts the report together.
