@@ -17,6 +17,8 @@ interface WishActions {
   readonly onChoose: (skill: Skill) => void;
   /** Skills from wishes made before the game was closed. */
   readonly granted: readonly Skill[];
+  /** Without the AI, granted skills can still be chosen, but there are no new wishes. */
+  readonly canWish: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ interface WishActions {
  */
 export function wishPanel(
   level: number,
-  { onWish, onChoose, granted: earlier }: WishActions,
+  { onWish, onChoose, granted: earlier, canWish }: WishActions,
 ): HTMLElement {
   let left = MAX_WISHES - earlier.length;
   const field = create("input", "");
@@ -51,6 +53,12 @@ export function wishPanel(
     );
   };
   const showLeft = () => {
+    form.hidden = !canWish;
+    if (!canWish) {
+      status.textContent =
+        "These are from your wishes. New ones need the AI, so connect it before your next level-up.";
+      return;
+    }
     submit.disabled = left <= 0;
     field.disabled = left <= 0;
     status.textContent =

@@ -451,38 +451,41 @@ async function showLevelUp(
   const lastFight = story.findLast((line) =>
     /^[\d.]+ (Fight|Elite|Boss)/.test(line),
   );
-  const wishes = aiReady
-    ? wishPanel(level, {
-        onWish: async (wish) => {
-          await offered;
-          const result = await grantWish(
-            {
-              wish,
-              skills: run.hero.skills,
-              gear: run.hero.gear,
+  // After a reload, the AI can take minutes to wake up, and granted wishes don't need it.
+  const wishes =
+    aiReady || wished.length > 0
+      ? wishPanel(level, {
+          onWish: async (wish) => {
+            await offered;
+            const result = await grantWish(
+              {
+                wish,
+                skills: run.hero.skills,
+                gear: run.hero.gear,
+                level,
+                ...(lastFight ? { lastFight } : {}),
+              },
+              ollamaModel,
+            );
+            // The player moved on, and this may already be another run.
+            if (isFinished) return result;
+            const failed = "problem" in result;
+            if (!failed) wished.push(result.skill);
+            timedSkills.push({
+              ...result.timing,
+              name: failed ? `Wish "${wish}"` : result.skill.name,
               level,
-              ...(lastFight ? { lastFight } : {}),
-            },
-            ollamaModel,
-          );
-          // The player moved on, and this may already be another run.
-          if (isFinished) return result;
-          const failed = "problem" in result;
-          if (!failed) wished.push(result.skill);
-          timedSkills.push({
-            ...result.timing,
-            name: failed ? `Wish "${wish}"` : result.skill.name,
-            level,
-            used: !failed,
-            ...(failed ? { problem: result.problem } : {}),
-          });
-          saveOffers();
-          return result;
-        },
-        onChoose: choose,
-        granted: wished,
-      })
-    : create("p", "", "Connect the AI to make a wish at your next level-up.");
+              used: !failed,
+              ...(failed ? { problem: result.problem } : {}),
+            });
+            saveOffers();
+            return result;
+          },
+          onChoose: choose,
+          granted: wished,
+          canWish: aiReady,
+        })
+      : create("p", "", "Connect the AI to make a wish at your next level-up.");
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
   // A picture that left the page stands still, so coming back needs a new one.
