@@ -27,3 +27,31 @@ export function button(
   element.addEventListener("click", onClick);
   return element;
 }
+
+/**
+ * Scrolls an element with the class "slide" up and out of view, and removes it.
+ * What it holds keeps its size, and everything below moves up with it.
+ */
+export function slideAway(element: HTMLElement): void {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.remove();
+    return;
+  }
+  // Without the element, the margins around it overlap. The slide ends just there,
+  // so that nothing jumps when the element is removed.
+  const below = element.nextElementSibling;
+  const topBelow = () => below?.getBoundingClientRect().top ?? 0;
+  const height = element.offsetHeight;
+  const before = topBelow();
+  element.style.display = "none";
+  const overlap = Math.max(0, before - topBelow() - height);
+  element.style.display = "";
+  const slide = element.animate(
+    [
+      { height: `${height}px`, marginBottom: "0" },
+      { height: "0", marginBottom: `${-overlap}px` },
+    ],
+    { duration: 800, easing: "ease-in-out", fill: "forwards" },
+  );
+  slide.addEventListener("finish", () => element.remove());
+}

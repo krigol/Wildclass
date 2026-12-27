@@ -25,7 +25,7 @@ interface Size {
   readonly power: number;
 }
 
-const NEW_LEVEL: Size = { burst: 0.7, seconds: 2.2, power: 0.25 };
+const NEW_LEVEL: Size = { burst: 0.7, seconds: 2.6, power: 0.25 };
 /** A new rank changes the body. At rank 3 it is the biggest moment of a run. */
 const NEW_RANK: Readonly<Record<Rank, Size>> = {
   1: NEW_LEVEL,

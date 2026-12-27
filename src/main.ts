@@ -8,7 +8,7 @@ import { CONCEPTS } from "./concepts";
 import { CONNECTION_MESSAGES, connect, wasConnected } from "./connection";
 import { continueView } from "./continueView";
 import { capitalise } from "./describe";
-import { button, byId, create } from "./dom";
+import { button, byId, create, slideAway } from "./dom";
 import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
 import { eventView } from "./eventView";
@@ -422,7 +422,7 @@ async function showLevelUp(
 ): Promise<void> {
   showLog(news);
   const level = run.hero.level + 1;
-  const title = create("h2", "", `You reach level ${level}!`);
+  const title = create("h2", "level-up", `You reach level ${level}!`);
   const status = aiReady
     ? "The AI is designing your choices…"
     : "Preparing your choices…";
@@ -488,21 +488,16 @@ async function showLevelUp(
       : create("p", "", "Connect the AI to make a wish at your next level-up.");
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [...gearRow(run.hero.gear, level), wishes, area];
-  // A picture that left the page stands still, so coming back needs a new one.
-  const showAll = (): void => {
-    const { element } = levelUpMoment(run.hero, run.usage);
-    element.classList.add("over");
-    element.click();
-    show(title, element, ...everything());
-  };
+  const showAll = (): void => show(title, ...everything());
   // The slime has the screen to itself first, while the offers are being made.
   const { element: slime, finished } = levelUpMoment(run.hero, run.usage);
   const skip = button("Skip", () => slime.click());
-  show(title, slime, create("div", "actions", skip));
+  const scene = create("div", "slide", slime);
+  show(title, scene, create("div", "actions", skip));
   void finished.then(() => {
     const hadFocus = document.activeElement === skip;
-    slime.classList.add("over");
     skip.parentElement?.replaceWith(...everything());
+    slideAway(scene);
     if (!hadFocus) return;
     title.tabIndex = -1;
     title.focus();
@@ -563,7 +558,7 @@ function showReplace(
     return skillCard(known, level, forget);
   });
   show(
-    create("h2", "", `Which skill makes room for ${skill.name}?`),
+    create("h2", "level-up", `Which skill makes room for ${skill.name}?`),
     create("div", "cards", ...cards),
     create("div", "actions", button("Back", onBack)),
   );
