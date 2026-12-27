@@ -38,12 +38,86 @@ function paintBehind(element: HTMLElement, paint: Paint): void {
   }).observe(element, { box: "border-box" });
 }
 
+/** What each type leaves on paper, in red, green and blue. Darker than its light. */
+const TYPE_STAIN: Readonly<Record<SpellClass, string>> = {
+  physical: "112,108,122",
+  fire: "214,72,22",
+  frost: "16,124,226",
+  storm: "88,46,236",
+  nature: "72,146,46",
+  shadow: "156,32,116",
+  holy: "240,172,16",
+};
+
+/** Something that dried on the paper, with a darker rim and a few drops around it. */
+function drawStain(
+  context: Context,
+  [x, y]: Point,
+  size: number,
+  color: string,
+  seed: number,
+): void {
+  const flat = 0.72 + scatter(seed) * 0.2;
+  blob(context, [x, y], size, size * flat, seed, `rgba(${color},.2)`);
+  context.lineWidth = 1.4;
+  context.strokeStyle = `rgba(${color},.3)`;
+  context.stroke();
+  const middle: Point = [x + size * 0.12, y - size * 0.06];
+  blob(
+    context,
+    middle,
+    size * 0.66,
+    size * 0.6 * flat,
+    seed + 1.7,
+    `rgba(${color},.12)`,
+  );
+  for (let drop = 0; drop < 6; drop++) {
+    const angle = scatter(seed + drop * 3.1) * Math.PI * 2;
+    const far = size * (1.15 + scatter(seed + drop * 5.3) * 0.5);
+    const radius = size * (0.03 + scatter(seed + drop * 7.7) * 0.06);
+    const at: Point = [
+      x + Math.cos(angle) * far,
+      y + Math.sin(angle) * far * flat,
+    ];
+    blob(context, at, radius, radius, seed + drop, `rgba(${color},.32)`);
+  }
+}
+
+/** One stain for each type, near the edges, where there is less to read. */
+function drawStains(
+  context: Context,
+  width: number,
+  height: number,
+  types: readonly SpellClass[],
+  seed: number,
+): void {
+  const size = Math.min(58, Math.min(width, height) * 0.24);
+  const corners: readonly Point[] = [
+    [width - size * 0.95, size * 0.95],
+    [size * 0.85, height - size * 1.05],
+    [width - size * 0.85, height - size * 1.2],
+  ];
+  isolated(context, () => {
+    context.globalCompositeOperation = "multiply";
+    types.forEach((type, index) => {
+      const [x, y] = corners[index % corners.length] ?? [0, 0];
+      const own = seed + index * 31;
+      const at: Point = [
+        x + (scatter(own) - 0.5) * size * 0.4,
+        y + (scatter(own + 1) - 0.5) * size * 0.4,
+      ];
+      drawStain(context, at, size, TYPE_STAIN[type], own);
+    });
+  });
+}
+
 /** The same paper as the map, but well kept: whole, clean and hardly worn. */
 function drawParchment(
   context: Context,
   width: number,
   height: number,
   seed: number,
+  types: readonly SpellClass[],
 ): void {
   const outline = edge([6, 4], [width - 6, height - 14], [], seed, CORNER);
   isolated(context, () => {
@@ -86,6 +160,7 @@ function drawParchment(
       const [x, y] = [scatter(seed + index), scatter(seed + index + 500.7)];
       context.fillRect(x * width, y * height, 1.6, 1.6);
     }
+    drawStains(context, width, height, types, seed);
   });
   trace(context, outline, true);
   context.lineJoin = "round";
@@ -94,14 +169,18 @@ function drawParchment(
   context.stroke();
 }
 
-/** Puts an element on a sheet of parchment. Every seed is another sheet. */
+/**
+ * Puts an element on a sheet of parchment. Every seed is another sheet, and each
+ * of the types leaves a stain on it.
+ */
 export function onParchment<T extends HTMLElement>(
   element: T,
   seed: number,
+  types: readonly SpellClass[] = [],
 ): T {
   element.classList.add("parchment");
   paintBehind(element, (context, width, height) =>
-    drawParchment(context, width, height, seed),
+    drawParchment(context, width, height, seed, types),
   );
   return element;
 }

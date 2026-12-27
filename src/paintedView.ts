@@ -55,7 +55,7 @@ export function paintedBanner(text: string): HTMLHeadingElement {
   return asBanner(create("h2", "ribbon", text));
 }
 
-/** Puts a card on parchment, and makes its button a sign of these types. */
+/** Puts a card on parchment with stains of these types, and makes its button a sign of them. */
 export function paintedCard(
   card: HTMLElement,
   types: readonly SpellClass[],
@@ -64,7 +64,7 @@ export function paintedCard(
   for (const button of card.querySelectorAll("button")) {
     asTypeSign(button, types);
   }
-  return onParchment(card, seed);
+  return onParchment(card, seed, types);
 }
 
 /** A sheet of parchment around some text, or around the way back to the AI. */
