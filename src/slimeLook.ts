@@ -9,20 +9,21 @@ import { scoreOf, type Usage } from "./usage";
 const COLOUR_LEVEL = 3;
 const RANK_2_LEVEL = 8;
 const RANK_3_LEVEL = 12;
-const SHOWN_TYPES = 3;
 
 /**
  * How the hero looks: its rank comes from the level, and its types are the ones
- * the player used most. A new hero is a plain slime, whatever it uses.
+ * the player used most. A new hero is a plain slime, whatever it uses. Each rank
+ * shows one more type, so that the slime itself stays in focus while it grows.
  */
 export function slimeLook(level: number, usage: Usage): SlimeLook {
   const score = (type: SpellClass) => scoreOf(usage, type);
   const used = SPELL_CLASSES.filter((type) => usage[type].used > 0);
+  const rank = level >= RANK_3_LEVEL ? 3 : level >= RANK_2_LEVEL ? 2 : 1;
   return {
-    rank: level >= RANK_3_LEVEL ? 3 : level >= RANK_2_LEVEL ? 2 : 1,
+    rank,
     types:
       level < COLOUR_LEVEL
         ? []
-        : used.sort((a, b) => score(b) - score(a)).slice(0, SHOWN_TYPES),
+        : used.sort((a, b) => score(b) - score(a)).slice(0, rank),
   };
 }
