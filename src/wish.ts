@@ -684,6 +684,33 @@ interface Priced {
 }
 
 /**
+ * The cooldown that counts for the power. Waiting longer is no price for a skill
+ * that lasts the whole fight anyway.
+ */
+function paidWait(
+  effects: readonly WeightedEffect[],
+  { cost, cooldown }: Deal,
+): number {
+  return effects.every(({ lasts }) => lasts)
+    ? Math.min(cooldown, cooldownFor(cost))
+    : cooldown;
+}
+
+/** Whether these only prepare another effect of the wish, such as ice for wolves. */
+function areSetups(
+  effects: readonly WeightedEffect[],
+  complete: readonly WeightedEffect[],
+  skills: readonly Skill[],
+): boolean {
+  return effects.every((effect) =>
+    firstStuck(
+      complete.filter((other) => other !== effect),
+      skills,
+    ),
+  );
+}
+
+/**
  * Finds the price of the wish, with everything it relies on. If it is too big for
  * its cost, it gets a higher cost, then works only once per fight, then lasts a few
  * turns instead of the whole fight, and only then loses its least important effect.
@@ -703,7 +730,11 @@ function price(
     return price(withoutLeast(wanted, skills), cost, drawback, asked, skills);
   }
   for (const deal of dealsFor(complete, cost, drawback, asked)) {
-    const budget = budgetFor(deal.cost, deal.drawback, deal.cooldown);
+    const budget = budgetFor(
+      deal.cost,
+      deal.drawback,
+      paidWait(complete, deal),
+    );
     try {
       return { ...deal, effects: balance(complete, budget, false) };
     } catch (error) {
@@ -714,7 +745,15 @@ function price(
     const shorter = wanted.map(({ lasts: _, ...effect }) => effect);
     return price(shorter, cost, drawback, asked, skills);
   }
-  return price(withoutLeast(wanted, skills), cost, drawback, asked, skills);
+  const fewer = withoutLeast(wanted, skills);
+  // Nothing would be left of the point of the wish, so what was asked for has to give.
+  if (
+    (asked.cost !== undefined || asked.cooldown !== undefined) &&
+    areSetups(fewer, complete, skills)
+  ) {
+    throw new InvalidSkillError("The wish doesn't fit what was asked for");
+  }
+  return price(fewer, cost, drawback, asked, skills);
 }
 
 /**
@@ -755,9 +794,19 @@ function priceAsked(
   return price(wanted, asked.cost ?? cost, drawback, {}, skills);
 }
 
-/** Says where the skill differs from the cost or the cooldown that was asked for. */
-function noteOn(asked: Terms, { cost, cooldown, drawback }: Priced): string {
+/** Says what had to give because of the cost or the cooldown that was asked for. */
+function noteOn(
+  asked: Terms,
+  wanted: readonly EffectPlan[],
+  { cost, cooldown, drawback, effects }: Priced,
+): string {
+  if (asked.cost === undefined && asked.cooldown === undefined) return "";
   const notes: string[] = [];
+  const isLost = ({ type, when }: EffectPlan) =>
+    !effects.some((effect) => effect.type === type && effect.when === when);
+  if (wanted.some(isLost)) {
+    notes.push("Not everything you wished for fits that cost and cooldown.");
+  }
   if (asked.cost !== undefined && asked.cost !== cost) {
     notes.push(
       `This is too strong for ${asked.cost} energy, so it costs ${cost}.`,
@@ -840,7 +889,7 @@ export function buildWish(
     byAi: true,
     effects,
   };
-  return { skill, note: noteOn(asked, priced) };
+  return { skill, note: noteOn(asked, read, priced) };
 }
 
 /** The only way a wish reaches an AI model. */

@@ -344,6 +344,43 @@ describe("a cost or a cooldown that the wish asks for", () => {
     expect(skill).toMatchObject({ cost: 2, cooldown: 1 });
   });
 
+  it("never keeps only what prepares the point of the wish", () => {
+    const freeze = effect("freeze_enemy");
+    const wolves = effect("summon_ally", {
+      when: "when_ice_breaks",
+      weight: 3,
+    });
+    const crack = effect("hurt_enemy", { when: "when_ice_breaks" });
+    for (const effects of [
+      [freeze, wolves],
+      [freeze, crack, effect("shield_hero")],
+    ]) {
+      const { skill, note } = ask(effects, { cost: 1, cooldown: 1 });
+      expect(skill.effects.some(({ when }) => when === "thaw")).toBe(true);
+      expect(note).not.toBe("");
+    }
+  });
+
+  it("says when an effect didn't fit", () => {
+    const { skill, note } = ask(
+      [effect("freeze_enemy", { weight: 3 }), effect("heal_hero")],
+      { cost: 1, cooldown: 1 },
+    );
+    expect(skill.effects).toMatchObject([{ type: "freeze" }]);
+    expect(note).toContain("Not everything");
+  });
+
+  it("gives no power for waiting if the skill lasts the whole fight", () => {
+    const thorns = [
+      effect("hurt_enemy", {
+        when: "each_time_enemy_hits_hero",
+        lasts: "whole_fight",
+      }),
+    ];
+    const short = ask(thorns, { cost: 2, cooldown: 1 }).skill.effects;
+    expect(ask(thorns, { cost: 2, cooldown: 5 }).skill.effects).toEqual(short);
+  });
+
   it("never lets a skill without a cooldown lock the enemy or grow", () => {
     const risky = [
       "momentum",
