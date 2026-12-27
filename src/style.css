@@ -420,14 +420,16 @@ main:has(.moment, .landing, .painted) :is(h1, #tagline) {
 }
 /* The map is as big as it can be with the notes above and below it in sight. */
 .map-scroller {
-  width: min(100%, (100vh - 12.5em) * 1.9);
+  /* In smaller maps, the names are hard to read. */
+  --least: 52rem;
+  width: min(100%, max(var(--least), (100vh - 12.5em) * 1.9));
   margin: 0 auto;
   overflow-x: auto;
 }
 /* From here on, 1cqw is a hundredth of the map's width. */
 .map {
   position: relative;
-  min-width: 52rem;
+  min-width: var(--least);
   aspect-ratio: 1216 / 640;
   container-type: inline-size;
 }
