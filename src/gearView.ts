@@ -92,7 +92,7 @@ export function paintedGearRow(
   row
     .flatMap((part) => [...part.querySelectorAll<HTMLElement>(".skill")])
     .forEach((card, index) => {
-      paintedCard(card, [], PAPERS + index * 700);
+      paintedCard(card, gear[index]?.types ?? [], PAPERS + index * 700);
     });
   return row;
 }
