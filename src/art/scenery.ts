@@ -1,7 +1,5 @@
-import type { EnemyId } from "../enemies";
 import type { Point } from "./draw";
 import {
-  drawEnemy,
   drawGlow,
   drawHero,
   drawPlace,
@@ -16,7 +14,6 @@ import type { SlimeLook } from "./slime/slime";
 /** Who stands on the left of a place. */
 export interface Cast {
   readonly hero?: SlimeLook;
-  readonly enemy?: EnemyId;
   /** Whether a fire burns beside them. */
   readonly hasFire?: boolean;
 }
@@ -25,13 +22,12 @@ export interface Cast {
 const FIRE_SIZE = 700;
 const FIRE_LIGHT = "255,150,60";
 const HERO_X = 0.2;
-const ENEMY_X = 0.21;
 const FIRE_X = 0.37;
 
 /** A place that fills the window behind a page, with nobody in it or with a few. */
 export function scenery(
   name: PlaceName,
-  { hero, enemy, hasFire }: Cast = {},
+  { hero, hasFire }: Cast = {},
 ): HTMLCanvasElement {
   const place: Place = PLACES[name];
   let fire: HTMLCanvasElement | undefined;
@@ -42,9 +38,6 @@ export function scenery(
       const { top, height: placeHeight } = drawPlace(stage);
       const ground = top + placeHeight * place.feet;
       const unit = Math.min(height, width * 0.51);
-      if (enemy) {
-        drawEnemy(stage, enemy, [width * ENEMY_X, ground], unit * 0.95, time);
-      }
       if (hero) {
         const at: Point = [width * HERO_X, ground + unit * 0.02];
         drawHero(stage, at, unit * 0.6, hero, time);

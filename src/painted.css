@@ -204,16 +204,30 @@ main:has(.painted) #log:empty {
 /* What can be done, each on a sheet with its button on the right. */
 .scenic .option {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5em 1.5em;
   padding: 1em 1.4em 1.2em 1.8em;
   font-size: 1.25em;
 }
+.scenic .option p {
+  /* With less room than this beside it, the button goes below. */
+  flex: 1 1 13em;
+}
 .scenic .option button {
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 .scenic .told .actions {
   margin-top: 0.8em;
+}
+
+/* A narrow window has no room beside the slime. */
+@media (max-width: 60rem) {
+  .painted.scenic {
+    width: auto;
+    padding: 1em;
+  }
+  .painted.scenic .sign {
+    white-space: normal;
+  }
 }
