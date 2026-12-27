@@ -27,10 +27,11 @@ it("names every trick of a move", () => {
       shield: 6,
       heals: 7,
       drains: true,
+      pierces: true,
       grows: 4,
     }),
   ).toBe(
-    "5 damage, 2 times, heals by the health you lose, gains 6 shield, recovers 7 health, hits 4 harder from then on",
+    "5 damage, 2 times, ignores your shield, heals by the health you lose, gains 6 shield, recovers 7 health, hits 4 harder from then on",
   );
   expect(describePlan(fight)).toBe(
     "Next move: Belch (4 damage, poison for 3 a turn over 3 turns if it gets through your shield, your attacks deal 30% less for 2 turns)",
@@ -62,6 +63,18 @@ it("says together what needs an attack that gets through", () => {
   ).toBe(
     "5 damage, you have 1 less energy next turn and your last skill is sealed for a turn if it gets through your shield",
   );
+});
+
+it("doesn't mention a shield that the attack ignores", () => {
+  expect(
+    describeMove({
+      name: "Thrust",
+      damage: 5,
+      shield: 0,
+      pierces: true,
+      tires: 1,
+    }),
+  ).toBe("5 damage, ignores your shield, you have 1 less energy next turn");
 });
 
 it("says when a move does nothing", () => {

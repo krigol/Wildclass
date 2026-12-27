@@ -34,7 +34,9 @@ export const MAX_SKILLS = 6;
  * The experience needed for each level after the first. Each act brings as much as
  * every route has, so all of an act's levels can be reached in it.
  */
-export const LEVELS_AT = [1, 2, 3, 5, 7, 8, 9, 10, 12, 14] as const;
+export const LEVELS_AT = [
+  1, 2, 3, 5, 7, 8, 9, 10, 12, 14, 16, 17, 19, 21,
+] as const;
 export const MAX_LEVEL = LEVELS_AT.length + 1;
 
 /** Shares of full health. */

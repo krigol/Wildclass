@@ -103,6 +103,15 @@ const REMAINS: Readonly<Record<EnemyId, string>> = {
   golem: "a golem of slag and iron: a furnace grate, an iron knuckle, hot slag",
   spider: "a giant spider queen: a venom fang, a silk knot, a hairy leg",
   wyrm: "a molten wyrm: a burning scale, a horn, a drop of magma",
+  guard:
+    "an empty suit of armour: a dented visor, a halberd blade, a cold rivet",
+  gargoyle: "a stone gargoyle: a stone claw, a frozen horn, a grey feather",
+  banshee: "a wailing ghost: a torn veil, a silver comb, a bottled scream",
+  doctor: "a plague doctor: a bone needle, a green bottle, a beak mask",
+  jester: "a dead court jester: a golden bell, a thin knife, half a mask",
+  headsman: "an executioner: a whetstone, an axe splinter, a black hood",
+  colossus: "a giant made of bones: a horned skull, a rib, a heap of teeth",
+  king: "a king with nothing inside: a cracked crown, a frozen ring, a sword shard",
   reeve: "a hollow judge of the dead: a scythe, a bone seal, a black robe",
 };
 

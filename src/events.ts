@@ -117,6 +117,54 @@ export const EVENTS = {
       { label: "Rest where it is quiet", results: [{ health: 0.15 }] },
     ],
   },
+  mirror: {
+    title: "The Honest Mirror",
+    text: "Every other mirror in this hall is broken. This one shows you as you will be tomorrow, and it looks worried.",
+    choices: [
+      {
+        label: "Step through",
+        results: [
+          { health: 0.2, experience: 1 },
+          { health: -0.3, experience: 1 },
+        ],
+      },
+      { label: "Fix your posture", results: [{ health: 0.15 }] },
+    ],
+  },
+  table: {
+    title: "A Table for One",
+    text: "A long table is set for a feast, and the food is still warm. There is a single chair, and a card with your name on it.",
+    choices: [
+      { label: "Eat", results: [{ health: 0.6 }, { health: -0.2 }] },
+      { label: "Take only the bread", results: [{ health: 0.2 }] },
+    ],
+  },
+  library: {
+    title: "The Frozen Library",
+    text: "The books are frozen shut, except one. It describes how you fight, page after page, with corrections in red ink.",
+    choices: [
+      {
+        label: "Read until your eyes hurt",
+        results: [{ health: -0.15, training: true }],
+      },
+      { label: "Burn it for warmth", results: [{ health: 0.2 }] },
+    ],
+  },
+  prisoner: {
+    title: "The Last Prisoner",
+    text: "Behind the bars sits an old man in half a crown. He offers to tell you how the king moves, but his cell is guarded.",
+    choices: [
+      {
+        label: "Fight for his secret",
+        results: [{ health: -0.2, experience: 1 }],
+      },
+      {
+        label: "Let him teach you through the bars",
+        results: [{ health: -0.15, training: true }],
+      },
+      { label: "Share his blanket", results: [{ health: 0.15 }] },
+    ],
+  },
 } as const satisfies Readonly<Record<string, GameEvent>>;
 
 export type EventId = keyof typeof EVENTS;

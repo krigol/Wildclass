@@ -11,7 +11,7 @@ import {
 /** What the move does, so that every trick can be seen coming. */
 export function describeMove(move: EnemyMove): string {
   const { damage, hits = 1, shield, heals, drains, saps, grows } = move;
-  const { ailment, tires = 0, seals } = move;
+  const { ailment, tires = 0, seals, pierces } = move;
   // These need an attack that takes health, so a weakened one can lose them.
   const through = [
     ...(ailment
@@ -28,9 +28,12 @@ export function describeMove(move: EnemyMove): string {
       ? [`${damage} damage${hits > 1 ? `, ${hits} times` : ""}`]
       : []),
     ...(isStopped ? ["no damage"] : []),
+    ...(pierces && damage > 0 ? ["ignores your shield"] : []),
     ...(drains && !isStopped ? ["heals by the health you lose"] : []),
     ...(through.length > 0 && !isStopped
-      ? [`${through.join(" and ")} if it gets through your shield`]
+      ? [
+          `${through.join(" and ")}${pierces ? "" : " if it gets through your shield"}`,
+        ]
       : []),
     ...(saps
       ? [

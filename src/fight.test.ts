@@ -775,6 +775,52 @@ describe("tricks of enemies", () => {
     expect(nextMove(endTurn(cracked)).damage).toBe(3);
   });
 
+  it("pierces the shield without breaking it", () => {
+    const start = fightWith(
+      [special([{ type: "keep", amount: 1 }]), skill(["shield", 8])],
+      withMove({ pierces: true, tires: 1 }),
+    );
+    const hit = endTurn([0, 1].reduce(useSkill, start));
+    expect(hit).toMatchObject({ health: 50, shield: 8, energy: 2 });
+  });
+
+  it("stands up once after its fall, without its burns", () => {
+    const bones: EnemyKind = { ...withMove({ damage: 0 }), rises: 0.4 };
+    const start = fightWith(
+      [skill(["damage", 100]), skill(["burn", 5])],
+      bones,
+    );
+    const risen = useSkill(useSkill(start, 1), FIRST);
+    expect(risen.outcome).toBe("fighting");
+    expect(risen.enemy).toMatchObject({ health: 40, burns: [], risen: true });
+    expect(useSkill(risen, FIRST).outcome).toBe("won");
+  });
+
+  it("also stands up without burns when burning made it fall", () => {
+    const bones: EnemyKind = { ...withMove({ damage: 0 }), rises: 0.4 };
+    const burning = useSkill(fightWith([skill(["burn", 100])], bones), FIRST);
+    const risen = endTurn({
+      ...burning,
+      enemy: { ...burning.enemy, shield: 68 },
+    });
+    expect(risen.enemy).toMatchObject({
+      health: 40,
+      shield: 0,
+      burns: [],
+      risen: true,
+    });
+    expect(endTurn(risen).enemy.health).toBe(40);
+  });
+
+  it("feeds a draining hero only what an enemy lost before it stood up", () => {
+    const bones: EnemyKind = { ...dummy, health: 12, rises: 0.5 };
+    const start = { ...fightWith([skill(["drain", 30])], bones), health: 20 };
+    expect(useSkill(start, FIRST)).toMatchObject({
+      health: 32,
+      enemy: { health: 6 },
+    });
+  });
+
   it("heals itself, but not above full health", () => {
     const tree = withMove({ damage: 0, heals: 12 });
     expect(endTurn(hurt(fightWith([], tree), 50)).enemy.health).toBe(62);

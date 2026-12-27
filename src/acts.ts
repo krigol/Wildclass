@@ -38,6 +38,16 @@ export const ACTS: readonly [Act, ...Act[]] = [
     growth: { health: 0.13, damage: 0.06, rage: 7 },
     places: { fight: "mine", elite: "forge" },
   },
+  {
+    name: "The Hollow Court",
+    text: "The tunnels end under a castle where it has been winter for as long as anyone remembers. The Reeve, the mines and the fire all served one king. He is awake, and he has been expecting someone strong.",
+    enemies: ["guard", "gargoyle", "banshee", "doctor", "jester"],
+    elites: ["headsman", "colossus"],
+    boss: "king",
+    events: ["mirror", "table", "library", "prisoner"],
+    growth: { health: 0.07, damage: 0.04, rage: 14 },
+    places: { fight: "courtyard", elite: "hall" },
+  },
 ];
 
 export const LAST_ACT = ACTS.length;

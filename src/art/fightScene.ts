@@ -35,6 +35,14 @@ const ENEMY_PLANS: Readonly<Record<EnemyId, EnemyPlan>> = {
   golem: { height: 0.76, feet: 0.996 },
   spider: { height: 0.66, feet: 0.996 },
   wyrm: { height: 0.84, feet: 0.996 },
+  guard: { height: 0.66, feet: 0.996 },
+  gargoyle: { height: 0.56, feet: 0.996 },
+  banshee: { height: 0.66, feet: 1.02 },
+  doctor: { height: 0.62, feet: 0.996 },
+  jester: { height: 0.58, feet: 0.996 },
+  headsman: { height: 0.78, feet: 0.996 },
+  colossus: { height: 0.8, feet: 0.996 },
+  king: { height: 0.86, feet: 0.996 },
   reeve: { height: 0.83, feet: 0.997 },
 };
 
