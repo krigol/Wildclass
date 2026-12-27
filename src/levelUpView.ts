@@ -2,6 +2,7 @@ import { CONCEPTS } from "./concepts";
 import { capitalise } from "./describe";
 import { button, create } from "./dom";
 import {
+  paintedBanner,
   paintedCard,
   paintedNote,
   paintedPage,
@@ -61,7 +62,7 @@ function choiceCard(
   const card = skillCard(skill, level, origin, choose);
   card.classList.add("offer");
   card.prepend(
-    create("h2", "ribbon", CHOICE_TITLES[choice.kind]),
+    paintedBanner(CHOICE_TITLES[choice.kind]),
     create("p", "hint", describeChoice(choice)),
   );
   return paintedCard(card, skill.types, seed);

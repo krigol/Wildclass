@@ -1,4 +1,4 @@
-import { asSign, asTypeSign, onParchment } from "./art/painted";
+import { asBanner, asSign, asTypeSign, onParchment } from "./art/painted";
 import type { PlaceName } from "./art/places";
 import { scenery } from "./art/scenery";
 import { create } from "./dom";
@@ -16,6 +16,11 @@ export function paintedPage(
 /** The words that lie on the scene itself. */
 export function paintedTitle(text: string): HTMLHeadingElement {
   return create("h2", "title", text);
+}
+
+/** The banner that says what kind of offer a card is. */
+export function paintedBanner(text: string): HTMLHeadingElement {
+  return asBanner(create("h2", "ribbon", text));
 }
 
 /** Puts a card on parchment, and makes its button a sign of these types. */

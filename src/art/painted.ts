@@ -106,6 +106,79 @@ export function onParchment<T extends HTMLElement>(
   return element;
 }
 
+/** The corners of a banner that hangs sideways, with a notch in each end. */
+function bannerOutline(width: number, height: number, inset: number): Point[] {
+  const notch = height * 0.42;
+  // The slanted edges need more, so that the trim is as wide there as elsewhere.
+  const half = height / 2;
+  const slant = Math.hypot(notch, half);
+  const tip = (inset * (slant + notch)) / half;
+  const cut = notch + (inset * slant) / half;
+  return [
+    [tip, inset],
+    [width - tip, inset],
+    [width - cut, half],
+    [width - tip, height - inset],
+    [tip, height - inset],
+    [cut, half],
+  ];
+}
+
+/** Red cloth with a golden trim that follows its pointed ends. */
+function drawBanner(context: Context, width: number, height: number): void {
+  const fill = (inset: number, color: string | CanvasGradient) => {
+    trace(context, bannerOutline(width, height, inset), true);
+    context.fillStyle = color;
+    context.fill();
+  };
+  fill(0, LINE);
+  const gold = context.createLinearGradient(0, 0, 0, height);
+  gold.addColorStop(0, "#ffe79a");
+  gold.addColorStop(0.45, "#e0a63c");
+  gold.addColorStop(1, "#a9691f");
+  fill(2, gold);
+  fill(5.5, "#5a1524");
+  isolated(context, () => {
+    trace(context, bannerOutline(width, height, 6.5), true);
+    context.clip();
+    const cloth = context.createLinearGradient(0, 0, 0, height);
+    cloth.addColorStop(0, "#cf4238");
+    cloth.addColorStop(0.5, "#b3302c");
+    cloth.addColorStop(1, "#8a1f2a");
+    context.fillStyle = cloth;
+    context.fillRect(0, 0, width, height);
+    // Soft folds near both ends, where the cloth hangs loose.
+    for (const at of [1.05, 1.75]) {
+      for (const middle of [height * at, width - height * at]) {
+        const wide = height * 0.3;
+        const fold = context.createLinearGradient(
+          middle - wide,
+          0,
+          middle + wide,
+          0,
+        );
+        fold.addColorStop(0, "rgba(255,150,120,0)");
+        fold.addColorStop(0.35, "rgba(255,150,120,.22)");
+        fold.addColorStop(0.55, "rgba(60,8,24,.34)");
+        fold.addColorStop(1, "rgba(60,8,24,0)");
+        context.fillStyle = fold;
+        context.fillRect(middle - wide, 0, wide * 2, height);
+      }
+    }
+  });
+  // A thin golden thread inside the trim.
+  trace(context, bannerOutline(width, height, 10), true);
+  context.lineWidth = 1.2;
+  context.strokeStyle = "rgba(255,214,120,.75)";
+  context.stroke();
+}
+
+/** Turns a short heading into a banner. */
+export function asBanner<T extends HTMLElement>(element: T): T {
+  paintBehind(element, drawBanner);
+  return element;
+}
+
 interface SignEnd {
   /** Red, green and blue of the light it throws on the wood. */
   readonly light: string;

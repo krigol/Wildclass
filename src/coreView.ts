@@ -5,6 +5,7 @@ import type { ForgedGear, GearGoal } from "./forge";
 import { describeGear, type Gear } from "./gear";
 import { coreIcon, gearCard, paintedGearRow } from "./gearView";
 import {
+  paintedBanner,
   paintedCard,
   paintedNote,
   paintedPage,
@@ -65,7 +66,7 @@ export function dropView(
     const card = gearCard(gear, level, origin, consume);
     card.classList.add("offer");
     card.prepend(
-      create("h2", "ribbon", TITLES[goal]),
+      paintedBanner(TITLES[goal]),
       create("p", "hint", HINTS[goal]),
       coreIcon(gear),
     );
