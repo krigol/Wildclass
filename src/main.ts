@@ -757,4 +757,10 @@ function copyButton(report: readonly string[]): HTMLElement {
   return copy;
 }
 
-show(...landingView(wasConnected(), showStart));
+show(
+  ...landingView(wasConnected(), () => {
+    showStart();
+    // The button to get here is far down the page.
+    window.scrollTo(0, 0);
+  }),
+);

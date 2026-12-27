@@ -64,6 +64,8 @@ export interface Stage {
  * canvas rarely lines up with the screen's own dots. More can't be seen.
  */
 const DENSITY = 2;
+/** A picture as big as the window would otherwise be too much work on a big screen. */
+const MAX_DOTS = 4_000_000;
 /** For computers that can't keep up with the many dots. */
 const LOW_DENSITY = 1;
 /** Below about 35 pictures a second, in milliseconds. */
@@ -359,14 +361,15 @@ export function livingPicture(
     watchSpeed(milliseconds);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const pixelWidth = Math.round(width * density);
-    const pixelHeight = Math.round(height * density);
+    const dots = Math.min(density, Math.sqrt(MAX_DOTS / (width * height || 1)));
+    const pixelWidth = Math.round(width * dots);
+    const pixelHeight = Math.round(height * dots);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     }
     if (pixelWidth > 0 && pixelHeight > 0) {
-      context.setTransform(density, 0, 0, density, 0, 0);
+      context.setTransform(dots, 0, 0, dots, 0, 0);
       context.imageSmoothingQuality = "high";
       const time = stillness.matches ? 0 : milliseconds / 1000;
       paint(context, width, height, time);

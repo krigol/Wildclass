@@ -1,4 +1,4 @@
-import { drawCore } from "./art/core";
+import { type CoreLook, drawCore } from "./art/core";
 import type { Context } from "./art/draw";
 import { eatingMoment } from "./art/eating";
 import { loadImages } from "./art/images";
@@ -23,7 +23,7 @@ const ICON_SIZE = 200;
 const MILLISECONDS_PER_PICTURE = 50;
 
 /** A picture of the core, whose colours can keep flowing. It stays empty without paintings. */
-function coreIcon(core: Gear, flows = true): HTMLCanvasElement {
+export function coreIcon(core: CoreLook, flows = true): HTMLCanvasElement {
   const canvas = create("canvas", "gear-icon");
   canvas.width = ICON_SIZE;
   canvas.height = ICON_SIZE;
