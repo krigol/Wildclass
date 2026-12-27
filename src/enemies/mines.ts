@@ -98,15 +98,15 @@ export const MINE_ENEMIES = {
   /** The boss. Below half health its shell breaks, and fire pours out of it. */
   wyrm: {
     name: "The Cindermaw",
-    health: 624,
+    health: 1248,
     moves: [
-      { name: "Tail sweep", damage: 49, shield: 0, tires: 1 },
-      { name: "Coil", damage: 31, shield: 45 },
+      { name: "Tail sweep", damage: 98, shield: 0, tires: 1 },
+      { name: "Coil", damage: 62, shield: 45 },
       {
         name: "Fire breath",
-        damage: 73,
+        damage: 146,
         shield: 0,
-        ailment: { name: "fire", amount: 12 },
+        ailment: { name: "fire", amount: 24 },
       },
     ],
     secondPhase: {
@@ -114,13 +114,13 @@ export const MINE_ENEMIES = {
       moves: [
         {
           name: "Magma spit",
-          damage: 23,
+          damage: 46,
           hits: 3,
           shield: 0,
-          ailment: { name: "fire", amount: 14 },
+          ailment: { name: "fire", amount: 28 },
         },
-        { name: "Deep breath", damage: 0, shield: 40, grows: 10 },
-        { name: "Swallow whole", damage: 109, shield: 0, drains: true },
+        { name: "Deep breath", damage: 0, shield: 40, grows: 20 },
+        { name: "Swallow whole", damage: 218, shield: 0, drains: true },
       ],
     },
   },
