@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ACTS, type Act } from "./acts";
 import {
   ENOUGH_EXPERIENCE,
   leastExperience,
@@ -15,12 +16,13 @@ function seeded(seed: number): () => number {
   };
 }
 
-const paths: readonly Path[] = Array.from({ length: 500 }, (_, index) =>
-  makePath(seeded(index + 1)),
-);
+const pathsOf = (act: Act): readonly Path[] =>
+  Array.from({ length: 300 }, (_, index) => makePath(act, seeded(index + 1)));
 const placesIn = (path: Path) => path.flat().map(({ place }) => place);
 
-describe("a path", () => {
+describe.each(ACTS)("a path through $name", (act) => {
+  const paths = pathsOf(act);
+
   it("starts with two fights, and ends with a rest and the boss", () => {
     for (const path of paths) {
       expect(path).toHaveLength(10);
@@ -97,7 +99,9 @@ describe("a path", () => {
       const met = path
         .flat()
         .flatMap((stop) => (stop.place === "fight" ? [stop.enemy] : []));
-      expect(new Set(met.slice(0, 6)).size).toBe(6);
+      const kinds = act.enemies.length;
+      expect(new Set(met.slice(0, kinds)).size).toBe(kinds);
+      expect(new Set(met)).toEqual(new Set(act.enemies));
     }
   });
 
@@ -108,7 +112,7 @@ describe("a path", () => {
       );
       steps.slice(1).forEach((met, index) => {
         const both = [...(steps[index] ?? []), ...met];
-        if (both.length > 6) return;
+        if (both.length > act.enemies.length) return;
         expect(new Set(both).size).toBe(both.length);
       });
     }

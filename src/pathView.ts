@@ -1,3 +1,4 @@
+import { actPlan } from "./acts";
 import { type Context, newLayer, type Point } from "./art/draw";
 import { type ImageName, loadImages, urlOf } from "./art/images";
 import { drawCompass, drawLake, drawLand } from "./art/map/land";
@@ -47,6 +48,14 @@ const FIGURE_WIDTHS = {
   bat: 88,
   boar: 90,
   tree: 88,
+  kobold: 76,
+  crawler: 90,
+  hound: 90,
+  miner: 82,
+  shaman: 78,
+  golem: 94,
+  spider: 98,
+  wyrm: 142,
   reeve: 142,
   event: 72,
   rest: 72,
@@ -73,7 +82,7 @@ function newMapLayer(): Context {
 const lands = new WeakMap<Path, HTMLCanvasElement>();
 
 function landOf(run: Run, seed: number): HTMLCanvasElement {
-  const { path } = run;
+  const { act, path } = run;
   const known = lands.get(path);
   if (known) return known;
   const layer = newMapLayer();
@@ -81,7 +90,7 @@ function landOf(run: Run, seed: number): HTMLCanvasElement {
     list.map((_, index) => middleOf(path, { step, index }, seed)),
   );
   drawPaper(layer);
-  drawLand(layer, [MAP_START, ...stops], roadsOf(run, seed), seed);
+  drawLand(layer, [MAP_START, ...stops], roadsOf(run, seed), seed, act);
   drawCompass(layer, [1100, 142], 46);
   drawLake(layer, [1062, 528]);
   drawCurl(layer);
@@ -207,7 +216,7 @@ export function pathView(
     "div",
     "map",
     drawMap(run, seed),
-    create("h2", "", "Choose your way"),
+    create("h2", "", actPlan(run.act).name),
     ...stops,
     drawCrosses(run, seed),
   );

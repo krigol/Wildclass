@@ -113,7 +113,9 @@ export function dropView(
 }
 
 export function dropTitle(enemyName: string): HTMLElement {
-  return create("h2", "", `What the ${enemyName} left behind`);
+  // Some names already begin with it.
+  const name = enemyName.replace(/^The /, "");
+  return create("h2", "", `What the ${name} left behind`);
 }
 
 /** The slime eats the piece. The player can go on at any time. */

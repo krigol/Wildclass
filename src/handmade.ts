@@ -92,6 +92,12 @@ export function handmadeSkill(
   avoidNames: readonly string[],
 ): Skill {
   const versions = VERSIONS.map((version) => build(direction, version));
-  const fresh = versions.find((skill) => !avoidNames.includes(skill.name));
-  return fresh ?? (versions[0] as Skill);
+  // A hero that knows them all gets a second kind of the same technique.
+  for (let rank = 1; ; rank++) {
+    const ranked = versions.map((skill) =>
+      rank === 1 ? skill : { ...skill, name: `${skill.name} ${rank}` },
+    );
+    const fresh = ranked.find((skill) => !avoidNames.includes(skill.name));
+    if (fresh) return fresh;
+  }
 }

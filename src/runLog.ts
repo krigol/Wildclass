@@ -30,7 +30,9 @@ export function stopLine(
   changes: readonly string[] = [],
 ): string {
   const place = capitalise(currentStop(run)?.place ?? "start");
-  return [`${run.route.length} ${place}: ${what}.`, ...changes].join(" ");
+  return [`${run.act}.${run.route.length} ${place}: ${what}.`, ...changes].join(
+    " ",
+  );
 }
 
 function describePiece(gear: Gear, level: number): string {

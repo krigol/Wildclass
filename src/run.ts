@@ -1,3 +1,4 @@
+import { actPlan, LAST_ACT } from "./acts";
 import { growsWithTraining } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { pickCost } from "./cost";
@@ -8,7 +9,13 @@ import { type Fight, type Hero, maxHealth, startFight } from "./fight";
 import type { Gear } from "./gear";
 import { pickIdea } from "./ideas";
 import { levelUpTypes, type Random, type TypeMix } from "./levelUp";
-import { EXPERIENCE, makePath, type Path, type Stop } from "./path";
+import {
+  ENOUGH_EXPERIENCE,
+  EXPERIENCE,
+  makePath,
+  type Path,
+  type Stop,
+} from "./path";
 import type { Skill, SpellClass } from "./skill";
 import {
   type Goal,
@@ -23,8 +30,11 @@ export const STARTING_SKILLS = 2;
 
 /** A new skill replaces an old one once the hero knows this many. */
 export const MAX_SKILLS = 6;
-/** The experience needed for each level after the first. */
-export const LEVELS_AT = [1, 2, 3, 5, 7] as const;
+/**
+ * The experience needed for each level after the first. Each act brings as much as
+ * every route has, so all of an act's levels can be reached in it.
+ */
+export const LEVELS_AT = [1, 2, 3, 5, 7, 8, 9, 10, 12, 14] as const;
 export const MAX_LEVEL = LEVELS_AT.length + 1;
 
 /** Shares of full health. */
@@ -38,6 +48,8 @@ export interface Position {
 }
 
 export interface Run {
+  /** From 1. */
+  readonly act: number;
   readonly hero: Hero;
   readonly usage: Usage;
   readonly experience: number;
@@ -59,6 +71,7 @@ export function startRun(types: readonly SpellClass[], random: Random): Run {
     throw new RangeError(`Pick ${STARTING_SKILLS} different types`);
   }
   return {
+    act: 1,
     hero: {
       level: 1,
       health: maxHealth({ level: 1, gear: [] }),
@@ -67,7 +80,7 @@ export function startRun(types: readonly SpellClass[], random: Random): Run {
     },
     usage: NO_USAGE,
     experience: 0,
-    path: makePath(random),
+    path: makePath(actPlan(1), random),
     route: [],
   };
 }
@@ -102,7 +115,8 @@ export function travel(run: Run, index: number): Run {
 export function startStopFight(run: Run): Fight {
   const stop = currentStop(run);
   if (!stop || !("enemy" in stop)) throw new RangeError("Nobody to fight here");
-  return startFight(run.hero, enemyAt(stop.enemy, run.route.length));
+  const { growth } = actPlan(run.act);
+  return startFight(run.hero, enemyAt(stop.enemy, run.route.length, growth));
 }
 
 /** Changes health by a share of full health. This alone never kills the hero. */
@@ -125,14 +139,15 @@ export function finishFight(run: Run, fight: Fight): Run {
   };
 }
 
-/** The step whose fight always drops gear, so that every run finds some early. */
+/** The step whose fight always drops gear, so that every act has some early. */
 const FIRST_GEAR_STEP = 2;
 
-/** Whether winning here brings a piece of gear. */
+/** Whether winning here brings a piece of gear. After the last boss, there is no use for it. */
 export function dropsGear(run: Run): boolean {
   const place = currentStop(run)?.place;
   return (
     place === "elite" ||
+    (place === "boss" && run.act < LAST_ACT) ||
     (place === "fight" && run.route.length === FIRST_GEAR_STEP)
   );
 }
@@ -197,17 +212,47 @@ export function levelFor(experience: number): number {
   return 1 + LEVELS_AT.filter((needed) => experience >= needed).length;
 }
 
-export function canLevelUp({ hero, experience }: Run): boolean {
-  return hero.level < levelFor(experience);
+/** All the experience that counts by the end of this act. */
+export function experienceLimit(act: number): number {
+  return act * ENOUGH_EXPERIENCE;
 }
 
-/** Experience still needed for the next level, or undefined at the last one. */
+export function canLevelUp({ act, hero, experience }: Run): boolean {
+  return hero.level < levelFor(Math.min(experience, experienceLimit(act)));
+}
+
+/** Whether the act's boss is beaten and another act follows. */
+export function isActDone(run: Run): boolean {
+  return currentStop(run)?.place === "boss" && run.act < LAST_ACT;
+}
+
+/**
+ * The next act, with full health and a new path. Experience that was too much for
+ * the last act is lost, so that every act has the same number of level-ups.
+ */
+export function nextAct(run: Run, random: Random): Run {
+  if (!isActDone(run)) throw new RangeError("This act isn't over yet");
+  const act = run.act + 1;
+  return {
+    ...run,
+    act,
+    hero: { ...run.hero, health: maxHealth(run.hero) },
+    experience: experienceLimit(run.act),
+    path: makePath(actPlan(act), random),
+    route: [],
+  };
+}
+
+/** Experience still needed for the next level, or undefined at the act's last one. */
 export function experienceLeft({
+  act,
   hero,
   experience,
-}: Pick<Run, "hero" | "experience">): number | undefined {
+}: Pick<Run, "act" | "hero" | "experience">): number | undefined {
   const needed = LEVELS_AT[hero.level - 1];
-  return needed === undefined ? undefined : Math.max(0, needed - experience);
+  return needed === undefined || needed > experienceLimit(act)
+    ? undefined
+    : Math.max(0, needed - experience);
 }
 
 /** A hero who only had skills with a cooldown could be left with nothing to do. */

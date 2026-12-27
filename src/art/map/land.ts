@@ -309,20 +309,127 @@ const graves: Doodle = (context) => {
     [26, 1],
   ]);
 };
-/** Which drawings the land has, from the edge of the forest to the boss. */
-const LAND: readonly (readonly Doodle[])[] = [
-  [oak, oak, hills, pine],
-  [pine, pine, oak, mountain],
-  [reeds, pine, dead, reeds],
-  [graves, dead, mountain, dead],
+/** The way into a mine, with beams around the dark. */
+const mineshaft: Doodle = (context) => {
+  context.beginPath();
+  context.moveTo(-28, 0);
+  context.quadraticCurveTo(-24, -34, 0, -36);
+  context.quadraticCurveTo(24, -34, 28, 0);
+  context.closePath();
+  context.fillStyle = "#cfa969";
+  context.fill();
+  context.stroke();
+  shape(
+    context,
+    [
+      [-11, 0],
+      [-9, -21],
+      [9, -21],
+      [11, 0],
+    ],
+    "#6b4330",
+  );
+  isolated(context, () => {
+    context.lineWidth = 3.6;
+    strokes(
+      context,
+      [
+        [-12, 0],
+        [-10, -22],
+      ],
+      [
+        [12, 0],
+        [10, -22],
+      ],
+      [
+        [-15, -22],
+        [15, -22],
+      ],
+    );
+  });
+};
+const crystals: Doodle = (context) => {
+  for (const [x, height, lean] of [
+    [-10, 20, -5],
+    [11, 17, 6],
+    [0, 32, 1],
+  ] as const) {
+    shape(
+      context,
+      [
+        [x - 6, 0],
+        [x - 6 + lean, -height * 0.7],
+        [x + lean, -height],
+        [x + 6 + lean, -height * 0.7],
+        [x + 6, 0],
+      ],
+      "#c9c08e",
+    );
+    strokes(context, [
+      [x + lean, -height],
+      [x + 1, 0],
+    ]);
+  }
+};
+const minecart: Doodle = (context) => {
+  shape(
+    context,
+    [
+      [-19, -20],
+      [19, -20],
+      [14, -5],
+      [-14, -5],
+    ],
+    "#b98a55",
+  );
+  for (const x of [-8, 8]) {
+    context.beginPath();
+    context.arc(x, -3, 4.5, 0, 7);
+    context.fillStyle = "#e0c48c";
+    context.fill();
+    context.stroke();
+  }
+  strokes(
+    context,
+    [
+      [-27, 2],
+      [27, 2],
+    ],
+    [
+      [-12, -20],
+      [-7, -27],
+      [0, -23],
+      [6, -28],
+      [12, -20],
+    ],
+  );
+};
+
+/**
+ * Which drawings the land of each act has, from where the hero enters to the boss.
+ */
+const LANDS: readonly (readonly (readonly Doodle[])[])[] = [
+  [
+    [oak, oak, hills, pine],
+    [pine, pine, oak, mountain],
+    [reeds, pine, dead, reeds],
+    [graves, dead, mountain, dead],
+  ],
+  [
+    [hills, dead, mineshaft, hills],
+    [mountain, minecart, crystals, mountain],
+    [crystals, mineshaft, mountain, minecart],
+    [mountain, crystals, dead, mountain],
+  ],
 ];
 
-/** Fills the free space with trees, hills and graves. */
+/** Fills the free space with what grows and stands in this act. */
 export function drawLand(
   context: Context,
   stops: readonly Point[],
   roads: readonly Road[],
   seed: number,
+  act: number,
 ): void {
   const taken: Point[] = [];
   const free = ([x, y]: Point) =>
@@ -358,7 +465,7 @@ export function drawLand(
         0,
         Math.min(3, Math.floor((x / WIDTH) * 4 + (roll - 0.5) * 0.5)),
       );
-      const list = LAND[zone] ?? [];
+      const list = LANDS[act - 1]?.[zone] ?? [];
       context.translate(x, y);
       const size = 0.86 + scatter(y) * 0.24;
       context.scale(size, size);

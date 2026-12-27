@@ -1,5 +1,6 @@
+import type { Act } from "./acts";
 import type { EnemyId } from "./enemies";
-import { EVENTS, type EventId } from "./events";
+import type { EventId } from "./events";
 import type { Random } from "./levelUp";
 
 type Place =
@@ -31,16 +32,6 @@ export const ENOUGH_EXPERIENCE = 7;
 const START_STEPS = 2;
 const MIDDLE_STEPS = 6;
 const FIRST_ELITE_STEP = 3;
-
-const NORMAL_ENEMIES: readonly EnemyId[] = [
-  "wolf",
-  "sentinel",
-  "witch",
-  "toad",
-  "bat",
-  "boar",
-];
-const ELITE_ENEMIES: readonly EnemyId[] = ["ogre", "tree"];
 
 /** The most important ones first, because the last ones don't always fit. */
 const SPECIAL_PLACES = [
@@ -143,8 +134,8 @@ function addPlaces(steps: Draft[][], random: Random): void {
   }
 }
 
-/** A new random path. Every route is fair, but no two paths are the same. */
-export function makePath(random: Random): Path {
+/** A new random path through an act. Every route is fair, but no two are the same. */
+export function makePath(act: Act, random: Random): Path {
   const sizes = [
     ...Array.from({ length: START_STEPS }, () => 2),
     ...Array.from({ length: MIDDLE_STEPS }, () => 2 + pickIndex(2, random)),
@@ -162,9 +153,9 @@ export function makePath(random: Random): Path {
   });
   addPlaces(steps, random);
 
-  const events = shuffled(Object.keys(EVENTS) as EventId[], random);
-  const dealEnemy = dealer(NORMAL_ENEMIES, random);
-  const dealElite = dealer(ELITE_ENEMIES, random);
+  const events = shuffled(act.events, random);
+  const dealEnemy = dealer(act.enemies, random);
+  const dealElite = dealer(act.elites, random);
   let before: readonly EnemyId[] = [];
   return steps.map((stops) => {
     // Different enemies side by side, so the choice between two fights matters.
@@ -178,6 +169,7 @@ export function makePath(random: Random): Path {
       ...fill(place, {
         enemy: () => meet(dealEnemy),
         elite: () => meet(dealElite),
+        boss: act.boss,
         events,
       }),
       next,
@@ -190,18 +182,22 @@ export function makePath(random: Random): Path {
 interface Supply {
   readonly enemy: () => EnemyId;
   readonly elite: () => EnemyId;
+  readonly boss: EnemyId;
   readonly events: EventId[];
 }
 
 /** Decides who or what waits at this place. */
-function fill(place: Stop["place"], { enemy, elite, events }: Supply): Place {
+function fill(
+  place: Stop["place"],
+  { enemy, elite, boss, events }: Supply,
+): Place {
   switch (place) {
     case "fight":
       return { place, enemy: enemy() };
     case "elite":
       return { place, enemy: elite() };
     case "boss":
-      return { place, enemy: "reeve" };
+      return { place, enemy: boss };
     case "event": {
       const event = events.pop();
       if (!event) throw new RangeError("There are more stops than events");

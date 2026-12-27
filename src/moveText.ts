@@ -10,28 +10,27 @@ import {
 
 /** What the move does, so that every trick can be seen coming. */
 export function describeMove(move: EnemyMove): string {
-  const {
-    damage,
-    hits = 1,
-    shield,
-    heals,
-    drains,
-    ailment,
-    saps,
-    grows,
-  } = move;
+  const { damage, hits = 1, shield, heals, drains, saps, grows } = move;
+  const { ailment, tires = 0, seals } = move;
   // These need an attack that takes health, so a weakened one can lose them.
-  const isStopped = damage <= 0 && (drains || ailment !== undefined);
+  const through = [
+    ...(ailment
+      ? [
+          `${ailment.name} for ${ailment.amount} a turn over ${AILMENT_TURNS} turns`,
+        ]
+      : []),
+    ...(tires > 0 ? [`you have ${tires} less energy next turn`] : []),
+    ...(seals ? ["your last skill is sealed for a turn"] : []),
+  ];
+  const isStopped = damage <= 0 && (drains || through.length > 0);
   const parts = [
     ...(damage > 0
       ? [`${damage} damage${hits > 1 ? `, ${hits} times` : ""}`]
       : []),
     ...(isStopped ? ["no damage"] : []),
     ...(drains && !isStopped ? ["heals by the health you lose"] : []),
-    ...(ailment && !isStopped
-      ? [
-          `${ailment.name} for ${ailment.amount} a turn over ${AILMENT_TURNS} turns if it gets through your shield`,
-        ]
+    ...(through.length > 0 && !isStopped
+      ? [`${through.join(" and ")} if it gets through your shield`]
       : []),
     ...(saps
       ? [

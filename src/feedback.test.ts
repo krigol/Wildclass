@@ -28,7 +28,7 @@ describe("the run report", () => {
   it("says how the run ended and with what", () => {
     const lines = runReport(lost);
     expect(lines[0]).toBe(
-      `Result: Lost to ${fight.enemy.kind.name} in step 1 of ${run.path.length}, with ${fight.enemy.health} enemy health left`,
+      `Result: Lost to ${fight.enemy.kind.name} in act 1, step 1 of ${run.path.length}, with ${fight.enemy.health} enemy health left`,
     );
     expect(lines).toContain("Level: 1");
     expect(lines).toContain("1 Fight: a line");

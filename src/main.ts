@@ -1,4 +1,6 @@
 import "./style.css";
+import { actPlan, LAST_ACT } from "./acts";
+import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
 import { mixDamage } from "./balance";
@@ -26,9 +28,11 @@ import {
   currentStop,
   dropsGear,
   finishFight,
+  isActDone,
   levelUp,
   levelUpChoices,
   MAX_SKILLS,
+  nextAct,
   type Run,
   rest,
   rollResult,
@@ -137,7 +141,7 @@ function showStart(picked: readonly SpellClass[] = []): void {
     create(
       "p",
       "",
-      `Choose your way through the forest, up to The Hollow Reeve. On the way you swallow gear that makes you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
+      `Your road leads through ${LAST_ACT} acts, and a boss waits at the end of each. On the way you swallow gear that makes you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
     ),
     create("div", "cards", ...cards),
     create("div", "actions", begin),
@@ -227,14 +231,33 @@ function whatChanged(before: Run, after: Run): string[] {
  */
 function continueRun(run: Run, news: readonly string[], gained = 0): void {
   if (canLevelUp(run)) void showLevelUp(run, news);
+  else if (isActDone(run)) showNextAct(run, news);
   else showPath(run, news, gained);
+}
+
+/** Between two acts, the hero rests and hears where the road leads. */
+function showNextAct(run: Run, news: readonly string[]): void {
+  const next = nextAct(run, Math.random);
+  const plan = actPlan(next.act);
+  showLog(news);
+  show(
+    ...actView(next.act, plan, () => {
+      story.push(`Act ${next.act}: ${plan.name}, with full health.`);
+      showPath(next);
+    }),
+  );
+}
+
+/** Whether the last boss is beaten, once the fight at this stop is won. */
+function isRunWon(run: Run): boolean {
+  return currentStop(run)?.place === "boss" && run.act === LAST_ACT;
 }
 
 function showFight(run: Run, fight: Fight): void {
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
     story.push(fightLine(run, fight));
-    if (fight.outcome === "lost" || currentStop(run)?.place === "boss") {
+    if (fight.outcome === "lost" || isRunWon(run)) {
       showEnd(run, fight);
       return;
     }
@@ -249,8 +272,9 @@ function showFight(run: Run, fight: Fight): void {
   if (aiReady) wakeAi();
   const stop = currentStop(run);
   if (stop && "enemy" in stop) {
+    const { places } = actPlan(run.act);
     scene.update({
-      forest: stop.place === "fight" ? "twilight" : "dusk",
+      place: places[stop.place === "fight" ? "fight" : "elite"],
       enemy: stop.enemy,
       hero: slimeLook(run.hero.level, run.usage),
     });
@@ -356,7 +380,9 @@ async function showLevelUp(run: Run, news: readonly string[]): Promise<void> {
   const offers = new Promise<void>((resolve) => {
     offersReady = resolve;
   });
-  const lastFight = story.findLast((line) => /^\d+ (Fight|Elite)/.test(line));
+  const lastFight = story.findLast((line) =>
+    /^[\d.]+ (Fight|Elite|Boss)/.test(line),
+  );
   const wishes = aiReady
     ? wishPanel(level, {
         onWish: async (wish) => {
@@ -511,7 +537,7 @@ function feedbackLink(report: readonly string[]): HTMLElement {
 }
 
 function showEnd(run: Run, fight: Fight): void {
-  const { hero, route, path } = run;
+  const { act, hero, route, path } = run;
   const won = fight.outcome === "won";
   const report = runReport({
     run,
@@ -529,7 +555,7 @@ function showEnd(run: Run, fight: Fight): void {
       "",
       won
         ? `${fight.enemy.kind.name} is defeated, and you have ${fight.health} health left.`
-        : `${fight.enemy.kind.name} won in step ${route.length} of ${path.length}, with ${fight.enemy.health} health left.`,
+        : `${fight.enemy.kind.name} won in act ${act}, step ${route.length} of ${path.length}, with ${fight.enemy.health} health left.`,
     ),
     create(
       "div",
