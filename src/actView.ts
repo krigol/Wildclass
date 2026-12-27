@@ -19,7 +19,7 @@ export function actView(
     create(
       "p",
       "",
-      "You sleep for a whole day and wake up with full health. Your skills and gear stay with you, but everything here is stronger.",
+      "You sleep for a whole day and wake up with full health. Your skills and monster cores stay with you, but everything here is stronger.",
     ),
     create("div", "actions", button("Go on", onEnter)),
   ];

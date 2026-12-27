@@ -3,8 +3,9 @@ import { type Changes, describeResult, describeTrigger } from "./describe";
 import type { Effect, Skill, SpellClass } from "./skill";
 
 /**
- * Equipment. The slime swallows what it finds, so there are no slots, and every
- * piece works by itself for the rest of the run.
+ * A monster core, which is what the player always reads. The code says "gear",
+ * because "core" already means an effect that a skill can't do without. The slime
+ * consumes cores, so there are no slots, and each one works for the whole run.
  */
 export interface Gear {
   readonly name: string;

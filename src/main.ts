@@ -399,7 +399,7 @@ function timeGear(forged: readonly ForgedGear[], level: number): void {
     if (!timing) continue;
     timedSkills.push({
       ...timing,
-      name: gear.byAi ? gear.name : "Gear",
+      name: gear.byAi ? gear.name : "Monster core",
       level,
       isGear: true,
       used: gear.byAi === true,
@@ -408,7 +408,7 @@ function timeGear(forged: readonly ForgedGear[], level: number): void {
   }
 }
 
-/** The beaten enemy leaves two pieces of gear, and the slime eats one. */
+/** The beaten monster had a core, and the slime consumes one of its two forms. */
 async function showDrop(
   run: Run,
   news: readonly string[],
@@ -428,8 +428,8 @@ async function showDrop(
         "p",
         "",
         aiReady
-          ? "The AI looks at how you fought, and makes something out of the remains…"
-          : "Something in the remains still glows…",
+          ? "The AI looks at how you fought, and wakes the essence inside the core…"
+          : "Something still glows inside…",
       ),
     );
     made = await forgeGear(
@@ -704,7 +704,7 @@ function showEnd(run: Run, fight: Fight): void {
     ),
     ...(hero.gear.length > 0
       ? [
-          create("h2", "", "What your slime swallowed"),
+          create("h2", "", "The monster cores inside your slime"),
           create(
             "div",
             "cards",

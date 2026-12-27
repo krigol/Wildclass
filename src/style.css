@@ -386,7 +386,7 @@ main:has(.scene) #ai {
 .gear-piece {
   display: block;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 0.5rem;
   background: none;
 }
 .gear-piece .gear-icon {
@@ -398,9 +398,15 @@ main:has(.scene) #ai {
   outline: 0.2rem solid #fff;
 }
 .gear > .gear-icon {
-  width: 6rem;
-  height: 6rem;
-  margin: 0.2rem auto 0.6rem;
+  width: 100%;
+  height: 9rem;
+  margin: 0.6rem 0;
+  padding: 0.7rem;
+  box-sizing: border-box;
+  border-radius: 0.6rem;
+  /* Dark, so that a core stands out on a card of its own colour. */
+  background: radial-gradient(#46508a, #1d2440 65%);
+  object-fit: contain;
 }
 .gear-slot > .gear {
   position: absolute;

@@ -89,7 +89,7 @@ export function startView(
     create(
       "p",
       "",
-      `Your road leads through ${LAST_ACT} acts, and a boss waits at the end of each. Beat one, and you can save a skill for later runs. On the way you swallow gear that makes you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
+      `Your road leads through ${LAST_ACT} acts, and a boss waits at the end of each. Beat one, and you can save a skill for later runs. On the way you consume monster cores that make you far stronger, and you will need it. As you gain experience, you learn skills shaped by how you fight. Every type starts with a simple attack for 1 energy that hints at how it plays. In a fight, switching to another type within a turn adds ${mixDamage(1)} damage, healing or shield, depending on the skill.`,
     ),
     ...saved,
     create("div", "cards", ...types),

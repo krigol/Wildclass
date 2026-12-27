@@ -178,6 +178,29 @@ describe("buildGear", () => {
     expect(powerOf(effects) + health).toBeGreaterThan(31);
   });
 
+  it("mixes up to three types, but waits for skills of at most two", () => {
+    const hero = {
+      ...open,
+      types: ["fire", "frost", "holy"],
+    } as const satisfies GearRequest;
+    const types = (when: string) =>
+      buildGear(
+        proposal([power("hurt_enemy", when)], { types: hero.types }),
+        hero,
+      ).types;
+    expect(types("every_turn")).toEqual(["fire", "frost", "holy"]);
+    const same = "each_time_hero_uses_same_type";
+    expect(types(same)).toEqual(["fire", "frost"]);
+    // This rule leaves nothing for the power, so no effect waits for the types.
+    const answer = proposal([power("hurt_enemy", same)], {
+      types: hero.types,
+      rule: "more_energy",
+    });
+    expect(
+      buildGear(answer, { ...hero, goal: "wild", laws: LAWS }).types,
+    ).toHaveLength(3);
+  });
+
   it("drops a boost that can't help when the fight begins", () => {
     const boost = { boost: "double_if_enemy_nearly_dead" };
     const build = (request: GearRequest, when: string, effect: string) =>

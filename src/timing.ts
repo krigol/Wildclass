@@ -29,7 +29,7 @@ export interface SkillTiming {
   readonly work?: ModelWork;
 }
 
-/** One skill or piece of gear that the model was asked for. */
+/** One skill or monster core that the model was asked for. */
 export interface TimedSkill extends SkillTiming {
   /** The skill's name, or which choice it was for if the answer wasn't usable. */
   readonly name: string;

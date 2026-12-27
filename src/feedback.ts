@@ -65,7 +65,7 @@ export function runReport(finished: FinishedRun): string[] {
     }),
     ...hero.gear.map(
       (piece) =>
-        `Gear: ${piece.name} (${piece.types.map(capitalise).join(" + ")}${piece.byAi ? ", by AI" : ""}): ${describeGear(piece, hero.level).join(". ")}`,
+        `Core: ${piece.name} (${piece.types.map(capitalise).join(" + ")}${piece.byAi ? ", by AI" : ""}): ${describeGear(piece, hero.level).join(". ")}`,
     ),
     ...finished.story,
     ...timingReport(finished.timedSkills),

@@ -40,9 +40,9 @@ import {
 } from "./wish";
 
 /**
- * Makes gear out of a beaten enemy. The model decides what a piece does, from the
- * fight and the hero's skills. Code picks which options it sees, checks that the
- * piece can work, and sets the numbers.
+ * Finds out what is in the core of a beaten monster. The model decides what a core
+ * does, from the fight and the hero's skills. Code picks which options it sees,
+ * checks that the core can work, and sets the numbers.
  */
 export type GearGoal = "fits" | "wild";
 
@@ -69,7 +69,9 @@ const LAW_PRICES: Readonly<Record<Law, number>> = {
 /** With less than this, a power would be too weak to notice. It becomes health. */
 const LEAST_POWER = 6;
 const MAX_POWERS: Readonly<Record<GearGoal, number>> = { fits: 2, wild: 1 };
-const MAX_GEAR_TYPES = 2;
+const MAX_GEAR_TYPES = 3;
+/** With three, a power that waits for a skill of these types would hardly wait. */
+const MAX_TYPES_TO_WAIT_FOR = 2;
 /**
  * Fewer options than there are, so that two runs don't find the same gear. A small
  * model shown everything picked the curse and the same boost half of the time.
@@ -82,37 +84,33 @@ const OFFERED_LAWS = 3;
 const MAX_PLAN_LENGTH = 100;
 const MAX_GEAR_FLAVOUR = 110;
 
-const REMAINS: Readonly<Record<EnemyId, string>> = {
-  wolf: "a wolf grown through with thorns: fangs, thorny hide, a wild heart",
-  sentinel:
-    "a dead knight in grave armour: a cracked shield, a rusty helmet, a grave lamp",
-  witch: "a swamp witch: hexed beads, a bottle of mist, a crooked wand",
-  ogre: "a huge ogre bound in iron: broken chains, an iron tooth, a boulder fist",
-  toad: "a bloated swamp toad: a poison sac, a warty hide, a sticky tongue",
-  bat: "a huge blood-drinking bat: a long fang, a torn wing, a sharp ear",
-  boar: "a raging boar full of brambles: a curved tusk, bristles, a hot snout",
-  tree: "a walking gallows tree: an old noose, a black root, a rusty lantern",
-  kobold:
-    "a kobold with a candle on its head: a fuse, a dented helmet, black powder",
-  crawler:
-    "a beetle covered in crystals: a glowing shard, a shell plate, a pincer",
-  hound: "a hound of burning rock: an ember tooth, a hot coal, a cracked paw",
-  miner: "the ghost of a miner: a cold lantern, a rusty pickaxe, a lost ring",
-  shaman:
-    "a mushroom shaman: a glowing cap, a string of beads, a bag of spores",
-  golem: "a golem of slag and iron: a furnace grate, an iron knuckle, hot slag",
-  spider: "a giant spider queen: a venom fang, a silk knot, a hairy leg",
-  wyrm: "a molten wyrm: a burning scale, a horn, a drop of magma",
-  guard:
-    "an empty suit of armour: a dented visor, a halberd blade, a cold rivet",
-  gargoyle: "a stone gargoyle: a stone claw, a frozen horn, a grey feather",
-  banshee: "a wailing ghost: a torn veil, a silver comb, a bottled scream",
-  doctor: "a plague doctor: a bone needle, a green bottle, a beak mask",
-  jester: "a dead court jester: a golden bell, a thin knife, half a mask",
-  headsman: "an executioner: a whetstone, an axe splinter, a black hood",
-  colossus: "a giant made of bones: a horned skull, a rib, a heap of teeth",
-  king: "a king with nothing inside: a cracked crown, a frozen ring, a sword shard",
-  reeve: "a hollow judge of the dead: a scythe, a bone seal, a black robe",
+/** What a monster was like, because that is what its core is full of. */
+const NATURES: Readonly<Record<EnemyId, string>> = {
+  wolf: "a wolf grown through with thorns, wild and always hungry",
+  sentinel: "a dead knight who guards graves and never puts down the shield",
+  witch: "a swamp witch full of hexes, mist and old grudges",
+  ogre: "a huge ogre bound in iron, with endless strength and rage",
+  toad: "a bloated swamp toad, brimming with poison",
+  bat: "a huge bat that drinks blood in the dark",
+  boar: "a raging boar full of brambles that never stops charging",
+  tree: "a walking gallows tree with deep black roots and old ghosts",
+  kobold: "a kobold with a candle on its head, a black powder thief",
+  crawler: "a beetle covered in glowing crystals, hard as the mountain",
+  hound: "a hound of burning rock with embers for breath",
+  miner: "the ghost of a miner, still digging in the cold and dark",
+  shaman: "a mushroom shaman, full of spores and slow healing",
+  golem: "a golem of slag and iron with a furnace inside",
+  spider: "a giant spider queen of venom and silk",
+  wyrm: "a molten wyrm as old as the mountain, with magma for blood",
+  guard: "an empty suit of armour, moved only by an old oath",
+  gargoyle: "a stone gargoyle that has watched over the snow for ages",
+  banshee: "a wailing ghost made of grief and cold wind",
+  doctor: "a plague doctor who mixes cures and sickness",
+  jester: "a dead court jester, cruel, quick and always laughing",
+  headsman: "an executioner who never needed a second blow",
+  colossus: "a giant made of the bones of an army",
+  king: "a king with nothing inside but cold light and hunger for power",
+  reeve: "a hollow judge of the dead, who weighs every soul",
 };
 
 const { at_once: _now, two_turns_later: _bloom, ...WAITING_WORDS } = WHEN_WORDS;
@@ -353,8 +351,8 @@ export function gearSchema({
 }
 
 const GOALS: Readonly<Record<GearGoal, string>> = {
-  fits: "Make one piece that multiplies what this hero already does best. Look for a power that happens again and again because of the hero's own skills.",
-  wild: "Make one strange piece that bends a rule of the game, so that the hero can fight in a way that was impossible before.",
+  fits: "Make a core that multiplies what this hero already does best. Look for a power that happens again and again because of the hero's own skills.",
+  wild: "Make a strange core that bends a rule of the game, so that the hero can fight in a way that was impossible before.",
 };
 
 export function gearPrompt(request: GearRequest): string {
@@ -364,7 +362,7 @@ export function gearPrompt(request: GearRequest): string {
     request.types.map((type) => [type, TYPE_MEANINGS[type]]),
   );
   return [
-    "You make magic equipment for a turn-based RPG on a dark fantasy frontier. The hero is a slime. It swallows a piece of each strong enemy it beats, and the piece works inside it by itself, forever.",
+    "You make monster cores for a turn-based RPG on a dark fantasy frontier. A monster core is the crystal inside a powerful monster that holds all of its essence. The hero is a slime. It consumes the core of each powerful monster it beats, and the core works inside it by itself, forever.",
     GOALS[goal],
     "",
     "The hero's skills:",
@@ -374,7 +372,7 @@ export function gearPrompt(request: GearRequest): string {
     ),
     ...(gear.length > 0 ? ["", ...gearLines(gear, level)] : []),
     "",
-    `The hero just beat ${enemyName}, ${REMAINS[enemy]}.`,
+    `The hero just beat ${enemyName}, ${NATURES[enemy]}.`,
     `The fight: ${lastFight}`,
     "",
     ...(isWild
@@ -389,16 +387,16 @@ export function gearPrompt(request: GearRequest): string {
     ...meanings("boost:", only(GEAR_BOOSTS, request.boosts)),
     "",
     "Answer with JSON:",
-    "- plan: at most 12 words on why this piece fits the hero's skills.",
+    "- plan: at most 12 words on why this core fits the hero's skills.",
     ...(isWild
       ? ["- rule: the one that changes the most for this hero's skills."]
       : []),
-    `- types: one or ${MAX_GEAR_TYPES}, the most important one first.`,
+    `- types: one to ${MAX_GEAR_TYPES}, the most important one first. Their colours flow through the core.`,
     isWild
       ? "- powers: none, or one that works well with the rule. weight is always 1."
       : `- powers: one or ${MAX_POWERS.fits} that work well together. weight is 1 to ${MAX_WEIGHT} for its importance.`,
-    `- name: an evocative name of 2 to 4 words for a thing taken from ${enemyName}, at most ${MAX_NAME_LENGTH} characters, clearly different from: ${request.avoidNames.join(", ")}.`,
-    "- flavour: how the thing looks inside the slime, and not what it does. One short sentence, at most 12 words.",
+    `- name: an evocative name of 2 to 4 words for this core, about the essence of ${enemyName}. Never an object or a body part, and without the word core. At most ${MAX_NAME_LENGTH} characters, clearly different from: ${request.avoidNames.join(", ")}.`,
+    "- flavour: how the crystal looks or what stirs inside it, and not what it does. One short sentence, at most 12 words.",
   ].join("\n");
 }
 
@@ -501,13 +499,18 @@ type Parts = Pick<Gear, "name" | "flavour" | "types"> & {
   readonly powers: readonly WeightedEffect[];
 };
 
-function assemble({ law, powers, ...looks }: Parts): Gear {
+function assemble({ law, powers, types, ...looks }: Parts): Gear {
   const { effects, left } = priced(
     powers,
     GEAR_POWER - (law ? LAW_PRICES[law] : 0),
   );
+  const waitsForTypes = effects.some(({ when }) => when === "skill");
   return {
     ...looks,
+    types: types.slice(
+      0,
+      waitsForTypes ? MAX_TYPES_TO_WAIT_FOR : MAX_GEAR_TYPES,
+    ),
     health: GEAR_HEALTH + Math.round(left),
     ...(law ? { law } : {}),
     effects,
@@ -521,7 +524,7 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
   }
   const { types } = proposal;
   if (!Array.isArray(types) || types.length === 0) {
-    throw new InvalidSkillError("The piece has no type");
+    throw new InvalidSkillError("The core has no type");
   }
   const read = types.map((type: unknown) => pick(type, request.types, "type"));
   const powers = readPowers(proposal.powers, request);
@@ -530,7 +533,7 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
       ? fromWord<Law>(only(LAW_WORDS, request.laws), proposal.rule, "rule")
       : undefined;
   if (!law && powers.length === 0) {
-    throw new InvalidSkillError("The piece does nothing");
+    throw new InvalidSkillError("The core does nothing");
   }
   const name = text(proposal.name, MAX_NAME_LENGTH, "Name");
   const isTaken = (other: string) => other.toLowerCase() === name.toLowerCase();
@@ -545,69 +548,69 @@ export function buildGear(proposal: unknown, request: GearRequest): Gear {
   const piece = assemble({
     name,
     flavour,
-    types: [...new Set(read)].slice(0, MAX_GEAR_TYPES),
+    types: [...new Set(read)],
     law,
     powers,
   });
   return isHonest(flavour, piece.effects)
     ? piece
-    : { ...piece, flavour: `It was part of ${request.enemyName} once.` };
+    : { ...piece, flavour: `It still beats like ${request.enemyName}.` };
 }
 
 type Handmade = readonly [name: string, when: Trigger, type: EffectType];
 
-/** Two pieces for each type, for games without AI. */
+/** Two cores for each type, for games without AI. */
 const HANDMADE: Readonly<Record<SpellClass, readonly Handmade[]>> = {
   physical: [
-    ["Whetted Fang", "attack", "damage"],
-    ["Dented Breastplate", "turn", "shield"],
+    ["Whetted Hunger", "attack", "damage"],
+    ["Unbroken Guard", "turn", "shield"],
   ],
   fire: [
-    ["Coal That Never Cools", "attack", "burn"],
-    ["Cinder Gland", "hit", "burn"],
+    ["Heat That Never Cools", "attack", "burn"],
+    ["Cinder Grudge", "hit", "burn"],
   ],
   frost: [
-    ["Splinter of Winter", "hit", "weaken"],
-    ["Frozen Tear", "start", "freeze"],
+    ["Breath of Winter", "hit", "weaken"],
+    ["Frozen Heartbeat", "start", "freeze"],
   ],
   storm: [
     ["Bottled Thunder", "skill", "damage"],
-    ["Humming Nail", "turn", "empower"],
+    ["Humming Static", "turn", "empower"],
   ],
   nature: [
     ["Beating Seed", "turn", "heal"],
-    ["Nest of Thorns", "hit", "damage"],
+    ["Spite of Thorns", "hit", "damage"],
   ],
   shadow: [
-    ["Leech Pearl", "turn", "drain"],
-    ["Cracked Black Mirror", "start", "curse"],
+    ["Leeching Dark", "turn", "drain"],
+    ["Mirrored Malice", "start", "curse"],
   ],
   holy: [
-    ["Bell Without a Church", "skill", "shield"],
-    ["Candle of the Drowned", "attack", "heal"],
+    ["Echo of a Prayer", "skill", "shield"],
+    ["Mercy of the Drowned", "attack", "heal"],
   ],
 };
 
 const HANDMADE_LAWS: Readonly<Record<Law, string>> = {
-  encore: "Second Tongue",
+  encore: "Twin Echo",
   spark: "Stolen Heartbeat",
-  bulwark: "Ossified Shell",
-  haste: "Restless Cog",
-  wildfire: "Everburning Wick",
-  pack: "Pack Leader's Collar",
-  blend: "Prism Eye",
-  undying: "Coin for the Ferryman",
+  bulwark: "Ossified Will",
+  haste: "Restless Pulse",
+  wildfire: "Everburning Wrath",
+  pack: "Call of the Pack",
+  blend: "Prismatic Soul",
+  undying: "Refusal to Die",
 };
 
 /** A piece without AI. It only repeats a name if there are no others left. */
 export function handmadeGear(request: GearRequest, random: Random): Gear {
   const { types, laws, avoidNames } = request;
-  const flavour = "It drifts slowly through the jelly, and never dissolves.";
+  const flavour = "Light turns slowly inside it, and never goes out.";
   const [law] = pickSome(laws, 1, random);
-  const [first = "physical"] = types;
   if (law) {
     const name = HANDMADE_LAWS[law];
-    return assemble({ name, flavour, types: [first], law, powers: [] });
+    // Without a power that waits for a type, they are only its colours.
+    return assemble({ name, flavour, types, law, powers: [] });
   }
   const all = types.flatMap((type) =>
     HANDMADE[type].map((made) => ({ type, made })),
@@ -661,7 +664,7 @@ async function forgeOne(
     return {
       goal,
       gear: handmadeGear(request, random),
-      problem: `The AI's piece couldn't be used: ${reason}.`,
+      problem: `The AI's core couldn't be used: ${reason}.`,
       timing: timing(),
     };
   }
