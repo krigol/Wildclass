@@ -1,6 +1,6 @@
 import { type Hero, maxHealth } from "../fight";
 import { slimeLook } from "../slimeLook";
-import { NO_USAGE, type Usage } from "../usage";
+import type { Usage } from "../usage";
 import { fillCircle, isolated, mix, type Point, scatter, TURN } from "./draw";
 import type { Rank } from "./slime/body";
 import {
@@ -26,9 +26,12 @@ interface Size {
 }
 
 const NEW_LEVEL: Size = { burst: 0.7, seconds: 2.6, power: 0.25 };
-/** A new rank changes the body. At rank 3 it is the biggest moment of a run. */
-const NEW_RANK: Readonly<Record<Rank, Size>> = {
-  1: NEW_LEVEL,
+/**
+ * An evolution, by the rank that the slime has after it. At rank 1 it only gets its
+ * colours, and at rank 3 it is the biggest moment of a run.
+ */
+const EVOLUTION: Readonly<Record<Rank, Size>> = {
+  1: { burst: 1.1, seconds: 3.2, power: 0.45 },
   2: { burst: 1.4, seconds: 3.6, power: 0.55 },
   3: { burst: 3.2, seconds: 6.4, power: 1 },
 };
@@ -151,25 +154,30 @@ function cover(
   context.fillRect(0, 0, width, height);
 }
 
-/** The slime of this hero reaches the next level, and perhaps the next rank. */
+const EVOLUTION_LABELS: Readonly<Record<Rank, string>> = {
+  1: "takes on the colours of its magic",
+  2: "grows legs",
+  3: "takes its final form",
+};
+
+/** The slime of this hero reaches the next level, and perhaps evolves. */
 export function levelUpMoment(hero: Hero, usage: Usage): Moment {
   const level = hero.level + 1;
-  // The first level comes with the first fight, which also gives the slime its
-  // colour. Later the types change between fights, not here.
-  const before = slimeLook(hero.level, hero.level === 1 ? NO_USAGE : usage);
+  const before = slimeLook(hero.level, usage);
   const after = slimeLook(level, usage);
   const { rank } = after;
-  const isNewRank = rank !== before.rank;
-  const plan = isNewRank ? NEW_RANK[rank] : NEW_LEVEL;
+  const getsColours = before.types.length === 0 && after.types.length > 0;
+  const evolves = getsColours || rank !== before.rank;
+  const plan = evolves ? EVOLUTION[rank] : NEW_LEVEL;
   const { burst, seconds, power } = plan;
   const light = TYPE_LIGHT[after.types[0] ?? "physical"];
   const health = maxHealth({ ...hero, level }) - maxHealth(hero);
-  /** Only a new rank makes the forest go dark. */
-  const darkness = isNewRank ? 0.7 * power : 0;
+  /** Only an evolution makes the forest go dark. */
+  const darkness = evolves ? 0.7 * power : 0;
 
   return playMoment({
-    label: isNewRank
-      ? `Your slime reaches level ${level} and grows into a new body`
+    label: evolves
+      ? `Your slime reaches level ${level} and ${EVOLUTION_LABELS[rank]}`
       : `Your slime reaches level ${level}`,
     seconds,
     forest: "forest-twilight",
@@ -185,11 +193,11 @@ export function levelUpMoment(hero: Hero, usage: Usage): Moment {
         at < burst
           ? between(at, burst * 0.5, burst) ** 2 * 0.6
           : mix(0.85, rank === 3 ? 0.4 : 0, between(at, burst + 0.4, seconds));
-      if (isNewRank) drawRays(stage, light, rays * power);
+      if (evolves) drawRays(stage, light, rays * power);
       drawShockwave(stage, light, at - burst - FALL, power);
       const sparks = Math.round(mix(14, 70, power));
       drawSparks(stage, stage.belly, light, at - burst, sparks);
-      if (isNewRank) {
+      if (evolves) {
         drawSparks(
           stage,
           stage.belly,
@@ -208,7 +216,7 @@ export function levelUpMoment(hero: Hero, usage: Usage): Moment {
       }
       if (at >= burst) {
         const flash = (1 - between(at, burst, burst + 0.6)) ** 2;
-        if (isNewRank) cover(stage, "255,252,240", flash * 0.9 * power);
+        if (evolves) cover(stage, "255,252,240", flash * 0.9 * power);
       }
       const share = between(at, burst + 0.5, Math.min(seconds, burst + 1.7));
       drawNote(stage, `+${health} full health`, share);

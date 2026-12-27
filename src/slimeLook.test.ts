@@ -1,16 +1,35 @@
 import { expect, it } from "vitest";
+import { LAST_ACT } from "./acts";
+import { EXPERIENCE } from "./path";
+import { experienceLimit, levelFor, MAX_LEVEL } from "./run";
 import { slimeLook } from "./slimeLook";
 import { NO_USAGE } from "./usage";
 
-it("grows at levels 3 and 5", () => {
-  const ranks = [1, 2, 3, 4, 5, 6].map(
-    (level) => slimeLook(level, NO_USAGE).rank,
+const FIRE = { ...NO_USAGE, fire: { ready: 5, used: 2 } };
+
+/** The look before an act's second fight and after it. Both of its first stops are fights. */
+function secondFight(act: number) {
+  const before = experienceLimit(act - 1) + EXPERIENCE.fight;
+  return [before, before + EXPERIENCE.fight].map((experience) =>
+    slimeLook(levelFor(experience), FIRE),
   );
-  expect(ranks).toEqual([1, 1, 2, 2, 3, 3]);
+}
+
+it("evolves with the second fight of each act", () => {
+  const plain = { rank: 1, types: [] };
+  const coloured = { rank: 1, types: ["fire"] };
+  const withLegs = { rank: 2, types: ["fire"] };
+  const final = { rank: 3, types: ["fire"] };
+  expect(LAST_ACT).toBe(3);
+  expect(slimeLook(1, FIRE)).toEqual(plain);
+  expect(secondFight(1)).toEqual([plain, coloured]);
+  expect(secondFight(2)).toEqual([coloured, withLegs]);
+  expect(secondFight(3)).toEqual([withLegs, final]);
+  expect(slimeLook(MAX_LEVEL, FIRE)).toEqual(final);
 });
 
-it("is a plain slime until the player has used a type", () => {
-  expect(slimeLook(1, NO_USAGE).types).toEqual([]);
+it("has no colours without a used type", () => {
+  expect(slimeLook(MAX_LEVEL, NO_USAGE).types).toEqual([]);
 });
 
 it("shows only used types, with the most used one first", () => {
@@ -20,7 +39,7 @@ it("shows only used types, with the most used one first", () => {
     storm: { ready: 5, used: 5 },
     frost: { ready: 5, used: 0 },
   };
-  expect(slimeLook(1, usage).types).toEqual(["storm", "fire"]);
+  expect(slimeLook(3, usage).types).toEqual(["storm", "fire"]);
 });
 
 it("shows at most three types", () => {
@@ -31,5 +50,5 @@ it("shows at most three types", () => {
     frost: { ready: 5, used: 3 },
     holy: { ready: 5, used: 4 },
   };
-  expect(slimeLook(1, usage).types).toEqual(["holy", "frost", "storm"]);
+  expect(slimeLook(3, usage).types).toEqual(["holy", "frost", "storm"]);
 });
