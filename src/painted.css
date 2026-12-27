@@ -139,6 +139,8 @@ main:has(.painted) #log:empty {
   width: fit-content;
   max-width: 50em;
   margin: 0.4em auto;
+  /* The ends of a low sheet are worn further in. */
+  padding-inline: 3.4em;
   box-sizing: border-box;
   text-align: center;
 }
@@ -261,4 +263,23 @@ main:has(.painted) #log:empty {
 .ending summary {
   text-align: center;
   cursor: pointer;
+}
+
+.traveling .note > p {
+  font-size: 0.95em;
+}
+/* The map lies in front of the place that it shows. */
+.traveling {
+  padding: 0.3em 1em;
+  box-sizing: border-box;
+}
+.painted.traveling .note {
+  max-width: none;
+  margin: 0 auto;
+  padding-block: 1.1em 1.6em;
+}
+.traveling .path-status {
+  gap: 0 2em;
+  margin: 0;
+  font-size: 1.15em;
 }

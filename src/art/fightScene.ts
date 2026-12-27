@@ -278,10 +278,11 @@ function drawFight(
   const { top: forestTop, height: forestHeight } = drawPlace(stage);
 
   const isNarrow = width / height < 1.3;
-  // Everything in front of the background is sized by this. The tallest enemies
-  // still fit between the numbers at the top and the skills at the bottom.
+  // Everything in front of the background is sized by this. In most
+  // windows, the tallest enemies fit between the numbers and the skills.
   const unit = Math.min(height, width * (isNarrow ? 0.74 : 0.6)) * 0.7;
-  const ground = forestTop + forestHeight * (place.feet - 0.07);
+  // Raised, so that the skills don't cover the slime.
+  const ground = forestTop + forestHeight * place.feet - height * 0.08;
   const heroX = width * (isNarrow ? 0.24 : 0.29);
   const enemyX = width * 0.7;
 

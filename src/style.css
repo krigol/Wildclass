@@ -61,7 +61,7 @@ code {
   margin: 0.4rem 0;
 }
 /* These pictures need the space, so that everything fits on one screen. */
-main:has(.map, .moment, .landing, .painted) :is(h1, #tagline) {
+main:has(.moment, .landing, .painted) :is(h1, #tagline) {
   display: none;
 }
 .scene {
@@ -418,17 +418,16 @@ main:has(.map, .moment, .landing, .painted) :is(h1, #tagline) {
 .option button {
   margin-top: auto;
 }
-/* The map is wider than the text, as far as it fits in the window. */
+/* The map is as big as it can be with the notes above and below it in sight. */
 .map-scroller {
-  --wide: max(100%, min(76rem, 100vw - 4.5rem, (100vh - 10rem) * 1.9));
-  width: var(--wide);
-  margin-left: calc((100% - var(--wide)) / 2);
+  width: min(100%, (100vh - 12.5em) * 1.9);
+  margin: 0 auto;
   overflow-x: auto;
 }
 /* From here on, 1cqw is a hundredth of the map's width. */
 .map {
   position: relative;
-  min-width: 64rem;
+  min-width: 52rem;
   aspect-ratio: 1216 / 640;
   container-type: inline-size;
 }

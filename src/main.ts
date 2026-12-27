@@ -205,7 +205,7 @@ function castOf({ hero, usage }: Run): Cast {
 function showPath(run: Run, news: readonly string[] = [], gained = 0): void {
   save(run, { at: "done" });
   showLog(news);
-  show(...pathView(run, gained, (index) => showStop(travel(run, index))));
+  show(pathView(run, gained, (index) => showStop(travel(run, index))));
 }
 
 function showStop(run: Run, actions: readonly Action[] = []): void {
