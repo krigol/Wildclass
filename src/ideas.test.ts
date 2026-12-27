@@ -93,7 +93,7 @@ it("makes a working skill from every idea, at every cost, without AI", () => {
     const types = idea.types as unknown as TypeMix;
     const direction = directionFor(types, { idea, cost });
     const names = new Set<string>();
-    for (let version = 0; version < 4; version++) {
+    for (let version = 0; version < 9; version++) {
       const skill = handmadeSkill(direction, [...names]);
       names.add(skill.name);
       expect(skill.effects).toEqual(
@@ -103,6 +103,6 @@ it("makes a working skill from every idea, at every cost, without AI", () => {
       );
       expect(skill.cost).toBe(cost);
     }
-    expect(names.size).toBe(4);
+    expect(names.size).toBe(9);
   }
 });

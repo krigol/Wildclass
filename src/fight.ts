@@ -225,7 +225,7 @@ export function canUse(fight: Fight, index: number): boolean {
 function plannedMove({ enemy, movesMade }: Fight): EnemyMove {
   const { kind, changedAt } = enemy;
   const { secondPhase } = kind;
-  if (secondPhase && changedAt !== undefined) {
+  if (secondPhase && changedAt !== undefined && movesMade >= changedAt) {
     const { moves } = secondPhase;
     return moves[(movesMade - changedAt) % moves.length] ?? moves[0];
   }
@@ -296,6 +296,14 @@ function changePhase(fight: Fight): Fight {
     { ...fight, enemy: { ...enemy, changedAt: movesMade } },
     secondPhase.text,
   );
+}
+
+/** The hero ended the turn knowing the next move, so a new phase begins after it. */
+function keepPlan(before: Fight, after: Fight): Fight {
+  const { enemy, movesMade } = after;
+  return before.enemy.changedAt === enemy.changedAt
+    ? after
+    : { ...after, enemy: { ...enemy, changedAt: movesMade + 1 } };
 }
 
 /** The skills used this turn, in order. */
@@ -1016,7 +1024,8 @@ export function endTurn(fight: Fight): Fight {
   const ended: Fight = { ...fight, log: [], energy: 0 };
   const passed = trigger(ended, "turn");
   const bloomed = trigger(passed, "bloom", ({ turns }) => turns === 1);
-  const after = enemyActs(heroSuffers(enemyBurns(alliesAttack(bloomed))));
+  const ready = heroSuffers(enemyBurns(alliesAttack(bloomed)));
+  const after = enemyActs(keepPlan(fight, ready));
   if (after.outcome !== "fighting") return after;
   const cooldowns = after.cooldowns.map((turns) => Math.max(0, turns - 1));
   return {

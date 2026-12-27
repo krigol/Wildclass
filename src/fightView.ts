@@ -45,7 +45,8 @@ function enemyPanel(fight: Fight): HTMLElement {
     healthBar(enemy.kind.name, enemy.health, enemy.kind.health),
     create("p", "plan", describePlan(fight)),
     statusLine([
-      enemy.shield > 0 && `${enemy.shield} shield`,
+      enemy.shield > 0 &&
+        `${enemy.shield} shield${enemy.kind.hardShell ? " that never fades" : ""}`,
       enemy.burns.length > 0 && `Burning for ${total(enemy.burns)} a turn`,
       enemy.weakens.length > 0 && `Weakened by ${total(enemy.weakens)}`,
       enemy.curses > 0 &&

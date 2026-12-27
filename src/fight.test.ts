@@ -737,6 +737,30 @@ describe("tricks of enemies", () => {
     expect(nextMove(endTurn(later)).damage).toBe(2);
   });
 
+  it("still makes the announced move when burning begins the second phase", () => {
+    const boss: EnemyKind = {
+      ...withMove({ damage: 1 }),
+      secondPhase: {
+        text: "It cracks open!",
+        moves: [
+          { name: "Spit", damage: 20, shield: 0 },
+          { name: "Bite", damage: 3, shield: 0 },
+        ],
+      },
+    };
+    const start = fightWith([], boss);
+    const burning = {
+      ...start,
+      enemy: { ...start.enemy, health: 52, burns: [{ amount: 5, turns: 1 }] },
+    };
+    expect(nextMove(burning).damage).toBe(1);
+    const cracked = endTurn(burning);
+    expect(cracked.log).toContain("It cracks open!");
+    expect(cracked.health).toBe(start.health - 1);
+    expect(nextMove(cracked).damage).toBe(20);
+    expect(nextMove(endTurn(cracked)).damage).toBe(3);
+  });
+
   it("heals itself, but not above full health", () => {
     const tree = withMove({ damage: 0, heals: 12 });
     expect(endTurn(hurt(fightWith([], tree), 50)).enemy.health).toBe(62);
