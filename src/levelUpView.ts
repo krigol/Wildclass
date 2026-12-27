@@ -30,7 +30,7 @@ const PAPERS = { note: 15_000, offers: 16_000, known: 19_000 };
 
 /** The same forest that the slime grew in. */
 export function levelUpPage(...content: readonly HTMLElement[]): HTMLElement {
-  return paintedPage("leveling", "twilight", ...content);
+  return paintedPage("leveling column", "twilight", ...content);
 }
 
 function describeOrigin({ made }: Choice): string {

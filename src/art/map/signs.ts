@@ -16,9 +16,9 @@ function board(context: Context, points: readonly Point[], fill: string): void {
   context.stroke();
 }
 /** A canvas for a drawing of 100 by 100. */
-function newSign(): Context {
-  const context = newLayer(300, 300);
-  context.scale(3, 3);
+function newSign(size = 300): Context {
+  const context = newLayer(size, size);
+  context.scale(size / 100, size / 100);
   context.lineJoin = context.lineCap = "round";
   context.lineWidth = 3.4;
   context.strokeStyle = LINE;
@@ -111,8 +111,8 @@ export function signpost(): HTMLCanvasElement {
 }
 
 /** Somewhere to sleep. */
-export function campfire(): HTMLCanvasElement {
-  const context = newSign();
+export function campfire(size?: number): HTMLCanvasElement {
+  const context = newSign(size);
   for (const [x, y] of [
     [17, 86],
     [83, 86],

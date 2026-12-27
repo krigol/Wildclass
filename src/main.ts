@@ -7,6 +7,8 @@ import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
 import { createFightScene } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
+import type { PlaceName } from "./art/places";
+import type { Cast } from "./art/scenery";
 import type { Rescue } from "./askModel";
 import { addPlace, type Collection, keep } from "./collection";
 import { connectView } from "./connectView";
@@ -184,6 +186,15 @@ function showStart(): void {
   );
 }
 
+/** Where the hero is outside of the hardest fights. */
+function placeOf(run: Run): PlaceName {
+  return actPlan(run.act).places.fight;
+}
+
+function castOf({ hero, usage }: Run): Cast {
+  return { hero: slimeLook(hero.level, usage) };
+}
+
 function showPath(run: Run, news: readonly string[] = [], gained = 0): void {
   save(run, { at: "done" });
   showLog(news);
@@ -201,17 +212,23 @@ function showStop(run: Run, actions: readonly Action[] = []): void {
     case "event": {
       const event = EVENTS[stop.event];
       show(
-        experienceBar(run),
-        ...eventView(event, run.hero, (choice) => {
-          const result = rollResult(choice, Math.random);
-          const after = applyResult(run, result);
-          const news = whatChanged(run, after);
-          story.push(stopLine(run, `${event.title}, ${choice.label}`, news));
-          if (result.training) {
-            save(after, { at: "training" });
-            showTraining(after, news);
-          } else continueRun(after, news, after.experience - run.experience);
-        }),
+        eventView(
+          placeOf(run),
+          castOf(run),
+          event,
+          run.hero,
+          experienceBar(run),
+          (choice) => {
+            const result = rollResult(choice, Math.random);
+            const after = applyResult(run, result);
+            const news = whatChanged(run, after);
+            story.push(stopLine(run, `${event.title}, ${choice.label}`, news));
+            if (result.training) {
+              save(after, { at: "training" });
+              showTraining(after, news);
+            } else continueRun(after, news, after.experience - run.experience);
+          },
+        ),
       );
       return;
     }
@@ -226,7 +243,7 @@ function showStop(run: Run, actions: readonly Action[] = []): void {
 
 function showRest(run: Run): void {
   show(
-    ...restView(run.hero, {
+    restView(placeOf(run), castOf(run), run.hero, {
       onRest: () => {
         const rested = rest(run);
         const news = whatChanged(run, rested);
@@ -244,9 +261,9 @@ function showTraining(
   news: readonly string[],
   onBack?: () => void,
 ): void {
-  showLog(news);
+  showLog([]);
   show(
-    ...trainingView(run.hero, {
+    trainingView(placeOf(run), run.hero, news, {
       onTrain: (index) => {
         const name = run.hero.skills[index]?.name;
         story.push(stopLine(run, `Trained ${name}`));
@@ -343,7 +360,7 @@ function showNextAct(run: Run, news: readonly string[]): void {
   const plan = actPlan(next.act);
   showLog(news);
   show(
-    ...actView(next.act, plan, () => {
+    actView(next.act, plan, castOf(next), () => {
       story.push(`Act ${next.act}: ${plan.name}, with full health.`);
       showPath(next);
     }),

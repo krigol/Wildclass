@@ -39,7 +39,7 @@ function corePage(
   // Some names already begin with it.
   const name = enemyName.replace(/^The /, "");
   const title = paintedTitle(`The core of the ${name}`);
-  return paintedPage("cores", "dusk", title, ...content);
+  return paintedPage("cores column", "dusk", title, ...content);
 }
 
 /** The screen while the core is being made, or while the AI is gone. */
