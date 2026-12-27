@@ -16,7 +16,7 @@ import {
   type Path,
   type Stop,
 } from "./path";
-import type { Skill, SpellClass } from "./skill";
+import { isBasic, type Skill, type SpellClass } from "./skill";
 import {
   type Goal,
   type MadeSkill,
@@ -72,14 +72,14 @@ const skillOf = (pick: StartingPick): Skill =>
   typeof pick === "string" ? BASE_SKILLS[pick] : pick;
 
 /**
- * The type whose basic attack comes on top. Saved skills all have a cooldown, so a
- * hero with nothing else could often do nothing, or never hurt anyone.
+ * The type whose basic attack comes on top. A hero with only
+ * saved skills could often do nothing, or never hurt anyone.
  */
 export function needsBasicAttack(
   picks: readonly StartingPick[],
 ): SpellClass | undefined {
   const skills = picks.map(skillOf);
-  return hasReadySkill(skills) ? undefined : skills[0]?.types[0];
+  return hasBasicAttack(skills) ? undefined : skills[0]?.types[0];
 }
 
 export function startRun(picks: readonly StartingPick[], random: Random): Run {
@@ -275,16 +275,16 @@ export function experienceLeft({
     : Math.max(0, needed - experience);
 }
 
-/** A hero who only had skills with a cooldown could be left with nothing to do. */
-function hasReadySkill(skills: readonly Skill[]): boolean {
-  return skills.some((skill) => skill.cooldown === 0);
+/** A hero without a basic attack could be left with nothing to do. */
+function hasBasicAttack(skills: readonly Skill[]): boolean {
+  return skills.some(isBasic);
 }
 
 /** Whether the hero can forget this skill to make room for the new one. */
 export function canReplace({ hero }: Run, index: number, by: Skill): boolean {
   return (
     hero.skills[index] !== undefined &&
-    hasReadySkill(hero.skills.with(index, by))
+    hasBasicAttack(hero.skills.with(index, by))
   );
 }
 

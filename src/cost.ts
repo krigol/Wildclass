@@ -1,6 +1,6 @@
 import type { Idea } from "./ideas";
 import type { Random } from "./levelUp";
-import { MAX_COST, type Skill } from "./skill";
+import { isBasic, MAX_COST, type Skill } from "./skill";
 
 interface CostRequest {
   readonly idea?: Idea | undefined;
@@ -17,7 +17,7 @@ export function pickCost(
   { idea, skills }: CostRequest,
   random: Random,
 ): number {
-  const designed = skills.filter((skill) => skill.cooldown > 0);
+  const designed = skills.filter((skill) => !isBasic(skill));
   const owned = (cost: number) =>
     designed.filter((skill) => skill.cost === cost).length;
   const costs: number[] = [];

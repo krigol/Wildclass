@@ -1,0 +1,134 @@
+import { MAX_COOLDOWN } from "./balance";
+import { InvalidSkillError, isRecord, pick } from "./skill";
+
+/**
+ * The energy cost and the cooldown that a wish asks for. A small model often
+ * overlooks them while it designs the skill, so a question of its own finds them
+ * first. They are fixed, and the skill is balanced around them.
+ */
+export interface Terms {
+  readonly cost?: number;
+  readonly cooldown?: number;
+}
+
+const COSTS = {
+  "1_energy": [1, "low cost, cheap"],
+  "2_energy": [2, "medium cost"],
+  "3_energy": [3, "high cost, expensive, all energy"],
+  not_mentioned: [undefined, ""],
+} as const;
+
+const COOLDOWNS = {
+  no_cooldown: [0, "usable several times a turn"],
+  "1_turn": [1, "low or short cooldown"],
+  "2_turns": [2, "medium cooldown"],
+  "3_turns": [3, ""],
+  "4_turns": [4, "high or long cooldown"],
+  "5_turns": [MAX_COOLDOWN, "the longest cooldown"],
+  not_mentioned: [undefined, ""],
+} as const;
+
+type CostWord = keyof typeof COSTS;
+type CooldownWord = keyof typeof COOLDOWNS;
+
+const COST_WORDS = Object.keys(COSTS) as CostWord[];
+const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
+const MAX_QUOTE_LENGTH = 60;
+
+/** The model copies the words first, so it can't miss them or make them up. */
+export const TERMS_SCHEMA = {
+  type: "object",
+  properties: {
+    cost_words: { type: "string", maxLength: MAX_QUOTE_LENGTH },
+    asked_cost: { enum: COST_WORDS },
+    cooldown_words: { type: "string", maxLength: MAX_QUOTE_LENGTH },
+    asked_cooldown: { enum: COOLDOWN_WORDS },
+  },
+  required: ["cost_words", "asked_cost", "cooldown_words", "asked_cooldown"],
+} as const;
+
+function meanings(
+  words: Readonly<Record<string, readonly [unknown, string]>>,
+): string[] {
+  return Object.entries(words).map(([word, [, meaning]]) =>
+    meaning ? `- ${word}: ${meaning}` : `- ${word}`,
+  );
+}
+
+const NOTHING = ["", "not_mentioned"] as const;
+
+function example(
+  wish: string,
+  [costWords, cost]: readonly [string, CostWord] = NOTHING,
+  [cooldownWords, cooldown]: readonly [string, CooldownWord] = NOTHING,
+): string[] {
+  const answer = {
+    cost_words: costWords,
+    asked_cost: cost,
+    cooldown_words: cooldownWords,
+    asked_cooldown: cooldown,
+  };
+  return [`Wish: ${JSON.stringify(wish)}`, JSON.stringify(answer), ""];
+}
+
+export function termsPrompt(wish: string): string {
+  return [
+    'A player wishes for a skill in a game. Find what the wish says about its energy cost and its cooldown. Most wishes say nothing about them. What the skill does, and how strong it is, doesn\'t count. Words like "every turn" or "after two turns" often say when the effect happens, and that isn\'t the cooldown.',
+    "",
+    "asked_cost:",
+    ...meanings(COSTS),
+    "",
+    "asked_cooldown, how many turns the player waits until the next use:",
+    ...meanings(COOLDOWNS),
+    "",
+    "cost_words and cooldown_words are copied from the wish, or empty.",
+    "",
+    ...example(
+      "a cheap ember I can throw again and again",
+      ["cheap", "1_energy"],
+      ["again and again", "no_cooldown"],
+    ),
+    ...example("wolves that bite every turn"),
+    ...example("a rain that heals me at the end of each turn"),
+    ...example("a curse that strikes three turns later, but only one time"),
+    ...example("call a bear, long cooldown is fine", NOTHING, [
+      "long cooldown",
+      "4_turns",
+    ]),
+    ...example("a mighty wave that drowns everyone"),
+    ...example(
+      "a costly storm I can use often",
+      ["costly", "3_energy"],
+      ["use often", "1_turn"],
+    ),
+    `Wish: ${JSON.stringify(wish)}`,
+  ].join("\n");
+}
+
+/** Whether the words are really in the wish, and not only in an example. */
+function isQuoted(words: unknown, wish: string): boolean {
+  if (typeof words !== "string") return false;
+  const plain = (text: string) =>
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  // The spaces keep a part of a word from counting.
+  return (
+    plain(words) !== "" && ` ${plain(wish)} `.includes(` ${plain(words)} `)
+  );
+}
+
+export function readTerms(answer: unknown, wish: string): Terms {
+  if (!isRecord(answer)) {
+    throw new InvalidSkillError("The answer about the cost is not an object");
+  }
+  const [cost] = COSTS[pick(answer.asked_cost, COST_WORDS, "asked cost")];
+  const [cooldown] =
+    COOLDOWNS[pick(answer.asked_cooldown, COOLDOWN_WORDS, "asked cooldown")];
+  return {
+    ...(cost !== undefined && isQuoted(answer.cost_words, wish)
+      ? { cost }
+      : {}),
+    ...(cooldown !== undefined && isQuoted(answer.cooldown_words, wish)
+      ? { cooldown }
+      : {}),
+  };
+}
