@@ -361,6 +361,16 @@ describe("a cost or a cooldown that the wish asks for", () => {
     }
   });
 
+  it("gives a skill without a cooldown as much for health as a basic attack", () => {
+    const { shadow } = BASE_SKILLS;
+    const pact = ask(
+      [effect("hurt_enemy")],
+      { cost: 1, cooldown: 0 },
+      { drawback: "health" },
+    ).skill;
+    expect(powerOf(pact.effects)).toBe(powerOf(shadow.effects));
+  });
+
   it("says when an effect didn't fit", () => {
     const { skill, note } = ask(
       [effect("freeze_enemy", { weight: 3 }), effect("heal_hero")],

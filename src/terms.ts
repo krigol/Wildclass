@@ -109,8 +109,11 @@ export function termsPrompt(wish: string): string {
 function isQuoted(words: unknown, wish: string): boolean {
   if (typeof words !== "string") return false;
   const plain = (text: string) =>
-    text.toLowerCase().replace(/\s+/g, " ").trim();
-  return plain(words) !== "" && plain(wish).includes(plain(words));
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  // The spaces keep a part of a word from counting.
+  return (
+    plain(words) !== "" && ` ${plain(wish)} `.includes(` ${plain(words)} `)
+  );
 }
 
 export function readTerms(answer: unknown, wish: string): Terms {

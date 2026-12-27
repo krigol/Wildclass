@@ -146,6 +146,10 @@ export function budgetFor(
   drawback?: Drawback,
   cooldown = cooldownFor(cost),
 ): number {
+  if (cooldown === 0 && drawback === "health") {
+    // It costs as little health as a basic attack, so it gets as little for it.
+    return (BASE_POWER + BASE_DRAWBACK_HEALTH) * cost;
+  }
   const extra = drawback ? DRAWBACK_POWER[drawback] : 1;
   const patience =
     cooldown === 0

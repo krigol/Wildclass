@@ -757,11 +757,12 @@ function price(
 }
 
 /**
- * Higher costs and cooldowns than the ones asked for, the closest first. One more
+ * What was asked for, and then higher costs and cooldowns, the closest first. One more
  * energy is a bigger change than one more turn.
  */
-function closeTo({ cost, cooldown }: Terms): Terms[] {
-  if (cooldown === undefined) return [];
+function closeTo(asked: Terms): Terms[] {
+  const { cost, cooldown } = asked;
+  if (cooldown === undefined) return [asked];
   const others: Terms[] = [];
   for (let turns = cooldown; turns <= MAX_COOLDOWN; turns++) {
     if (cost === undefined) others.push({ cooldown: turns });
@@ -784,7 +785,7 @@ function priceAsked(
   asked: Terms,
   skills: readonly Skill[],
 ): Priced {
-  for (const terms of [asked, ...closeTo(asked)]) {
+  for (const terms of closeTo(asked)) {
     try {
       return price(wanted, terms.cost ?? cost, drawback, terms, skills);
     } catch (error) {

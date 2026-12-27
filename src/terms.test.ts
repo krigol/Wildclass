@@ -21,6 +21,8 @@ it("reads the cost and the cooldown", () => {
 
 it("ignores what the wish doesn't say", () => {
   expect(readTerms(answer, "a dart")).toEqual({});
+  const part = { ...answer, cost_words: "e", cooldown_words: "," };
+  expect(readTerms(part, "a wave, cheap")).toEqual({});
   const unsure = {
     ...answer,
     cost_words: "",
