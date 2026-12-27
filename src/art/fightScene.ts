@@ -286,7 +286,8 @@ function drawFight(
     drawSlime(layer, feet, size, picture.hero, time);
   });
 
-  const sway = Math.sin(time * 1.3) * 0.05;
+  const { isStill } = place.props;
+  const sway = isStill ? 0 : Math.sin(time * 1.3) * 0.05;
   const left: Point = [width * 0.5 - unit * 0.16, height + unit * 0.035];
   const right: Point = [width * 0.5 + unit * 0.42, height + unit * 0.05];
   drawProp(stage, place.props.front, left, unit * 0.2, { sway });

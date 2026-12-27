@@ -23,6 +23,8 @@ export interface Place {
     readonly large: ImageName;
     readonly small: ImageName;
     readonly front: ImageName;
+    /** Whether what is in front is too heavy to sway. */
+    readonly isStill?: boolean;
   };
 }
 
@@ -80,7 +82,7 @@ export const PLACES = {
     lightFrom: -1,
     haze: "255,140,70",
     shadow: "26,8,14",
-    props: { large: "ore", small: "ore", front: "ore" },
+    props: { large: "ore", small: "ore", front: "ore", isStill: true },
   },
 } as const satisfies Readonly<Record<string, Place>>;
 

@@ -43,3 +43,18 @@ it("makes every trick grow with the steps", () => {
     boar?.[0].moves[1]?.grows ?? 0,
   );
 });
+
+it("gives the enemies of later acts more rage and a second phase that grows", () => {
+  const mines = actPlan(2).growth;
+  const early: EnemyKind = enemyAt("wyrm", 1, mines);
+  const late: EnemyKind = enemyAt("wyrm", 8, mines);
+  expect(early.rage).toBe(mines.rage);
+  expect(enemyAt("reeve", 10, growth)).not.toHaveProperty("rage");
+  expect(early.secondPhase?.moves).toEqual(ENEMIES.wyrm.secondPhase.moves);
+  late.secondPhase?.moves.forEach((move, index) => {
+    const before = early.secondPhase?.moves[index];
+    expect(move.damage + move.shield).toBeGreaterThan(
+      (before?.damage ?? 0) + (before?.shield ?? 0),
+    );
+  });
+});

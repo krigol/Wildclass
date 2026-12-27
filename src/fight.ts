@@ -929,7 +929,13 @@ function healed(enemy: Enemy, amount: number): Enemy {
 /** The last skill used this turn can't be used in the next one. Guard always works. */
 function sealLast(fight: Fight): Fight {
   const last = usedThisTurn(fight)
-    .filter((skill) => skill !== GUARD)
+    .filter(
+      (skill) =>
+        skill !== GUARD &&
+        // One that is used up for the whole fight has nothing left to seal.
+        fight.cooldowns[fight.skills.indexOf(skill)] !==
+          Number.POSITIVE_INFINITY,
+    )
     .at(-1);
   if (!last) return fight;
   const cooldowns = fight.cooldowns.map((turns, index) =>

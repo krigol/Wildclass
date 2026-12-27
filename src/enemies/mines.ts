@@ -2,7 +2,7 @@ import type { EnemyKind } from "../enemies";
 
 /** Act 2. They change what the hero can do, so a single plan no longer works. */
 export const MINE_ENEMIES = {
-  /** The bomb is announced two turns before it goes off. */
+  /** Big boom always follows Light the fuse, so it can be prepared for. */
   kobold: {
     name: "Candle Kobold",
     health: 200,
@@ -95,7 +95,7 @@ export const MINE_ENEMIES = {
       { name: "Swarm of young", damage: 12, hits: 5, shield: 20 },
     ],
   },
-  /** The boss. Below half health its shell breaks, and it stops defending itself. */
+  /** The boss. Below half health its shell breaks, and fire pours out of it. */
   wyrm: {
     name: "The Cindermaw",
     health: 624,

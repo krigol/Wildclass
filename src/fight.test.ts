@@ -201,6 +201,9 @@ describe("how a fight goes", () => {
     const calm = fightWith([]);
     expect(nextMove({ ...calm, turn: RAGE_TURN - 1 }).damage).toBe(10);
     expect(nextMove({ ...calm, turn: RAGE_TURN + 1 }).damage).toBe(16);
+    const wild = { ...calm.enemy, kind: { ...calm.enemy.kind, rage: 7 } };
+    const late = { ...calm, enemy: wild, turn: RAGE_TURN + 1 };
+    expect(nextMove(late).damage).toBe(24);
   });
 
   it("records which skills were ready and used each turn", () => {
@@ -698,6 +701,17 @@ describe("tricks of enemies", () => {
       true,
     ]);
     expect(canUse(endTurn(sealed), 1)).toBe(true);
+  });
+
+  it("seals the skill before one that is used up for the fight", () => {
+    const [first, second] = [skill(["damage", 1]), skill(["damage", 2])];
+    const start = fightWith([first, second], withMove({ seals: true }));
+    const used = [0, 1].reduce(useSkill, start);
+    const [ready = 0] = used.cooldowns;
+    const spent = { ...used, cooldowns: [ready, Number.POSITIVE_INFINITY] };
+    const sealed = endTurn(spent);
+    expect(sealed.log).toContain(`${first.name} is sealed for a turn.`);
+    expect(canUse(sealed, 0)).toBe(false);
   });
 
   it("keeps a hard shell until it is broken", () => {
