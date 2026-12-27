@@ -71,6 +71,23 @@ describe("a run", () => {
     );
   });
 
+  it("can start with skills from earlier runs", () => {
+    const quick: Skill = { ...strike, name: "Quick", cooldown: 1 };
+    const slow: Skill = { ...iceSpike, name: "Slow", cooldown: 2 };
+    const random = () => 0;
+    expect(startRun([quick, "holy"], random).hero.skills).toEqual([
+      quick,
+      holy,
+    ]);
+    // Two skills with a cooldown bring the first one's basic attack.
+    expect(startRun([slow, quick], random).hero.skills).toEqual([
+      iceSpike,
+      slow,
+      quick,
+    ]);
+    expect(() => startRun([slow, slow], random)).toThrow(RangeError);
+  });
+
   it("recovers a little health and gains experience after a fight", () => {
     expect(onlyStrikes.hero.health).toBe(
       20 + maxHealth({ level: 1, gear: [] }) / 10,

@@ -2,8 +2,16 @@ import { capitalise, describeSkill } from "./describe";
 import type { Fight } from "./fight";
 import type { ForgedGear } from "./forge";
 import { describeGear, type Gear } from "./gear";
-import { type Choice, currentStop, type Run } from "./run";
+import { type Choice, currentStop, type Run, type StartingPick } from "./run";
 import type { Skill } from "./skill";
+
+/** Saved skills make a run easier, so the report has to show them. */
+export function startLine(run: Run, picks: readonly StartingPick[]): string {
+  const names = run.hero.skills.map((skill) =>
+    picks.includes(skill) ? `${skill.name} (saved)` : skill.name,
+  );
+  return `Start: ${names.join(", ")}.`;
+}
 
 /** One line for each fight, with what the player used in it. */
 export function fightLine(run: Run, fight: Fight): string {

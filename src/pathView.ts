@@ -36,6 +36,7 @@ const HINTS: readonly (readonly [Stop["place"], string])[] = [
   ["elite", "a hard fight for 2 experience and gear."],
   ["event", "a surprise with a choice."],
   ["rest", "recover health or train a skill."],
+  ["boss", "beat it to save a skill for later runs."],
 ];
 
 /** How wide the drawings are, in units of the map. */

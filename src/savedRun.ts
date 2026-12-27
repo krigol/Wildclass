@@ -1,11 +1,17 @@
-import { ACTS } from "./acts";
+import { LAST_ACT } from "./acts";
 import { ENEMIES } from "./enemies";
 import { EVENTS } from "./events";
 import { endTurn, type Fight, type Hero, useSkill } from "./fight";
 import type { ForgedGear } from "./forge";
 import { type Gear, LAWS } from "./gear";
 import type { Stop } from "./path";
-import type { Choice, Position, Run } from "./run";
+import {
+  type Choice,
+  currentStop,
+  isActDone,
+  type Position,
+  type Run,
+} from "./run";
 import {
   BOOSTS,
   DRAWBACKS,
@@ -38,7 +44,14 @@ export type Stage =
   /** Choosing a skill to train after an event. */
   | { readonly at: "training" }
   /** Done with the stop. A level-up, the next act or the map comes next. */
-  | { readonly at: "done"; readonly offers?: Offers };
+  | {
+      readonly at: "done";
+      readonly offers?: Offers;
+      /** Whether the choice of a skill to save is over, after a boss. */
+      readonly kept?: true;
+    }
+  /** The last boss is beaten, and the skill to save isn't chosen yet. */
+  | { readonly at: "won"; readonly health: number };
 
 export interface SavedRun {
   readonly run: Run;
@@ -102,7 +115,7 @@ function isText(value: unknown): value is string {
 }
 
 /** No amount in a run is ever below zero. */
-function isCount(value: unknown): value is number {
+export function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
@@ -217,7 +230,7 @@ function isRun(value: unknown): value is Run {
   return (
     isIndex(act) &&
     act >= 1 &&
-    act <= ACTS.length &&
+    act <= LAST_ACT &&
     isHero(hero) &&
     isUsage(usage) &&
     isCount(experience) &&
@@ -295,10 +308,9 @@ function isAction(value: unknown): value is Action {
   return value === "end" || isIndex(value);
 }
 
-function isStage(value: unknown, { path, route }: Run): value is Stage {
+function isStage(value: unknown, run: Run): value is Stage {
   if (!isRecord(value)) return false;
-  const here = route.at(-1);
-  const stop = here && path[here.step]?.[here.index];
+  const stop = currentStop(run);
   switch (value.at) {
     case "stop":
       return stop !== undefined && isListOf(value.actions, isAction);
@@ -310,7 +322,15 @@ function isStage(value: unknown, { path, route }: Run): value is Stage {
       );
     case "training":
       return stop?.place === "event";
+    case "won":
+      return (
+        stop?.place === "boss" && run.act === LAST_ACT && isCount(value.health)
+      );
     default:
-      return value.at === "done" && isMissingOr(value.offers, isOffers);
+      return (
+        value.at === "done" &&
+        isMissingOr(value.offers, isOffers) &&
+        (value.kept === undefined || (value.kept === true && isActDone(run)))
+      );
   }
 }

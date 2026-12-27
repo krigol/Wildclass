@@ -143,6 +143,26 @@ describe("a saved run", () => {
     }
   });
 
+  it("remembers a beaten last boss", () => {
+    const path: Path = [[{ place: "boss", enemy: "king", next: [] }]];
+    const won = travel({ ...start, act: 3, path }, 0);
+    const before = saved(won, { at: "won", health: 12 });
+    expect(readRun(writeRun(before))).toMatchObject(before);
+    for (const early of [fighting, { ...won, act: 2 }]) {
+      const text = writeRun(saved(early, { at: "won", health: 12 }));
+      expect(readRun(text)).toBeUndefined();
+    }
+  });
+
+  it("remembers that a skill was saved after a boss", () => {
+    const path: Path = [[{ place: "boss", enemy: "wyrm", next: [] }]];
+    const beaten = travel({ ...start, act: 2, path }, 0);
+    const before = saved(beaten, { at: "done", kept: true });
+    expect(readRun(writeRun(before))).toMatchObject(before);
+    const early = writeRun(saved(afterFight, { at: "done", kept: true }));
+    expect(readRun(early)).toBeUndefined();
+  });
+
   it("remembers the training that an event brought", () => {
     const path: Path = [[{ place: "event", event: "shrine", next: [] }]];
     const before = saved(travel({ ...start, path }, 0), { at: "training" });

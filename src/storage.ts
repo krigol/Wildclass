@@ -1,16 +1,48 @@
+import {
+  type Collection,
+  NO_COLLECTION,
+  readCollection,
+  writeCollection,
+} from "./collection";
 import { readRun, type SavedRun, writeRun } from "./savedRun";
 
 /** Other pages on the same address share this storage, so the name says whose it is. */
 const RUN_KEY = "wildclass.run";
+const SKILLS_KEY = "wildclass.skills";
+/** A copy of saved skills that this version of the game can't read completely. */
+const BACKUP_KEY = "wildclass.skills-backup";
 
 /** Whether it worked. A browser can forbid saving, and the game goes on without it. */
-export function saveRun(saved: SavedRun): boolean {
+function store(key: string, text: string): boolean {
   try {
-    localStorage.setItem(RUN_KEY, writeRun(saved));
+    localStorage.setItem(key, text);
     return true;
   } catch (error) {
-    console.warn("The run can't be saved", error);
+    console.warn(`The game can't save ${key}`, error);
     return false;
+  }
+}
+
+/** Returns whether it worked. */
+export function saveRun(saved: SavedRun): boolean {
+  return store(RUN_KEY, writeRun(saved));
+}
+
+/** Returns whether it worked. */
+export function saveCollection(collection: Collection): boolean {
+  return store(SKILLS_KEY, writeCollection(collection));
+}
+
+/** Read it again right before a change, because another tab may have changed it. */
+export function loadCollection(): Collection {
+  try {
+    const text = localStorage.getItem(SKILLS_KEY);
+    if (text === null) return NO_COLLECTION;
+    const { collection, isWhole } = readCollection(text);
+    if (!isWhole) store(BACKUP_KEY, text);
+    return collection;
+  } catch {
+    return NO_COLLECTION;
   }
 }
 

@@ -19,20 +19,35 @@ export function continueView(
     ];
   }
   const { act, hero, route, path } = saved.run;
-  const go = button("Continue your run", () => onContinue(saved));
+  const isWon = saved.stage.at === "won";
+  const go = button(isWon ? "Collect your prize" : "Continue your run", () =>
+    onContinue(saved),
+  );
   go.dataset.key = "continue";
   return [
     create(
       "section",
       "panel",
-      create("h2", "", "Your run is waiting"),
+      create(
+        "h2",
+        "",
+        isWon ? "You won your last run!" : "Your run is waiting",
+      ),
       create(
         "p",
         "",
-        `Act ${act}: ${actPlan(act).name}, step ${route.length} of ${path.length}. Level ${hero.level}, with ${hero.health} of ${maxHealth(hero)} health.`,
+        isWon
+          ? "One more place for saved skills is yours, and you can still save a skill of that run."
+          : `Act ${act}: ${actPlan(act).name}, step ${route.length} of ${path.length}. Level ${hero.level}, with ${hero.health} of ${maxHealth(hero)} health.`,
       ),
       create("div", "actions", go),
-      create("p", "", "Starting a new run replaces this one."),
+      create(
+        "p",
+        "",
+        isWon
+          ? "Starting a new run without collecting it loses both."
+          : "Starting a new run replaces this one.",
+      ),
     ),
   ];
 }
