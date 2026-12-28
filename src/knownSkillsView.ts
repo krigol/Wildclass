@@ -26,11 +26,15 @@ function openKnownSkills(
     signs(button("Close", () => dialog.close())),
   );
   dialog.setAttribute("aria-labelledby", title.id);
-  dialog.addEventListener("click", ({ target }) => {
-    // Anywhere beside the cards.
-    if (target instanceof Element && !target.closest(".skill, .sign")) {
-      dialog.close();
-    }
+  const isBeside = ({ target }: Event) =>
+    target instanceof Element && !target.closest(".skill, .sign");
+  // Selecting the text of a card can end beside it, and that shouldn't close anything.
+  let beganBeside = false;
+  dialog.addEventListener("pointerdown", (event) => {
+    beganBeside = isBeside(event);
+  });
+  dialog.addEventListener("click", (event) => {
+    if (beganBeside && isBeside(event)) dialog.close();
   });
   dialog.addEventListener("close", () => dialog.remove());
   page.append(dialog);

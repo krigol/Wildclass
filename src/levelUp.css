@@ -58,6 +58,10 @@ body:has(.leveling) {
   flex-direction: column;
   justify-content: safe center;
 }
+/* The page behind them stays where it is. */
+:root:has(.known[open]) {
+  overflow: hidden;
+}
 .known::backdrop {
   background: rgb(16 10 22 / 0.8);
   backdrop-filter: blur(0.5rem);
@@ -74,7 +78,6 @@ body:has(.leveling) {
   max-width: 80em;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .leveling .full {
   display: flex;
