@@ -1090,6 +1090,41 @@ export function withoutGrowth<Plan extends EffectPlan>(
   });
 }
 
+/** The words with which a wish asks for growth, such as "gets stronger with each use". */
+const GROWTH_WORDS =
+  /\b(?:grow(?:s|ing|th)?|ramp(?:s|ing)?|stack(?:s|ing)?|escalat\w*|snowball\w*|build(?:s|ing)? up|(?:gets?|getting|becom(?:es?|ing)) (?:\w+ ){0,2}(?:stronger|bigger|harder|better|thicker|more)|(?:more|stronger|bigger|harder|better|thicker)\b.*\b(?:each|every) (?:time|use|cast)|(?:each|every) (?:time|use|cast)\b.*\b(?:more|stronger|bigger|harder|better|thicker))\b/i;
+/** The words with which a wish says when its shield comes, or that it lasts. */
+const TIMING_WORDS =
+  /\b(?:when(?:ever)?|while|if|each|every|after|later|delay\w*|until|during|fight|battle|combat|forever|permanent\w*|always|constant\w*|last(?:s|ing)?|endless\w*|eternal\w*|turns?|rounds?|renew\w*|regenerat\w*|keeps?|stays?|(?:attack|hit|strik|heal|burn|thaw|break|freez|summon)\w*|all(?:y|ies))\b/i;
+/** "I can use every turn" is about the cooldown, not about when the shield comes. */
+const COOLDOWN_TURNS =
+  /\b(?:(?:us(?:e|ed|able)|cast|play) (?:\w+ ){0,3}|once (?:per|an?|each|every) |cooldown (?:of |is )?(?:\w+ )?)turns?\b|\b(?:\w+[- ])?turn cooldown\b/gi;
+
+/**
+ * A small model sometimes adds growth, or lets a plain shield wait for something or
+ * last the whole fight. Growth forces a cooldown, and such a shield has little use for
+ * being ready again. So if the wish asks to use the skill every turn or more often,
+ * they stay only if the wish asks for them too.
+ */
+function fitForOftenUse(
+  effects: readonly WeightedEffect[],
+  wish: string,
+  { cooldown }: Terms,
+): WeightedEffect[] {
+  if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) {
+    return [...effects];
+  }
+  const plain = GROWTH_WORDS.test(wish) ? [...effects] : withoutGrowth(effects);
+  if (TIMING_WORDS.test(wish.replace(COOLDOWN_TURNS, ""))) return plain;
+  return withoutTwins(
+    plain.map((effect) => {
+      if (effect.type !== "shield") return effect;
+      const { when: _, lasts: __, ...atOnce } = effect;
+      return atOnce;
+    }),
+  );
+}
+
 /** A skill that works once has no cooldown, so asking for one rules that out. */
 function drawbackFor(
   wanted: Drawback | undefined,
@@ -1109,6 +1144,8 @@ interface DesignRules {
   /** What the hero has beside the new skill. */
   readonly skills: readonly Skill[];
   readonly asked?: Terms;
+  /** The player's own words, if the skill comes from a wish. */
+  readonly wish?: string;
   /** How strong the skill is, compared to others with its cost. */
   readonly power?: number;
   /** For the card, if the model's sentence promises too much. */
@@ -1118,7 +1155,7 @@ interface DesignRules {
 /** Turns the effects that the model chose into a balanced skill. */
 export function buildDesign(
   proposal: unknown,
-  { skills, asked = {}, power = 1, plainFlavour }: DesignRules,
+  { skills, asked = {}, wish, power = 1, plainFlavour }: DesignRules,
 ): BuiltWish {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
@@ -1128,7 +1165,11 @@ export function buildDesign(
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
   const drawback = drawbackFor(wanted, asked);
-  const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
+  const chosen = readEffects(proposal.effects);
+  const read = withoutDeadBoosts(
+    wish === undefined ? chosen : fitForOftenUse(chosen, wish, asked),
+    skills,
+  );
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),
     drawback,
@@ -1174,6 +1215,7 @@ export function buildWish(
   const { skill, note } = buildDesign(proposal, {
     skills,
     asked,
+    wish,
     // The wish is on the card, so it says enough.
     plainFlavour: "Your words took shape.",
   });
