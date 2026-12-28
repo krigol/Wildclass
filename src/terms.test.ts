@@ -63,6 +63,8 @@ it.each([
   ["3 turn cooldown, ice wall", "ice wall"],
   ["a big cooldown and a big shield", "a big shield"],
   ["a dart with a very long cooldown.", "a dart"],
+  ["a wall of ice, but with a long cooldown", "a wall of ice"],
+  ["big cooldown! big shield", "big shield"],
   ["an explosion (long cooldown)", "an explosion"],
   ["a wall that has a low cost and a long cooldown", "a wall"],
   ["low cost, long cooldown, a wall", "a wall"],
@@ -81,7 +83,11 @@ it.each([
   "a long cooldown is worth a huge shield",
   "a fireball that takes 2 energy",
   "a skill with a low cost that burns",
+  "no cooldown on my next skill",
+  "no cost next turn",
   "long cooldown",
+  "long cooldown!",
+  "(long cooldown)",
 ])("leaves %j whole", (wish) => {
   expect(withoutRemarks(wish, { cost: 1, cooldown: 4 })).toBe(wish);
 });

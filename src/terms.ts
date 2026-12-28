@@ -39,14 +39,15 @@ const MAX_QUOTE_LENGTH = 60;
 
 const SIZE =
   "(?:(?:very|really) )?(?:no|zero|low|small|tiny|short|medium|big|large|huge|high|long|\\d+[- ](?:energy|turns?))";
-const NOT_A_REMARK = "reduc|reset|refund|is\\b|for\\b|to\\b|of\\b";
+const NOT_A_REMARK =
+  "reduc|reset|refund|is\\b|for\\b|to\\b|of\\b|on\\b|next\\b";
 
 /** The remarks "big cooldown" at the start and "with a big cooldown" at the end of a wish. */
 function remarks(noun: "cost" | "cooldown"): RegExp {
   const remark = `(?:an? )?${SIZE} ${noun}`;
-  const start = `^\\s*${remark}\\b[\\s,.;:]*(?:(?:and|but) )?(?!${NOT_A_REMARK})(?=[^\\s,.;:])`;
+  const start = `^\\s*${remark}\\b[\\s,.;:!)]*(?:(?:and|but) )?(?!${NOT_A_REMARK})(?=[^\\s,.;:!)])`;
   const lead =
-    "(?:\\s*[,.;:(]\\s*(?:(?:and|but|with) )?|\\s+(?:with|and|but|that has) )";
+    "(?:\\s*[,.;:(]\\s*(?:(?:and|but) )?(?:with )?|\\s+(?:(?:(?:and|but) )?with|and|but|that has) )";
   return new RegExp(`${start}|${lead}${remark}[\\s,.;:!)]*$`, "i");
 }
 
@@ -177,8 +178,9 @@ export function withoutRemarks(
     ...(cooldown === undefined ? [] : [remarks("cooldown")]),
   ];
   // Twice, because one remark can stand between the other and the end of the wish.
-  return [...settled, ...settled].reduce(
+  const rest = [...settled, ...settled].reduce(
     (left, remark) => left.replace(remark, ""),
     wish,
   );
+  return /[\p{L}\p{N}]/u.test(rest) ? rest : wish;
 }
