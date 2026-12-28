@@ -55,8 +55,10 @@ describe("saving skills", () => {
     expect(more.places).toBe(FIRST_PLACES + 1);
   });
 
-  it("saves a wish without a cooldown, but no basic attack", () => {
+  it("saves designed skills without a cooldown, but no basic attack", () => {
     expect(canKeep(NO_COLLECTION, { ...pyre, cooldown: 0 })).toBe(true);
+    const offered: Skill = { ...wolves, cooldown: 0, byAi: true };
+    expect(canKeep(NO_COLLECTION, offered)).toBe(true);
     expect(canKeep(NO_COLLECTION, BASE_SKILLS.fire)).toBe(false);
   });
 

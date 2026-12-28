@@ -19,7 +19,7 @@ import {
   type Plan,
   type Stop,
 } from "./path";
-import { isBasic, type Skill, type SpellClass } from "./skill";
+import { isAttack, type Skill, type SpellClass } from "./skill";
 import {
   type Goal,
   type MadeSkill,
@@ -333,9 +333,18 @@ export function experienceLeft({
     : Math.max(0, needed - experience);
 }
 
-/** A hero without a basic attack could be left with nothing to do. */
+/**
+ * A hero without a cheap attack that is always ready could be left with nothing to
+ * do. A designed one is as good as a type's basic attack.
+ */
 function hasBasicAttack(skills: readonly Skill[]): boolean {
-  return skills.some(isBasic);
+  return skills.some(
+    (skill) =>
+      skill.cooldown === 0 &&
+      skill.cost === 1 &&
+      skill.drawback !== "once" &&
+      isAttack(skill),
+  );
 }
 
 /** Whether the hero can forget this skill to make room for the new one. */
@@ -423,6 +432,36 @@ function isSameMix(one: TypeMix, other: TypeMix): boolean {
   );
 }
 
+/** More would leave no energy to use the skill again. */
+const REPEATABLE_COST = 1;
+/** Heroes get a repeatable offer at every second level, or more often if it helps them. */
+const REPEATABLE_EVERY = 2;
+
+/**
+ * Which of the offers has no cooldown, if any. A hero with effects like "each time you
+ * use another Fire skill" gets one that sets them off whenever an offer has the types
+ * for it, or only the basic attacks could be used again and again.
+ */
+export function repeatableOffer(
+  { level, skills, gear }: Hero,
+  mixes: readonly TypeMix[],
+  random: Random,
+): TypeMix | undefined {
+  const engines = [...skills, ...gear].flatMap(({ types, effects }) =>
+    effects.map(({ when }) => ({ types, when })),
+  );
+  const fitting = mixes.filter((mix) =>
+    engines.some(
+      ({ types, when }) =>
+        when === "attack" ||
+        (when === "skill" && types.some((type) => mix.includes(type))),
+    ),
+  );
+  if (fitting.length === 0 && level % REPEATABLE_EVERY !== 0) return undefined;
+  const pool = fitting.length > 0 ? fitting : mixes;
+  return pool[Math.floor(random() * pool.length)];
+}
+
 /**
  * All three are designed by the model, one after the other, because each one
  * should differ from the ones before.
@@ -433,7 +472,16 @@ export async function levelUpChoices(
   random: Random,
   rescue: Rescue<Goal>,
 ): Promise<Choice[]> {
-  const types = levelUpTypes(usage, hero.skills, random);
+  const { strengthen, twist, somethingNew } = levelUpTypes(
+    usage,
+    hero.skills,
+    random,
+  );
+  const repeated = repeatableOffer(
+    hero,
+    [strengthen, twist, ...(somethingNew ? [somethingNew] : [])],
+    random,
+  );
   const choices: Choice[] = [];
   const design = async (
     goal: Goal,
@@ -443,15 +491,22 @@ export async function levelUpChoices(
   ): Promise<Skill> => {
     const offered = choices.map(({ made }) => made.skill);
     const known = [...hero.skills, ...offered];
-    const idea = pickIdea({ mix, known: hero.skills, offered, focus }, random);
+    const repeatable = mix === repeated;
+    const idea = pickIdea(
+      { mix, known: hero.skills, offered, focus, repeatable },
+      random,
+    );
     const made = await makeSkill(
       {
         goal,
         direction: directionFor(mix, {
           known: hero.skills,
           idea,
-          cost: pickCost({ idea, skills: known }, random),
+          cost: repeatable
+            ? REPEATABLE_COST
+            : pickCost({ idea, skills: known }, random),
           differentFrom,
+          repeatable,
         }),
         // Only names from the same types. "Ice Spike" could lead a small model to
         // add frost to a fire skill, even when told to avoid the name.
@@ -466,7 +521,6 @@ export async function levelUpChoices(
     return made.skill;
   };
 
-  const { strengthen, twist, somethingNew } = types;
   // Without rare types, each choice takes its idea from the type it leads with.
   // Two ideas from the same type would leave no twist.
   const sameMix = isSameMix(twist, strengthen);

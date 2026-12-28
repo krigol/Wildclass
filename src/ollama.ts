@@ -146,6 +146,7 @@ export function buildPrompt({
   avoidNames,
 }: SkillRequest): string {
   const { types, shapes, effects, triggers, drawbacks, cost, idea } = direction;
+  const { repeatable } = direction;
   const most = effectsToAdd(direction);
   const [main, ...others] = types;
   const lines = [
@@ -162,15 +163,15 @@ export function buildPrompt({
   }
   lines.push(
     "",
-    `Size: ${SIZES[cost]}.`,
+    `Size: ${SIZES[cost]}.${repeatable ? " The hero can use it again and again in the same turn." : ""}`,
     "",
     "Rules:",
     `- shape: one of ${shapes.join(", ")}.`,
     idea?.drawback
       ? `- drawback: ${meanings([idea.drawback], DRAWBACK_MEANINGS)}.`
-      : `- drawback: none, ${meanings(drawbacks, DRAWBACK_MEANINGS)}.`,
+      : `- drawback: ${["none", ...drawbacks.map((drawback) => meanings([drawback], DRAWBACK_MEANINGS))].join(", ")}.`,
     `- effects: 1 to ${most} ${idea ? "more effects that support the core idea," : "different effects"} from ${meanings(effects, EFFECT_MEANINGS)}. Each has a weight from 1 to ${MAX_WEIGHT} for its importance. Make them work together.`,
-    `- when, for each effect: now, ${meanings(triggers, TRIGGER_MEANINGS)}.`,
+    `- when, for each effect: ${["now", ...triggers.map((trigger) => meanings([trigger], TRIGGER_MEANINGS))].join(", ")}.`,
     `- name: an evocative name of 2 to 4 words, at most ${MAX_NAME_LENGTH} characters.`,
     `- flavour: one short sentence in English, at most ${FLAVOUR_WORDS} words, that describes only what the player sees when the hero uses the skill: one clear movement and what the magic or weapon looks like. ${whatHelps(direction)} Never say what the skill changes in the fight, such as making anyone stronger or weaker. Do not mention numbers or rules.`,
     "- The name and flavour must fit the theme. Do not hint at any other kind of power, including through colours.",
