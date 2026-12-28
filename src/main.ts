@@ -29,6 +29,7 @@ import { fuseSkills } from "./fusion";
 import { fusionInvite, fusionPanels } from "./fusionView";
 import { paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
+import { knownSkillsButton } from "./knownSkillsView";
 import { landingView } from "./landingView";
 import {
   CHOICE_TITLES,
@@ -596,6 +597,7 @@ async function showLevelUp(
   const lastFight = story.findLast((line) =>
     /^[\d.]+ (Fight|Elite|Boss)/.test(line),
   );
+  const lookUp = () => knownSkillsButton(run.hero.skills, level);
   const wishes = wishPanel(level, {
     onWish: async (wish) => {
       await offered;
@@ -625,6 +627,7 @@ async function showLevelUp(
     },
     onChoose: choose,
     granted: wished,
+    lookUp: lookUp(),
   });
   const fusing = hasFusion(run)
     ? fusionPanels(run.hero.skills, level, {
@@ -665,6 +668,8 @@ async function showLevelUp(
     ...(fusing ? [fusionInvite(() => show(levelUpPage(...fusing)))] : []),
     wishes,
     area,
+    // The offers can be a long way below the first button.
+    signs(lookUp()),
   ];
   const showAll = (): void => show(levelUpPage(title, ...everything()));
   // The slime has the screen to itself first, while the offers are being made.
