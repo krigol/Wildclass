@@ -5,6 +5,7 @@ import {
   cooldownFor,
   MAX_COOLDOWN,
   maxOf,
+  needsCooldown,
   powerOf,
   priceOf,
   SMALLEST_EFFECT,
@@ -732,23 +733,8 @@ function withoutLeast(
   return least ? without(least) : [];
 }
 
-/** Used several times a turn, these would lock the enemy or grow without end. */
-const NEEDS_COOLDOWN: ReadonlySet<EffectType> = new Set([
-  "freeze",
-  "curse",
-  "energy",
-  "echo",
-  "refresh",
-  "stoke",
-  "momentum",
-]);
-
 function shortestCooldown(effects: readonly EffectPlan[]): number {
-  return effects.some(
-    ({ type, boost }) => NEEDS_COOLDOWN.has(type) || boost === "ramp",
-  )
-    ? 1
-    : 0;
+  return effects.some(needsCooldown) ? 1 : 0;
 }
 
 interface Deal {

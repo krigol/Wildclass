@@ -92,3 +92,13 @@ it("always leaves something to design", () => {
     expect(effects).toHaveLength(2);
   }
 });
+
+it("leaves out what a repeatable skill can't use again", () => {
+  for (const type of SPELL_CLASSES) {
+    const direction = directionFor([type], { repeatable: true });
+    expect(direction.effects.length).toBeGreaterThanOrEqual(2);
+    expect(direction.effects).not.toContain("freeze");
+    expect(direction.triggers).toEqual(type === "nature" ? ["bloom"] : []);
+    expect(direction.drawbacks).toEqual([]);
+  }
+});

@@ -165,3 +165,12 @@ it("keeps the setup files and page on the model the game uses", () => {
   expect(Object.keys(files)).toHaveLength(3);
   for (const file of Object.values(files)) expect(file).toContain(MODEL_NAME);
 });
+
+it("tells the model that a repeatable skill can be used again", () => {
+  const direction = directionFor(["frost"], { repeatable: true });
+  const prompt = buildPrompt({ ...request, direction });
+  expect(prompt).toContain("again and again in the same turn");
+  expect(prompt).toContain("- when, for each effect: now.");
+  expect(prompt).toContain("- drawback: none.");
+  expect(buildPrompt(request)).not.toContain("again and again");
+});

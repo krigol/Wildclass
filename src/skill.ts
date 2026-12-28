@@ -2,6 +2,8 @@ import {
   balance,
   budgetFor,
   cooldownFor,
+  SMALLEST_EFFECT,
+  SMALLEST_REPEATED_EFFECT,
   type WeightedEffect,
 } from "./balance";
 import type { Direction } from "./direction";
@@ -130,16 +132,20 @@ export class InvalidSkillError extends Error {
   override name = "InvalidSkillError";
 }
 
-/** Whether it is a type's basic attack. Only a wish can also have no cooldown. */
-export function isBasic({ cooldown, wish }: Skill): boolean {
-  return cooldown === 0 && wish === undefined;
+/** Whether it is a type's basic attack. Designed skills can also have no cooldown. */
+export function isBasic({ cooldown, wish, byAi }: Skill): boolean {
+  return cooldown === 0 && wish === undefined && !byAi;
 }
 
 /**
  * Whether using it sets off "each time you use another Attack skill". Damage that
  * waits doesn't count, or it could set itself off forever.
  */
-export function isAttack({ effects }: Pick<Skill, "effects">): boolean {
+export function isAttack({
+  effects,
+}: {
+  readonly effects: readonly EffectPlan[];
+}): boolean {
   return effects.some(
     ({ type, when }) =>
       when === undefined && (type === "damage" || type === "drain"),
@@ -320,17 +326,20 @@ function withoutUselessTriggers(
 
 /** Enough for the idea to stay the strongest part of the skill. */
 const CORE_WEIGHT = 4;
+/** Lower, or a repeatable skill would have no power left for anything else. */
+const REPEATABLE_CORE_WEIGHT = 2;
 
 /** Puts the idea first, and leaves out an added effect that only repeats it. */
 function withIdea(
-  { idea }: Direction,
+  { idea, repeatable }: Direction,
   added: readonly WeightedEffect[],
 ): WeightedEffect[] {
   const core = idea?.effects ?? [];
+  const weight = repeatable ? REPEATABLE_CORE_WEIGHT : CORE_WEIGHT;
   const isNew = ({ type, when }: EffectPlan) =>
     !core.some((effect) => effect.type === type && effect.when === when);
   return [
-    ...core.map((effect) => ({ ...effect, weight: CORE_WEIGHT, core: true })),
+    ...core.map((effect) => ({ ...effect, weight, core: true })),
     ...added.filter(isNew),
   ];
 }
@@ -340,7 +349,12 @@ function balanced(
   added: readonly WeightedEffect[],
   budget: number,
 ): Effect[] {
-  const effects = balance(withIdea(direction, added), budget);
+  const effects = balance(
+    withIdea(direction, added),
+    budget,
+    true,
+    direction.repeatable ? SMALLEST_REPEATED_EFFECT : SMALLEST_EFFECT,
+  );
   const freezes = ({ type }: EffectPlan) => type === "freeze";
   if (effects.some(freezes) || !effects.some(({ when }) => when === "thaw")) {
     return effects;
@@ -363,7 +377,8 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
   if (new Set(kinds).size !== kinds.length) {
     throw new InvalidSkillError("Effects must not repeat");
   }
-  const { cost, idea } = direction;
+  const { cost, idea, repeatable } = direction;
+  const cooldown = repeatable ? 0 : cooldownFor(cost);
   const { drawback: price = "none" } = proposal;
   const drawback =
     idea?.drawback ??
@@ -371,7 +386,11 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
       ? undefined
       : pick(price, direction.drawbacks, "drawback"));
   const shape = pick(proposal.shape, direction.shapes, "shape");
-  const effects = balanced(direction, added, budgetFor(cost, drawback));
+  const effects = balanced(
+    direction,
+    added,
+    budgetFor(cost, drawback, cooldown),
+  );
   const summons = effects.some((effect) => effect.type === "summon");
   return {
     name: text(proposal.name, MAX_NAME_LENGTH, "Name"),
@@ -380,7 +399,7 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
     // Code sets this shape, so "summon" always means that something is summoned.
     shape: summons ? "summon" : shape,
     cost,
-    cooldown: cooldownFor(cost),
+    cooldown,
     ...(drawback ? { drawback } : {}),
     ...(idea ? { idea: idea.id } : {}),
     effects,

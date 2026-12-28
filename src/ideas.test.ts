@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { needsCooldown } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { directionFor } from "./direction";
 import { fakeSkill } from "./fakeModel";
 import { IDEAS, pickIdea } from "./ideas";
 import type { TypeMix } from "./levelUp";
-import { buildSkill, type Skill, SPELL_CLASSES, type Trigger } from "./skill";
+import {
+  buildSkill,
+  isAttack,
+  type Skill,
+  SPELL_CLASSES,
+  type Trigger,
+} from "./skill";
 
 const first = () => 0;
 const knowing = (...ids: string[]): Skill[] =>
@@ -41,6 +48,30 @@ describe("pickIdea", () => {
     const offered = knowing(id, second);
     const idea = pickIdea({ mix: ["fire"], known, offered }, first);
     expect(rest).toContain(idea?.id);
+  });
+
+  it("finds an attack that needs no cooldown for every type", () => {
+    for (const type of SPELL_CLASSES) {
+      for (let roll = 0; roll < 1; roll += 0.05) {
+        const { effects = [] } =
+          pickIdea({ mix: [type], known: [], repeatable: true }, () => roll) ??
+          {};
+        expect(isAttack({ effects })).toBe(true);
+        expect(effects.some(needsCooldown)).toBe(false);
+        expect(effects.some(({ when }) => when)).toBe(false);
+      }
+    }
+  });
+
+  it("never takes a repeatable idea from a type out of focus", () => {
+    const mix: TypeMix = ["frost", "fire"];
+    for (let roll = 0; roll < 1; roll += 0.05) {
+      const idea = pickIdea(
+        { mix, known: [], focus: ["frost"], repeatable: true },
+        () => roll,
+      );
+      expect(idea?.id).toBe("quick-attack");
+    }
   });
 
   it("prefers the types in focus", () => {

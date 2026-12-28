@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { budgetFor, effectsAt, powerOf } from "./balance";
+import { BASE_SKILLS } from "./baseSkills";
 import { type Direction, directionFor } from "./direction";
-import { IDEAS, type Idea } from "./ideas";
+import { IDEAS, type Idea, pickIdea } from "./ideas";
 import {
   buildSkill,
   DRAWBACKS,
@@ -10,6 +11,8 @@ import {
   MAX_FLAVOUR_LENGTH,
   readFlavour,
   SHAPES,
+  type Skill,
+  SPELL_CLASSES,
   TRIGGERS,
 } from "./skill";
 
@@ -31,12 +34,69 @@ const proposal = {
   ],
 };
 
+const { frost, nature } = BASE_SKILLS;
+const freezing: Skill = { ...frost, effects: [{ type: "freeze", amount: 1 }] };
+const summoning: Skill = {
+  ...nature,
+  effects: [{ type: "summon", amount: 1 }],
+};
+
 describe("buildSkill", () => {
   it("sets the numbers from the power budget", () => {
     expect(buildSkill(proposal, anything).effects).toEqual([
       { type: "freeze", amount: 1 },
       { type: "damage", amount: 8 },
     ]);
+  });
+
+  it("gives a repeatable skill no cooldown and less power", () => {
+    const idea = pickIdea(
+      { mix: ["fire"], known: [], repeatable: true },
+      () => 0.99,
+    );
+    const effects = [{ type: "burn", weight: 2 }];
+    const [skill, usual] = [true, false].map((repeatable) =>
+      buildSkill(
+        { ...proposal, effects },
+        directionFor(["fire"], { idea, repeatable }),
+      ),
+    );
+    expect(skill?.cooldown).toBe(0);
+    expect(skill?.effects).toEqual([
+      { type: "damage", amount: 4 },
+      { type: "burn", amount: 1 },
+    ]);
+    expect(usual?.cooldown).toBe(1);
+    expect(powerOf(skill?.effects ?? [])).toBe(6);
+    expect(powerOf(usual?.effects ?? [])).toBe(8);
+  });
+
+  it("spends the small power of every repeatable skill", () => {
+    for (const type of SPELL_CLASSES) {
+      for (let roll = 0; roll < 1; roll += 0.05) {
+        const known = [freezing, summoning];
+        const idea = pickIdea(
+          { mix: [type], known, repeatable: true },
+          () => roll,
+        );
+        const direction = directionFor([type], { idea, repeatable: true });
+        for (const effect of direction.effects) {
+          for (const weight of [1, 2, 3]) {
+            const { effects, drawback } = buildSkill(
+              {
+                ...proposal,
+                shape: direction.shapes[0],
+                effects: [{ type: effect, weight }],
+              },
+              direction,
+            );
+            const left = budgetFor(1, drawback, 0) - powerOf(effects);
+            expect(left).toBeGreaterThanOrEqual(0);
+            expect(left).toBeLessThan(1);
+          }
+        }
+      }
+    }
   });
 
   it("ignores a cost the model tries to set itself", () => {

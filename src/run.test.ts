@@ -7,6 +7,7 @@ import { fakeModel, NO_RESCUE } from "./fakeModel";
 import { maxHealth } from "./fight";
 import type { Gear } from "./gear";
 import { IDEAS } from "./ideas";
+import type { TypeMix } from "./levelUp";
 import type { Path, Stop } from "./path";
 import {
   applyResult,
@@ -28,6 +29,7 @@ import {
   nextAct,
   nextStops,
   type Run,
+  repeatableOffer,
   rest,
   rollResult,
   startRun,
@@ -36,7 +38,13 @@ import {
   train,
   travel,
 } from "./run";
-import type { Skill } from "./skill";
+import {
+  isAttack,
+  isBasic,
+  type Skill,
+  type SpellClass,
+  type Trigger,
+} from "./skill";
 import type { SkillModel, SkillRequest } from "./skillMaker";
 
 const fake = fakeModel(() => 0);
@@ -230,8 +238,17 @@ describe("levelling up", () => {
     );
     // Strike is the only basic attack.
     expect(canReplace(full, 0, slow)).toBe(false);
-    const wished: Skill = { ...holy, name: "Quick Vow", wish: "a quick vow" };
-    expect(canReplace(full, 0, wished)).toBe(false);
+    // Another attack that is always ready does as well.
+    const quick: Skill = { ...holy, name: "Quick Vow", byAi: true };
+    expect(canReplace(full, 0, quick)).toBe(true);
+    const calm: Skill = { ...quick, effects: [{ type: "heal", amount: 6 }] };
+    for (const other of [
+      calm,
+      { ...quick, cost: 2 },
+      { ...quick, drawback: "once" as const },
+    ]) {
+      expect(canReplace(full, 0, other)).toBe(false);
+    }
     expect(canReplace(full, 0, iceSpike)).toBe(true);
     expect(() => levelUp(full, slow, 0)).toThrow(RangeError);
     // The new skill can also be left behind.
@@ -364,6 +381,60 @@ describe("level-up choices", () => {
       ["once"],
       ["once"],
     ]);
+  });
+
+  describe("without a cooldown", () => {
+    const waiting = (when: Trigger, type: SpellClass = "storm"): Skill => ({
+      ...BASE_SKILLS[type],
+      cooldown: 1,
+      effects: [{ type: "damage", amount: 3, when }],
+    });
+    const mixes: TypeMix[] = [["fire"], ["fire", "storm"], ["frost", "fire"]];
+    const offerFor = (level: number, skills: Skill[], roll = 0) =>
+      repeatableOffer({ ...start.hero, level, skills }, mixes, () => roll);
+
+    it("comes at every second level", () => {
+      expect(offerFor(3, [strike])).toBeUndefined();
+      expect(offerFor(4, [strike])).toBe(mixes[0]);
+      expect(offerFor(4, [strike], 0.99)).toBe(mixes[2]);
+    });
+
+    it("comes at every level that has one to set off a waiting effect", () => {
+      for (const roll of [0, 0.99]) {
+        expect(offerFor(3, [waiting("skill")], roll)).toBe(mixes[1]);
+        expect(offerFor(4, [waiting("skill")], roll)).toBe(mixes[1]);
+      }
+      expect(offerFor(3, [waiting("attack")], 0.99)).toBe(mixes[2]);
+      // Nothing here has the type, and hits by the enemy need no skill.
+      expect(offerFor(3, [waiting("skill", "holy")])).toBeUndefined();
+      expect(offerFor(3, [waiting("hit")])).toBeUndefined();
+    });
+
+    it("counts what waits in a core", () => {
+      const { effects, types } = waiting("skill");
+      const core: Gear = { name: "", flavour: "", types, health: 0, effects };
+      const hero = { ...start.hero, level: 3, gear: [core] };
+      expect(repeatableOffer(hero, mixes, () => 0)).toBe(mixes[1]);
+    });
+
+    it("is one attack for 1 energy, beside two other offers", async () => {
+      for (let roll = 0; roll < 1; roll += 0.05) {
+        const hero = { ...mostlyStrikes.hero, level: 2 };
+        const choices = await levelUpChoices(
+          { ...mostlyStrikes, hero },
+          fake,
+          () => roll,
+          NO_RESCUE,
+        );
+        const skills = choices.map(({ made }) => made.skill);
+        const ready = skills.filter(({ cooldown }) => cooldown === 0);
+        expect(skills).toHaveLength(3);
+        expect(ready).toHaveLength(1);
+        expect(ready[0]?.cost).toBe(1);
+        expect(ready.every(isAttack)).toBe(true);
+        expect(ready.some(isBasic)).toBe(false);
+      }
+    });
   });
 
   it("asks the model for every choice", async () => {
