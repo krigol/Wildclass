@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeSkill, describeTraining } from "./describe";
+import { describeKind, describeSkill, describeTraining } from "./describe";
 import type { EnemyKind } from "./enemies";
 import { endTurn, startFight, useSkill } from "./fight";
 import type { Effect, Skill } from "./skill";
@@ -86,4 +86,15 @@ it("says how hard an ally hits at the hero's level", () => {
     const { enemy } = endTurn(useSkill(startFight(hero, dummy), 0));
     expect(enemy.health).toBe(100 - damage);
   }
+});
+
+it("shows the Attack tag only on skills that deal direct damage at once", () => {
+  const kindOf = (...effects: Effect[]) =>
+    describeKind({ ...skill, types: ["holy", "nature"], effects });
+  expect(kindOf({ type: "damage", amount: 1 })).toBe("Holy + Nature · Attack");
+  expect(kindOf({ type: "drain", amount: 1 })).toBe("Holy + Nature · Attack");
+  expect(kindOf({ type: "burn", amount: 1 })).toBe("Holy + Nature");
+  expect(kindOf({ type: "damage", amount: 1, when: "block" })).toBe(
+    "Holy + Nature",
+  );
 });

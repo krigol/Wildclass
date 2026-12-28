@@ -86,9 +86,9 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
           fight.shield > 0 &&
             `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
           fight.momentum > 0 && `Momentum +${fight.momentum}`,
-          fight.empower > 0 && `Next attack +${fight.empower}`,
+          fight.empower > 0 && `Next hit +${fight.empower}`,
           ...describeTroubles(fight),
-          fight.allies.length > 0 && `Allies attack for ${total(fight.allies)}`,
+          fight.allies.length > 0 && `Allies hit for ${total(fight.allies)}`,
           ...new Set(
             fight.waiting
               .filter(({ fromGear }) => !fromGear)

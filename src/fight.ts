@@ -28,7 +28,14 @@ import {
   SPARK_ENERGY,
   UNDYING_HEALTH,
 } from "./gear";
-import type { Boost, Effect, EffectType, Skill, Trigger } from "./skill";
+import {
+  type Boost,
+  type Effect,
+  type EffectType,
+  isAttack,
+  type Skill,
+  type Trigger,
+} from "./skill";
 
 export const ENERGY_PER_TURN = 3;
 /** From this turn on, the enemy hits harder every turn, so no fight lasts forever. */
@@ -420,14 +427,19 @@ function detonate(fight: Fight, source: string): Fight {
   );
 }
 
+/** The last skill of this turn that isn't an echo itself. */
+function skillToRepeat(fight: Fight): Skill | undefined {
+  return usedThisTurn(fight)
+    .filter(({ effects }) => !effects.some(({ type }) => type === "echo"))
+    .at(-1);
+}
+
 /**
  * Repeats what the skill before this one did at once, for free. It never repeats
  * "refresh", or it would make itself ready again and could be used without end.
  */
 function echo(fight: Fight, source: string): Fight {
-  const skill = usedThisTurn(fight)
-    .filter(({ effects }) => !effects.some((effect) => effect.type === "echo"))
-    .at(-1);
+  const skill = skillToRepeat(fight);
   if (!skill) return say(fight, `${source}: there is no skill to repeat.`);
   const repeated = effectsAt(skill, fight.level).filter(
     ({ type, when }) => when === undefined && type !== "refresh",
@@ -556,7 +568,7 @@ function applyEffect(
     case "momentum":
       return say(
         { ...fight, momentum: fight.momentum + amount },
-        `${source}: your attacks deal ${amount} more damage while you keep attacking.`,
+        `${source}: your hits deal ${amount} more damage while you keep hitting.`,
       );
     case "curse":
       return say(
@@ -641,7 +653,7 @@ function applyEffect(
     case "empower":
       return say(
         { ...fight, empower: fight.empower + amount },
-        `${source}: your next attack gets ${amount} more damage.`,
+        `${source}: your next hit gets ${amount} more damage.`,
       );
     case "summon": {
       const ally = {
@@ -771,8 +783,9 @@ export function useSkill(fight: Fight, index: number): Fight {
       other.skill !== skill &&
       other.skill.types.some((type) => skill.types.includes(type)),
   );
-  // Once for each skill, and never for a waiting attack, or it could go on forever.
-  return now.some(({ type }) => type === "damage" || type === "drain")
+  const repeated = echoes.length > 0 ? skillToRepeat(fight) : undefined;
+  // Once for each use, however often it hits.
+  return isAttack(skill) || (repeated && isAttack(repeated))
     ? trigger(followed, "attack", (other) => other.skill !== skill)
     : followed;
 }
@@ -881,7 +894,7 @@ function describeGains(fight: Fight, move: EnemyMove): string {
     ...(move.shield > 0 ? [`${move.shield} shield`] : []),
     ...(restored > 0 ? [`${restored} health restored`] : []),
     ...(move.grows ? [`${move.grows} more damage from now on`] : []),
-    ...(move.saps ? ["your attacks are weaker"] : []),
+    ...(move.saps ? ["your hits are weaker"] : []),
   ].join(", ");
 }
 

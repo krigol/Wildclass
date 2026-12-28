@@ -9,7 +9,14 @@ import {
   TRIGGER_TURNS,
   WEAKEN_TURNS,
 } from "./balance";
-import type { Boost, Effect, Skill, SpellClass, Trigger } from "./skill";
+import {
+  type Boost,
+  type Effect,
+  isAttack,
+  type Skill,
+  type SpellClass,
+  type Trigger,
+} from "./skill";
 
 export function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
@@ -50,9 +57,9 @@ export function describeTrigger(
     case "block":
       return `${time}, each time your shield blocks a hit: `;
     case "attack":
-      return `${time}, each time another skill attacks: `;
+      return `${time}, each time you use another Attack skill: `;
     case "ally":
-      return `${time}, each time an ally attacks: `;
+      return `${time}, each time an ally hits: `;
     case "burn":
       return `${time}, each time the enemy burns: `;
     case "heal":
@@ -73,7 +80,7 @@ function describeAlways(when: Trigger, types: readonly SpellClass[]): string {
     case "skill":
       return `Each time you use a ${types.map(capitalise).join(" or ")} skill: `;
     case "attack":
-      return "Each time you use an attack skill: ";
+      return "Each time you use an Attack skill: ";
     default:
       // "For the rest of the fight, each time …" without the time.
       return capitalise(
@@ -115,7 +122,7 @@ export function describeResult(
     case "weaken":
       return `each enemy hit deals ${shown} less damage${middle} for ${WEAKEN_TURNS} turns`;
     case "empower":
-      return `add ${shown} damage to your next attack${extra}`;
+      return `add ${shown} damage to your next hit${extra}`;
     case "summon": {
       const turns = amount + allyTurns;
       return `summon an ally that deals ${allyDamage(level)} damage a turn, for ${turns} ${turns === 1 ? "turn" : "turns"}${extra}`;
@@ -123,13 +130,13 @@ export function describeResult(
     case "detonate":
       return "set off all burn on the enemy at once, for 50% more damage";
     case "echo":
-      return "repeat the last skill you used this turn, for free, except effects that wait or make skills ready";
+      return "repeat the last skill you used this turn, for free, except effects that wait or make skills ready. This counts as an Attack if that skill does";
     case "energy":
       return `gain ${shown} energy`;
     case "drain":
       return `deal ${shown} damage and heal by the health the enemy loses${extra}`;
     case "momentum":
-      return `your attacks deal ${shown} more damage until you go a turn without attacking${extra}`;
+      return `your hits deal ${shown} more damage until you go a turn without hitting${extra}`;
     case "curse":
       return amount === 1
         ? "the enemy's next attack hurts the enemy just as much"
@@ -155,6 +162,12 @@ export function describeEffect(
     ? describeTrigger(effect.when, types, effect.lasts)
     : "";
   return capitalise(trigger + describeResult(effect, level, shown));
+}
+
+/** Its types, and whether it counts as an attack: "Holy + Nature · Attack". */
+export function describeKind(skill: Skill): string {
+  const types = skill.types.map(capitalise).join(" + ") || "No type";
+  return isAttack(skill) ? `${types} · Attack` : types;
 }
 
 export function describeCooldown({ cooldown, drawback }: Skill): string {

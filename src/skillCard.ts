@@ -4,6 +4,7 @@ import { CONCEPTS } from "./concepts";
 import {
   capitalise,
   describeCooldown,
+  describeKind,
   describeSkill,
   describeTraining,
 } from "./describe";
@@ -42,12 +43,11 @@ function cardWith(
   extra: readonly Node[],
 ): HTMLElement {
   const [main, accent = main] = skill.types;
-  const types = skill.types.map(capitalise).join(" + ") || "No type";
   const card = create(
     "article",
     "skill",
     create("h3", "", skill.name),
-    create("p", "kind", `${types} · ${capitalise(skill.shape)}`),
+    create("p", "kind", describeKind(skill)),
     create(
       "p",
       "kind",
