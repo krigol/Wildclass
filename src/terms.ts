@@ -38,7 +38,8 @@ const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
 /** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
-const LOOSE_END = /[\s,.;:]*\b(?:for|with|and|but|at|has|have|a|of)[\s,.;:]*$/i;
+const LOOSE_END =
+  /(?:[\s,.;:]*\b(?:for|with|and|but|at|that has|has|have|a|of))+[\s,.;:]*$/i;
 
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
@@ -175,6 +176,8 @@ export function withoutTerms(answer: unknown, wish: string): string {
     if (!found) return left;
     const before = left.slice(0, found.index).replace(LOOSE_END, "");
     const after = left.slice(found.index + found[0].length);
+    // Said twice, the words may be about the effect in one of the two places.
+    if (finder(part).test(after)) return left;
     return `${before}${/^\p{P}/u.test(after) ? "" : " "}${after.trim()}`
       .replace(/^[\s,.;:]+/, "")
       .trim();

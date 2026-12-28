@@ -78,6 +78,18 @@ it("leaves the rest of the wish for the design", () => {
   expect(rest("a cheap wolf to hunt with", "cheap", "")).toBe(
     "wolf to hunt with",
   );
+  expect(rest("a dart with a long cooldown", "", "long cooldown")).toBe(
+    "a dart",
+  );
+  expect(
+    rest(
+      "a wall that has a low cost and a long cooldown",
+      "low cost",
+      "long cooldown",
+    ),
+  ).toBe("a wall");
+  const twice = "burn him every turn, and I can use it every turn";
+  expect(rest(twice, "", "every turn")).toBe(twice);
   // Words that aren't there change nothing, and something always stays.
   expect(rest("a dart", "cheap", "")).toBe("a dart");
   expect(rest("low cost", "low cost", "")).toBe("low cost");
