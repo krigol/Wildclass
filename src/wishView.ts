@@ -23,6 +23,8 @@ interface WishActions {
   readonly onChoose: (skill: Skill) => void;
   /** Skills from wishes made before the game was closed. */
   readonly granted: readonly Skill[];
+  /** Shows the skills that the player has already. */
+  readonly lookUp: HTMLButtonElement;
 }
 
 /**
@@ -31,7 +33,7 @@ interface WishActions {
  */
 export function wishPanel(
   level: number,
-  { onWish, onChoose, granted: earlier }: WishActions,
+  { onWish, onChoose, granted: earlier, lookUp }: WishActions,
 ): HTMLElement {
   let left = MAX_WISHES - earlier.length;
   const field = create("input", "");
@@ -45,6 +47,7 @@ export function wishPanel(
   const submit = create("button", "", "Make my wish");
   submit.type = "submit";
   asSign(submit);
+  asSign(lookUp);
   const form = create("form", "", label, field, submit);
   const status = create("p", "", `You have ${left} tries.`);
   status.role = "status";
@@ -96,7 +99,7 @@ export function wishPanel(
   const panel = create(
     "section",
     "wish",
-    create("h2", "", "Make a wish"),
+    create("div", "wish-title", create("h2", "", "Make a wish"), lookUp),
     form,
     status,
   );

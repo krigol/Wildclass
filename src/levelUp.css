@@ -33,6 +33,52 @@ body:has(.leveling) {
 .leveling .wish-cards:not(:empty) {
   margin: 0.4em 0;
 }
+.leveling .wish-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.leveling .wish-title .sign {
+  font-size: 1.05em;
+}
+/* The skills of this run fill the window, and the page behind them steps back. */
+.known {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  padding: 0.8em 1em;
+  border: 0;
+  box-sizing: border-box;
+  background: none;
+  color: inherit;
+}
+.known[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+}
+/* The page behind them stays where it is. */
+:root:has(.known[open]) {
+  overflow: hidden;
+}
+.known::backdrop {
+  background: rgb(16 10 22 / 0.8);
+  backdrop-filter: blur(0.5rem);
+}
+.painted .known .title {
+  margin: 0;
+  padding: 0.2em 0;
+  font-size: 2.6em;
+}
+/* In a low window only the cards scroll, so the way back stays in sight. */
+.known .cards {
+  align-self: center;
+  width: 100%;
+  max-width: 80em;
+  min-height: 0;
+  overflow-y: auto;
+}
 .leveling .full {
   display: flex;
   flex-wrap: wrap;
@@ -45,6 +91,7 @@ body:has(.leveling) {
 .training .cards > .skill {
   min-width: 19em;
 }
+.leveling .known .cards > .skill,
 .leveling .cards > .offer {
   flex-basis: calc((100% - 1.2em) / 3);
 }
