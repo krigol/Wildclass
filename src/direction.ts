@@ -151,10 +151,12 @@ export function directionFor(
     triggers: [...new Set(rules.flatMap((rule) => rule.triggers))].filter(
       (trigger) => !repeatable || REPEATABLE_TRIGGERS.includes(trigger),
     ),
-    drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))].filter(
-      (drawback) =>
-        drawback === "health" ? mayCostHealth(types, known) : !repeatable,
-    ),
+    // Paid again and again, a drawback costs more than it gives. Only an idea may ask it.
+    drawbacks: repeatable
+      ? []
+      : [...new Set(rules.flatMap((rule) => rule.drawbacks))].filter(
+          (drawback) => drawback !== "health" || mayCostHealth(types, known),
+        ),
     cost,
     ...(repeatable ? { repeatable } : {}),
     ...(idea ? { idea } : {}),

@@ -350,9 +350,8 @@ export function pickIdea(
   const fresh = others.filter(
     ({ id }) => !known.some((skill) => skill.idea === id),
   );
-  const focused = fresh.filter(
-    ({ types }) =>
-      types.length === 0 || types.some((type) => focus.includes(type)),
+  const focused = fresh.filter(({ types }) =>
+    types.some((type) => focus.includes(type)),
   );
   // A known idea may come back, but two choices never share one if they can differ.
   const pool = [focused, fresh, others, fitting].find(

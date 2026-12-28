@@ -99,6 +99,6 @@ it("leaves out what a repeatable skill can't use again", () => {
     expect(direction.effects.length).toBeGreaterThanOrEqual(2);
     expect(direction.effects).not.toContain("freeze");
     expect(direction.triggers).toEqual(type === "nature" ? ["bloom"] : []);
-    expect(direction.drawbacks).not.toContain("once");
+    expect(direction.drawbacks).toEqual([]);
   }
 });
