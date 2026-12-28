@@ -305,6 +305,10 @@ describe("two skills added up", () => {
     const slow = { ...pyre, cooldown: 3 };
     expect(plansOf([flame, slow])).toContainEqual({ type: "damage" });
     expect(plansOf([flame, slow], [flame])).toContainEqual(doubles);
+    // A burn for the whole fight is still there.
+    const blaze = made("Blaze", [{ type: "burn", amount: 1, lasts: "fight" }]);
+    expect(plansOf([blaze, slow])).toContainEqual(doubles);
+    expect(plansOf([blaze, once])).toContainEqual({ type: "damage" });
   });
 
   it("keep a boost from allies only if they stay long enough", () => {

@@ -121,13 +121,14 @@ function combinedName({ parts: [one, other], others }: Ingredients): string {
   return free ?? `${one.name} and ${other.name}`;
 }
 
-/** For how many turns the ice, fire or allies of these effects stay. */
+/** For how many turns the fire or the allies of these effects stay. */
 function turnsOf(setup: EffectType, effects: readonly Effect[]): number {
-  const amounts = effects.map(({ type, amount }) =>
-    type === setup ? amount : 0,
-  );
+  const sources = effects.filter((effect) => brings(effect, setup));
+  if (sources.some(({ lasts }) => lasts)) return Number.POSITIVE_INFINITY;
   // An ally stays for as many turns as its amount, and that adds up for two of them.
-  return setup === "summon" ? Math.max(...amounts) : BURN_TURNS;
+  return setup === "summon"
+    ? Math.max(...sources.map(({ amount }) => amount))
+    : BURN_TURNS;
 }
 
 /**
@@ -152,6 +153,7 @@ function withoutDeadBoosts(
     const isAgain = effect.lasts || (effect.when && effect.when !== "bloom");
     if (!isOwn || isAgain) return effect;
     if (setup !== "freeze") {
+      // After a skill that works once, there is no next use to wait for.
       const isGone = wait >= turnsOf(setup, effects);
       return isGone && !effect.when ? plain : effect;
     }
