@@ -93,6 +93,13 @@ describe("a link", () => {
     expect(isLink(link, [wall, thorns])).toBe(false);
   });
 
+  it("doesn't count damage that waits as an attack", () => {
+    const link = { type: "shield", when: "attack" } as const;
+    const trap = made("Trap", [{ type: "damage", amount: 9, when: "bloom" }]);
+    expect(isLink(link, [wall, trap])).toBe(false);
+    expect(isLink(link, [wall, bite])).toBe(true);
+  });
+
   it("needs something that can work together", () => {
     const echo = made("Echo", [{ type: "echo", amount: 1 }]);
     const refresh = made("Breath", [{ type: "refresh", amount: 1 }]);

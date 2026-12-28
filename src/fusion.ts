@@ -90,7 +90,14 @@ function giftsOf({ effects, drawback }: Skill): {
   readonly when: ReadonlySet<Trigger>;
   readonly boosts: ReadonlySet<Boost>;
 } {
-  const gifts = effects.map(({ type }) => GIFTS[type]);
+  const gifts = effects.map(({ type, when }): Gifts => {
+    const gift = GIFTS[type];
+    // Damage that waits is no attack, so it never sets anything off as one.
+    const isNoAttack = when && (type === "damage" || type === "drain");
+    return isNoAttack
+      ? { ...gift, when: gift.when.filter((time) => time !== "attack") }
+      : gift;
+  });
   // What a skill waits for itself can set off the other one too. A delay can't.
   const own = effects.flatMap(({ when }) =>
     when && when !== "bloom" ? [when] : [],
