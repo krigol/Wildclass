@@ -46,7 +46,8 @@ export const LAW_TEXT: Readonly<Record<Law, string>> = {
     "The first skill you use each turn happens twice, except effects that wait or make skills ready",
   spark: `You have ${SPARK_ENERGY} more energy every turn`,
   bulwark: "Your shield no longer fades between turns",
-  haste: "Your skills with a cooldown are ready 1 turn sooner",
+  haste:
+    "Your skills with a cooldown of 2 turns or more are ready 1 turn sooner",
   wildfire: `Your burn lasts ${EXTRA_TURNS} turns longer`,
   pack: `Your allies stay ${EXTRA_TURNS} turns longer`,
   blend: `The bonus for mixing types is ${BLEND_FACTOR} times as big`,

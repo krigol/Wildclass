@@ -1,5 +1,5 @@
 import { describeCooldown, describeKind, describeSkill } from "./describe";
-import { isCount, isSkill } from "./savedRun";
+import { isCount, isSkill, withCountedCooldowns } from "./savedRun";
 import { isBasic, isRecord, type Skill } from "./skill";
 
 /** The skills saved from earlier runs. It outlives every run. */
@@ -84,8 +84,11 @@ export function search(skills: readonly Skill[], query: string): Skill[] {
   });
 }
 
+/** Without a format, the cooldowns are one turn lower than what they did. */
+const FORMAT = 2;
+
 export function writeCollection(collection: Collection): string {
-  return JSON.stringify(collection);
+  return JSON.stringify({ format: FORMAT, ...collection });
 }
 
 /**
@@ -99,6 +102,9 @@ export function readCollection(text: string): {
   let saved: unknown;
   try {
     saved = JSON.parse(text);
+    if (isRecord(saved) && saved.format === undefined) {
+      saved = withCountedCooldowns(text);
+    }
   } catch {
     saved = undefined;
   }

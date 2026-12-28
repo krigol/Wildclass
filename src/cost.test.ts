@@ -9,7 +9,7 @@ const last = () => 0.99;
 const designed = (cost: number): Skill => ({
   ...BASE_SKILLS.shadow,
   cost,
-  cooldown: 1,
+  cooldown: 2,
 });
 
 describe("pickCost", () => {

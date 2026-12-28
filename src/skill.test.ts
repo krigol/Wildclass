@@ -66,7 +66,7 @@ describe("buildSkill", () => {
       { type: "damage", amount: 4 },
       { type: "burn", amount: 1 },
     ]);
-    expect(usual?.cooldown).toBe(1);
+    expect(usual?.cooldown).toBe(2);
     expect(powerOf(skill?.effects ?? [])).toBe(6);
     expect(powerOf(usual?.effects ?? [])).toBe(8);
   });
@@ -162,9 +162,9 @@ describe("buildSkill", () => {
   });
 
   it.each([
-    [1, 1],
-    [2, 1],
-    [3, 2],
+    [1, 2],
+    [2, 2],
+    [3, 3],
   ])("gives a %i-energy skill a cooldown of %i", (cost, cooldown) => {
     expect(buildSkill(proposal, { ...anything, cost }).cooldown).toBe(cooldown);
   });

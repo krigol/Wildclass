@@ -20,7 +20,7 @@ import { EFFECTS, type Skill, SPELL_CLASSES, TRIGGERS } from "./skill";
 const freezing: Skill = {
   ...BASE_SKILLS.frost,
   name: "Deep Cold",
-  cooldown: 1,
+  cooldown: 2,
   effects: [{ type: "freeze", amount: 1 }],
 };
 const trophy: Trophy = {

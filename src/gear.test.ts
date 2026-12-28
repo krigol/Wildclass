@@ -124,10 +124,13 @@ describe("gear that bends rules", () => {
   });
 
   it("haste shortens a cooldown, but never to twice in a turn", () => {
-    const slow = { ...hit, cooldown: 1 };
-    const used = useSkill(fightWith([law("haste")], [slow]), 0);
-    expect(canUse(used, 0)).toBe(false);
-    expect(canUse(endTurn(used), 0)).toBe(true);
+    const slow = { ...hit, cooldown: 2 };
+    for (const cooldown of [1, 2]) {
+      const hasty = { ...hit, cooldown };
+      const used = useSkill(fightWith([law("haste")], [hasty]), 0);
+      expect(canUse(used, 0)).toBe(false);
+      expect(canUse(endTurn(used), 0)).toBe(true);
+    }
     const once = { ...slow, drawback: "once" as const };
     const spent = useSkill(fightWith([law("haste")], [once]), 0);
     expect(canUse(endTurn(spent), 0)).toBe(false);

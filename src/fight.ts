@@ -865,9 +865,9 @@ function cooldownAfterUse(
 ): number {
   if (drawback === "once") return Number.POSITIVE_INFINITY;
   if (cooldown === 0) return 0;
-  // One more than the cooldown, because this turn's end takes one off. Even with
-  // haste it is at least one, so no skill with a cooldown works twice in a turn.
-  return cooldown + (hasLaw(gear, "haste") ? 0 : 1);
+  // This turn's end takes one off. Even with haste it is at least one, so no skill
+  // with a cooldown works twice in a turn.
+  return Math.max(1, cooldown - (hasLaw(gear, "haste") ? 1 : 0));
 }
 
 function alliesAttack(fight: Fight): Fight {
