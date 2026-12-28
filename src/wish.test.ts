@@ -537,7 +537,6 @@ describe("a cost or a cooldown that the wish asks for", () => {
     for (const [wish, cooldown] of [
       ["a no cooldown hit", 0],
       ["a hit I can use every turn", 1],
-      ["a no cooldown double punch", 0],
       ["a hit I can use over and over", 0],
       ["a strike, once per turn", 1],
     ] as const) {
@@ -574,6 +573,12 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "a no cooldown combo punch that does extra damage each time",
       "a no cooldown punch that permanently gains damage",
       "a no cooldown punch that scales",
+      "a no cooldown punch, +1 damage whenever I use it",
+      "a no cooldown punch that intensifies during the fight",
+      "a no cooldown punch that accumulates damage",
+      "a growing punch without cooldown",
+      "a no cooldown skill that grows",
+      "no cooldown, it grows",
     ]) {
       const { skill, note } = askWith(wish, [effect("hurt_enemy", growing)], 0);
       expect(skill.cooldown, wish).toBe(2);
@@ -590,7 +595,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       [effect("freeze_enemy"), effect("hurt_enemy", growing)],
       [late], // The game adds the ice.
     ]) {
-      const { skill, note } = askWith("a no cooldown ice hit", effects, 0);
+      const { skill, note } = askWith("a no cooldown blast", effects, 0);
       expect(skill.cooldown).toBe(2);
       expect(skill.effects.some(({ boost }) => boost === "ramp")).toBe(true);
       expect(note).not.toContain("grow");
@@ -641,6 +646,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ["a shield with a cooldown of 0", 0],
         ["a shield I can use several times a turn", 0],
         ["a shield I can use whenever I want", 0],
+        ["a shield that's always ready", 0],
+        ["I'd like a shield with no cooldown", 0],
         ["a short cooldown shield", 1],
         ["a no cooldown shield that blocks one hit", 0],
         ["a no cooldown shield against attacks", 0],

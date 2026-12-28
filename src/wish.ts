@@ -1114,40 +1114,58 @@ function withoutTerms(wish: string): string {
   );
 }
 
-/**
- * Any hint that the skill should change during the fight. No list has every way to say
- * so, and it includes more than it has to, because taking away growth that the player
- * asked for is worse than keeping some that they didn't.
- */
-const GROWTH_HINTS =
-  /\b(?:grow\w*|ramp\w*|stack\w*|scal(?:es|ing)|increas\w*|doubl(?:es|ing)|escalat\w*|snowball\w*|up|improv\w*|evolv\w*|strengthen\w*|charg(?:es|ing)|gain\w*|gets?|getting|becom\w*|more|extra|(?:strong|hard|bigg|bett|thick|tough|larg|high|heavi|sharp|hott|deadli|fierc|mighti|great)er|each|every|per|over time|with use|as i|permanent\w*|combo|momentum|the last)\b/;
-
-/** All that a wish for a plain shield says. Any other word may give it a condition. */
-const PLAIN_SHIELD_WORDS = new Set(
-  `shield shields shielding armour armor barrier protection guard block
-  a an the my me i want need would like please just some it that which with and but is has
-  can could be give gives gain get gets skill spell simple plain basic normal
-  small big large huge strong good great solid tiny holy magic magical iron steel
-  no zero 0 without low short cooldown cooldowns cheap
-  use used using usable reuse cast play raise spam ready available repeatedly
-  again often`.split(/\s+/),
+const wordSet = (words: string) => new Set(words.split(" "));
+const SHIELD_WORDS = wordSet(
+  "shield shields shielding armour armor barrier protection guard block",
 );
+/** Words that say nothing about what a skill does. */
+const FILLER_WORDS = wordSet(
+  [
+    "a an the my me i want need would like please just some with and but is has",
+    "can could be give gives gain get gets simple plain basic normal",
+    "small big large huge strong good great solid tiny holy magic magical iron steel",
+    "no zero 0 without low short cooldown cooldowns cheap",
+    "use used using usable reuse cast play raise spam ready available repeatedly",
+    "again often",
+  ].join(" "),
+);
+/** They stand for the skill, so what comes with them can describe it. */
+const SKILL_WORDS = wordSet("skill spell it that which");
 /** What every shield does, so it is no condition. */
 const BLOCKS_HITS =
   /\b(?:against|blocks?|stops?|absorbs?) (?:\w+ )?(?:hits?|attacks?|blows?|damage)\b/g;
 
-/** Whether the wish says nothing about its shield, except how often it can be used. */
-function isPlainShield(wish: string): boolean {
-  const rest = withoutTerms(wish).replace(BLOCKS_HITS, " ");
+/** The words of a wish that say what the skill does, without how often it can be used. */
+function tellingWords(wish: string): string[] {
+  const rest = withoutTerms(wish)
+    .replace(BLOCKS_HITS, " ")
+    .replace(/['’](?:d|s|ll|m|ve|re)\b/g, "");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
-  return words.every((word) => PLAIN_SHIELD_WORDS.has(word));
+  return words.filter((word) => !FILLER_WORDS.has(word));
+}
+
+/** Any other word may give the shield a condition. */
+function isPlainShield(wish: string): boolean {
+  return tellingWords(wish).every(
+    (word) => SHIELD_WORDS.has(word) || SKILL_WORDS.has(word),
+  );
+}
+
+/**
+ * Whether the wish only names a thing, such as "a no cooldown hit". Asking for growth
+ * takes at least one more word. No list has every word for growth, so with more words
+ * the model's reading stays.
+ */
+function namesOneThing(wish: string): boolean {
+  const words = tellingWords(wish);
+  return words.length === 1 && !words.some((word) => SKILL_WORDS.has(word));
 }
 
 /**
  * A small model sometimes adds more than the wish asks for. That is a problem if the
  * wish asks to use the skill every turn or more often: growth forces a cooldown, and a
  * shield that waits or lasts has little use for being ready again. So a plain shield
- * is only a shield at once, and growth stays only if the wish hints at it.
+ * is only a shield at once, and a wish that only names a thing gets no growth.
  */
 function fitForOftenUse(
   effects: readonly WeightedEffect[],
@@ -1171,7 +1189,7 @@ function fitForOftenUse(
   // the ice that the wish relies on.
   const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
   return !effects.some(({ boost }) => boost === "ramp") ||
-    GROWTH_HINTS.test(withoutTerms(wish)) ||
+    !namesOneThing(wish) ||
     complete.some(needsCooldown)
     ? same
     : { effects: steady, lostGrowth: true };
