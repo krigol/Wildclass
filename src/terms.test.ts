@@ -74,6 +74,16 @@ it.each([
     "long cooldown",
     "a wall",
   ],
+  // What comes before a comma is about the skill, even if it names a cost or a cooldown.
+  [
+    "great power at a cost, long cooldown",
+    "",
+    "long cooldown",
+    "great power at a cost",
+  ],
+  ["reset my cooldown, cheap", "cheap", "", "reset my cooldown"],
+  ["big shield big cooldown", "", "big cooldown", "big shield"],
+  ["an explosion (long cooldown)", "", "long cooldown", "an explosion"],
   // Only whole words count.
   ["cheapest trick, but cheap", "cheap", "", "cheapest trick"],
 ])("leaves only the skill itself of %j", (wish, cost, cooldown, rest) => {
@@ -88,6 +98,11 @@ it.each([
   ["trade my health for a cheap shield", "cheap", ""],
   ["for a cheap shield, hurt me", "cheap", ""],
   ["Stun him for 1 energy and burn him", "1 energy", ""],
+  // Without them, the last sentence would be unfinished.
+  ["a fireball that is cheap", "cheap", ""],
+  ["a wall of ice, make it cheap", "cheap", ""],
+  ["a storm I can use often", "", "use often"],
+  ["long cooldown for a huge explosion", "", "long cooldown"],
   // The first "every turn" is about the burn.
   ["burn him every turn, and I can use it every turn", "", "every turn"],
   // A quote with a gap could point at the wrong "big".

@@ -39,7 +39,14 @@ const MAX_QUOTE_LENGTH = 60;
 
 /** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
 const LEAD_UP =
-  /(?:[\s,.;:]*\b(?:(?:it |that )?ha(?:s|ve)|for|with|and|but|at|of|an?))*(?:[\s,.;:]*\b(?:(?:it |that )?costs?|cooldown)(?: of)?)?[\s,.;:]*$/i;
+  /[\s\p{P}]*(?:\b(?:(?:it |that )?ha(?:s|ve)|for|with|and|but|at|of|an?)\s+)*(?:\b(?:(?:it |that )?cost(?:s|ing)?|cooldown)(?: of)?[\s:]+)?$/iu;
+
+/** A wish can't end like this, so the words that went belonged to its last sentence. */
+const UNFINISHED =
+  /\b(?:is|it|its|it's|be|are|make|i|you|can|could|should|must|will|to|use|used|usable|cast|only|very|really|quite|so|too|as|that|which|this|the|my|his|or|in|on|no|not)$/i;
+
+/** A wish can't start like this either. */
+const HEADLESS = /^(?:is|are|to|for|with|of|in|on|at|so|or|because|if|when)\b/i;
 
 /** What can come before the words at the start of a wish without saying anything. */
 const OPENING = /^\s*(?:i want\s+|it (?:has|costs)\s+)?(?:an?\s+|the\s+)?$/i;
@@ -174,10 +181,12 @@ function withoutPart(wish: string, part: readonly string[]): string {
   // Said twice, the words may be about the effect in one of the two places.
   if (finder(part).test(after)) return wish;
   if (!/[\p{L}\p{N}]/u.test(after)) {
-    return `${before.replace(LEAD_UP, "").trimEnd()}${after.trim()}`;
+    const rest = before.replace(LEAD_UP, "");
+    return UNFINISHED.test(rest) ? wish : `${rest}${/[.!?]/.exec(after) ?? ""}`;
   }
   if (!OPENING.test(before)) return wish;
-  return after.replace(/^[\s,.;:]*(?:(?:and|but)\s+)?/i, "");
+  const rest = after.replace(/^[\s\p{P}]*(?:(?:and|but)\s+)?/iu, "");
+  return HEADLESS.test(rest) ? wish : rest;
 }
 
 /**
