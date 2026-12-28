@@ -37,6 +37,19 @@ const COST_WORDS = Object.keys(COSTS) as CostWord[];
 const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
+const SIZE =
+  "(?:(?:very|really) )?(?:no|zero|low|small|tiny|short|medium|big|large|huge|high|long|\\d+[- ](?:energy|turns?))";
+const NOT_A_REMARK = "reduc|reset|refund|is\\b|for\\b|to\\b|of\\b";
+
+/** The remarks "big cooldown" at the start and "with a big cooldown" at the end of a wish. */
+function remarks(noun: "cost" | "cooldown"): RegExp {
+  const remark = `(?:an? )?${SIZE} ${noun}`;
+  const start = `^\\s*${remark}\\b[\\s,.;:]*(?:(?:and|but) )?(?!${NOT_A_REMARK})(?=[^\\s,.;:])`;
+  const lead =
+    "(?:\\s*[,.;:(]\\s*(?:(?:and|but|with) )?|\\s+(?:with|and|but|that has) )";
+  return new RegExp(`${start}|${lead}${remark}[\\s,.;:!)]*$`, "i");
+}
+
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
   type: "object",
@@ -147,4 +160,25 @@ export function readTerms(answer: unknown, wish: string): Terms {
         : { cooldown }
       : {}),
   };
+}
+
+/**
+ * The wish without plain remarks such as "big cooldown". The cost and the cooldown are
+ * settled before the skill is designed, and such a remark only makes a small model add
+ * effects that have to do with waiting. All other wording stays, because code can't tell
+ * what it belongs to.
+ */
+export function withoutRemarks(
+  wish: string,
+  { cost, cooldown }: Terms,
+): string {
+  const settled = [
+    ...(cost === undefined ? [] : [remarks("cost")]),
+    ...(cooldown === undefined ? [] : [remarks("cooldown")]),
+  ];
+  // Twice, because one remark can stand between the other and the end of the wish.
+  return [...settled, ...settled].reduce(
+    (left, remark) => left.replace(remark, ""),
+    wish,
+  );
 }

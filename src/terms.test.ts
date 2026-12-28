@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readTerms, termsPrompt } from "./terms";
+import { readTerms, termsPrompt, withoutRemarks } from "./terms";
 
 const answer = {
   cost_words: "cheap",
@@ -55,4 +55,38 @@ it("refuses an answer that breaks the rules", () => {
   for (const field of ["asked_cost", "asked_cooldown"]) {
     expect(() => readTerms({ ...answer, [field]: "free" }, "x")).toThrow();
   }
+});
+
+it.each([
+  ["Big cooldown big shield", "big shield"],
+  ["big cooldown, a wall of ice", "a wall of ice"],
+  ["3 turn cooldown, ice wall", "ice wall"],
+  ["a big cooldown and a big shield", "a big shield"],
+  ["a dart with a very long cooldown.", "a dart"],
+  ["an explosion (long cooldown)", "an explosion"],
+  ["a wall that has a low cost and a long cooldown", "a wall"],
+  ["low cost, long cooldown, a wall", "a wall"],
+  ["great power at a cost, long cooldown", "great power at a cost"],
+])("leaves the remarks about cost and cooldown out of %j", (wish, rest) => {
+  expect(withoutRemarks(wish, { cost: 1, cooldown: 4 })).toBe(rest);
+});
+
+it.each([
+  "hit him with a cheap wolf",
+  "take everything he has for 1 energy",
+  "burn him every turn",
+  "give me 2 energy",
+  "reset a long cooldown",
+  "big cooldown reduction for my skills",
+  "a long cooldown is worth a huge shield",
+  "a fireball that takes 2 energy",
+  "a skill with a low cost that burns",
+  "long cooldown",
+])("leaves %j whole", (wish) => {
+  expect(withoutRemarks(wish, { cost: 1, cooldown: 4 })).toBe(wish);
+});
+
+it("leaves a remark in the wish if nothing was settled from it", () => {
+  const wish = "big cooldown big shield";
+  expect(withoutRemarks(wish, { cost: 1 })).toBe(wish);
 });
