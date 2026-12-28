@@ -34,7 +34,7 @@ it("names every trick of a move", () => {
     "5 damage, 2 times, ignores your shield, heals by the health you lose, gains 6 shield, recovers 7 health, hits 4 harder from then on",
   );
   expect(describePlan(fight)).toBe(
-    "Next move: Belch (4 damage, poison for 3 a turn over 3 turns if it gets through your shield, your attacks deal 30% less for 2 turns)",
+    "Next move: Belch (4 damage, poison for 3 a turn over 3 turns if it gets through your shield, your hits deal 30% less for 2 turns)",
   );
 });
 
@@ -48,7 +48,7 @@ it("leaves out what an attack without damage can't do", () => {
       ailment: { name: "poison", amount: 3 },
       saps: true,
     }),
-  ).toBe("no damage, your attacks deal 30% less for 2 turns");
+  ).toBe("no damage, your hits deal 30% less for 2 turns");
 });
 
 it("says together what needs an attack that gets through", () => {
@@ -87,7 +87,7 @@ it("lists what still troubles the hero, with stacked poison as one", () => {
   expect(describeTroubles(fight)).toEqual([]);
   expect(describeTroubles(endTurn(fight))).toEqual([
     "Poison takes 3 a turn",
-    "Attacks 30% weaker for 2 turns",
+    "Hits 30% weaker for 2 turns",
   ]);
   expect(describeTroubles(endTurn(endTurn(fight)))[0]).toBe(
     "Poison takes 6 a turn",
