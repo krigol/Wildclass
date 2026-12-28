@@ -33,7 +33,7 @@ The small model misreads some wishes, and a wish for something outside the list 
 
 ### Monster cores
 
-The fight in step 2, every elite and the bosses of the first two acts have a monster core, and the slime consumes it in one of two forms. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
+Every elite, the bosses of the first two acts and one normal fight in each act have a monster core, and the slime consumes it in one of two forms. In Act 1, that is the first normal fight without a level-up, so the two don't come at once. Every route has one. In Acts 2 and 3, it is the fight in step 2. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
 
 1. `src/gear.ts` holds what a core is and the rules it can bend. `src/fight.ts` makes them true.
 2. `src/forge.ts` picks which options the AI sees, asks it to make a core from the beaten monster, the fight and the hero's skills, then checks the answer and sets the numbers. Every core is worth about the same.
