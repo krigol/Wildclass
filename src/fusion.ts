@@ -139,8 +139,11 @@ function turnsOf(setup: EffectType, effects: readonly Effect[]): number {
  */
 function withoutDeadBoosts(
   effects: readonly Effect[],
-  { wait, others }: { wait: number; others: readonly Skill[] },
+  { cooldown, drawback }: Pick<Skill, "cooldown" | "drawback">,
+  others: readonly Skill[],
 ): Effect[] {
+  // After a skill that works once, there is no next use.
+  const wait = drawback === "once" ? Number.POSITIVE_INFINITY : cooldown;
   const known = others.flatMap((skill) => skill.effects);
   return effects.map((effect) => {
     const { boost, ...plain } = effect;
@@ -153,7 +156,6 @@ function withoutDeadBoosts(
     const isAgain = effect.lasts || (effect.when && effect.when !== "bloom");
     if (!isOwn || isAgain) return effect;
     if (setup !== "freeze") {
-      // After a skill that works once, there is no next use to wait for.
       const isGone = wait >= turnsOf(setup, effects);
       return isGone && !effect.when ? plain : effect;
     }
@@ -179,14 +181,9 @@ export function combineSkills({ parts, others }: Ingredients): Skill {
     MAX_COOLDOWN,
     Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
   );
-  const isOnce = drawback === "once";
-  const wait = isOnce ? Number.POSITIVE_INFINITY : cooldown;
-  const effects = addedUp(
-    withoutDeadBoosts(addedUp(isOnce ? withoutGrowth(all) : all), {
-      wait,
-      others,
-    }),
-  );
+  const added = addedUp(drawback === "once" ? withoutGrowth(all) : all);
+  const timing = { cooldown, ...(drawback ? { drawback } : {}) };
+  const effects = addedUp(withoutDeadBoosts(added, timing, others));
   const growing = effects.filter(growsWithTraining);
   const target = FUSION_POWER[rankOf(parts)] * budgetFor(cost, drawback);
   const fixed = powerOf(effects) - powerOf(growing);
@@ -627,6 +624,10 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
     !parts.some((part) => part.drawback === skill.drawback)
   ) {
     throw new InvalidSkillError("It has a price that neither skill had");
+  }
+  const possible = withoutDeadBoosts(skill.effects, skill, others);
+  if (possible.some((effect, index) => effect !== skill.effects[index])) {
+    throw new InvalidSkillError("It promises something that can't happen");
   }
   if (!skill.effects.some((effect) => isLink(effect, parts))) {
     throw new InvalidSkillError("The link got lost");

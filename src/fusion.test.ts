@@ -199,6 +199,21 @@ describe("a fused skill", () => {
     expect(() => buildFusion(huge, asked)).toThrow("neither skill had");
   });
 
+  it("is refused if its own allies or fire are gone too early", () => {
+    const flame = made("Flame", [{ type: "burn", amount: 3 }]);
+    const others = [BASE_SKILLS.frost];
+    const asked = { others, parts: [bite, flame] } as const;
+    const doubled = effect("hurt_enemy", "at_once", "double_if_enemy_burns");
+    const at = (cost: number) =>
+      proposal(doubled, [effect("burn_enemy")], { types: ["nature"], cost });
+    const strike = buildFusion(at(2), asked);
+    expect(strike.effects[0]?.boost).toBe("burning");
+    // With 3 energy it has to wait for three turns, and then the fire is out.
+    expect(() => buildFusion(at(3), asked)).toThrow("can't happen");
+    const burning = { ...asked, others: [...others, BASE_SKILLS.fire] };
+    expect(buildFusion(at(3), burning).effects[0]?.boost).toBe("burning");
+  });
+
   it("has another link than the version before it", () => {
     const again = { ...request, differentFrom: buildFusion(answer, request) };
     const renamed = { ...answer, name: "The Gnawing Wall" };
@@ -448,8 +463,9 @@ describe("the model", () => {
         try {
           expect(buildFusion(read, asked).fused).toBe(1);
         } catch (error) {
-          // It can still leave one of the two out, and is asked again.
-          expect(String(error)).toMatch(/got lost/);
+          // It can still leave one of the two out, or come too late for its own
+          // allies, and is asked again.
+          expect(String(error)).toMatch(/got lost|can't happen/);
         }
       }
     }
