@@ -539,7 +539,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a hit I can use every turn", 1],
       ["a no cooldown double punch", 0],
       ["a hit I can use over and over", 0],
-      ["a no cooldown strike with dragon scales", 0],
+      ["a strike, once per turn", 1],
     ] as const) {
       const hit = [effect("hurt_enemy", growing)];
       const { skill, note } = askWith(wish, hit, cooldown);
@@ -567,6 +567,13 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "a no cooldown punch, each one stronger than the last",
       "no cooldown punch, stronger after every strike",
       "a no cooldown punch that deals +5 every time it is played",
+      "a no cooldown punch that powers up each turn",
+      "a no cooldown punch that improves with use",
+      "a no cooldown punch that levels up as I use it",
+      "a no cooldown punch that becomes more deadly over time",
+      "a no cooldown combo punch that does extra damage each time",
+      "a no cooldown punch that permanently gains damage",
+      "a no cooldown punch that scales",
     ]) {
       const { skill, note } = askWith(wish, [effect("hurt_enemy", growing)], 0);
       expect(skill.cooldown, wish).toBe(2);
@@ -629,6 +636,12 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ["a shield I can always use", 0],
         ["a 1 energy shield with no cooldown", 0],
         ["a low cost shield with no cooldown", 0],
+        ["a shield, 1 energy, no cooldown", 0],
+        ["a shield with 0 cooldown", 0],
+        ["a shield with a cooldown of 0", 0],
+        ["a shield I can use several times a turn", 0],
+        ["a shield I can use whenever I want", 0],
+        ["a short cooldown shield", 1],
         ["a no cooldown shield that blocks one hit", 0],
         ["a no cooldown shield against attacks", 0],
         ["a shield I can use every turn", 1],
@@ -655,6 +668,13 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a no cooldown shield every turn", lasting, forever, 0],
       ["a no cooldown passive shield", lasting, forever, 0],
       ["no cooldown, always shielding me", lasting, forever, 0],
+      [
+        "a shield with a short cooldown that gives me armour every turn",
+        lasting,
+        forever,
+        1,
+      ],
+      ["a 1 turn cooldown shield, armour every turn", lasting, forever, 1],
       ["a no cooldown shield that never fades", lasting, forever, 0],
       [
         "no cooldown, a shield whenever I attack",
