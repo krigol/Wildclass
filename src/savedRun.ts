@@ -65,8 +65,20 @@ export interface SavedRun {
   readonly timedSkills: readonly TimedSkill[];
 }
 
-/** Raise it when an older save can't be continued any more. */
-const FORMAT = 1;
+/** Raise it when a save has to be read differently from the ones before. */
+const FORMAT = 2;
+/** The last format in which cooldowns were one turn lower than what they did. */
+const LOW_COOLDOWNS = 1;
+
+/**
+ * Counts the cooldowns of an old save as the game does now, so that every skill keeps
+ * its timing. Even one that is longer than any new skill's stays as it was.
+ */
+export function withCountedCooldowns(text: string): unknown {
+  return JSON.parse(text, (key, value) =>
+    key === "cooldown" && isCount(value) && value > 0 ? value + 1 : value,
+  );
+}
 
 export function writeRun(saved: SavedRun): string {
   return JSON.stringify({ format: FORMAT, ...saved });
@@ -80,10 +92,16 @@ export function readRun(text: string): SavedRun | undefined {
   let saved: unknown;
   try {
     saved = JSON.parse(text);
+    if (isRecord(saved) && saved.format === LOW_COOLDOWNS) {
+      saved = withCountedCooldowns(text);
+    }
   } catch {
     return undefined;
   }
-  if (!isRecord(saved) || saved.format !== FORMAT) return undefined;
+  if (!isRecord(saved)) return undefined;
+  if (saved.format !== FORMAT && saved.format !== LOW_COOLDOWNS) {
+    return undefined;
+  }
   const { run, stage, story, timedSkills } = saved;
   return isRun(run) &&
     isStage(stage, run) &&

@@ -3,7 +3,8 @@ import {
   balance,
   budgetFor,
   cooldownFor,
-  MAX_COOLDOWN,
+  EVERY_OTHER_TURN,
+  MAX_UNASKED_COOLDOWN,
   maxOf,
   needsCooldown,
   powerOf,
@@ -747,7 +748,7 @@ function withoutLeast(
 }
 
 function shortestCooldown(effects: readonly EffectPlan[]): number {
-  return effects.some(needsCooldown) ? 1 : 0;
+  return effects.some(needsCooldown) ? EVERY_OTHER_TURN : 0;
 }
 
 interface Deal {
@@ -783,7 +784,11 @@ function dealsFor(
     }),
   );
   if (asked.cost !== undefined && drawback !== "once") {
-    for (let turns = cooldownFor(cost) + 1; turns <= MAX_COOLDOWN; turns++) {
+    for (
+      let turns = cooldownFor(cost) + 1;
+      turns <= MAX_UNASKED_COOLDOWN;
+      turns++
+    ) {
       deals.push({ cost, cooldown: turns, drawback });
     }
   }
@@ -998,7 +1003,8 @@ function closeTo(asked: Terms): Terms[] {
   const { cost, cooldown } = asked;
   if (cooldown === undefined) return [asked];
   const others: Terms[] = [];
-  for (let turns = cooldown; turns <= MAX_COOLDOWN; turns++) {
+  const longest = Math.max(cooldown, MAX_UNASKED_COOLDOWN);
+  for (let turns = cooldown; turns <= longest; turns++) {
     if (cost === undefined) others.push({ cooldown: turns });
     else {
       for (let energy = cost; energy <= MAX_COST; energy++) {
@@ -1078,6 +1084,15 @@ function withoutGrowth(effects: readonly WeightedEffect[]): WeightedEffect[] {
   });
 }
 
+/** A skill that works once has no cooldown, so asking for one rules that out. */
+function drawbackFor(
+  wanted: Drawback | undefined,
+  { once, cooldown }: Terms,
+): Drawback | undefined {
+  if (once) return "once";
+  return wanted === "once" && cooldown !== undefined ? undefined : wanted;
+}
+
 export interface BuiltWish {
   readonly skill: Skill;
   /** What the player should know about it, or nothing. */
@@ -1106,9 +1121,7 @@ export function buildDesign(
     proposal.drawback === "none"
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
-  // A skill that works once has no cooldown, so asking for one rules that out.
-  const drawback =
-    wanted === "once" && asked.cooldown !== undefined ? undefined : wanted;
+  const drawback = drawbackFor(wanted, asked);
   const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),

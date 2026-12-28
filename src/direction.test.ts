@@ -26,7 +26,7 @@ it("leaves out the shape and special effects of a skill to differ from", () => {
     types: ["physical"],
     shape: "slash",
     cost: 2,
-    cooldown: 1,
+    cooldown: 2,
     effects: [
       { type: "damage", amount: 8 },
       { type: "empower", amount: 8 },
@@ -78,7 +78,7 @@ it("always leaves something to design", () => {
       types: [type],
       shape: "bolt",
       cost: 1,
-      cooldown: 1,
+      cooldown: 2,
       effects: directionFor([type]).effects.map((effect) => ({
         type: effect,
         amount: 1,

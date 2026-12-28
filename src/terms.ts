@@ -9,6 +9,8 @@ import { InvalidSkillError, isRecord, pick } from "./skill";
 export interface Terms {
   readonly cost?: number;
   readonly cooldown?: number;
+  /** Whether the skill should work only once per fight. */
+  readonly once?: true;
 }
 
 const COSTS = {
@@ -20,11 +22,11 @@ const COSTS = {
 
 const COOLDOWNS = {
   no_cooldown: [0, "usable several times a turn"],
-  "1_turn": [1, "low or short cooldown"],
-  "2_turns": [2, "medium cooldown"],
-  "3_turns": [3, ""],
-  "4_turns": [4, "high or long cooldown"],
-  "5_turns": [MAX_COOLDOWN, "the longest cooldown"],
+  "1_turn": [1, "usable once every turn, low or short cooldown"],
+  "2_turns": [2, "usable every other turn"],
+  "3_turns": [3, "medium cooldown"],
+  "4_turns": [MAX_COOLDOWN, "high or long cooldown, or any longer one"],
+  once_per_fight: ["once", "the skill can be used only once in the fight"],
   not_mentioned: [undefined, ""],
 } as const;
 
@@ -81,7 +83,7 @@ export function termsPrompt(wish: string): string {
     "asked_cost:",
     ...meanings(COSTS),
     "",
-    "asked_cooldown, how many turns the player waits until the next use:",
+    "asked_cooldown, how many turns from one use to the next:",
     ...meanings(COOLDOWNS),
     "",
     "cost_words and cooldown_words are copied from the wish, or empty.",
@@ -99,6 +101,10 @@ export function termsPrompt(wish: string): string {
       "4_turns",
     ]),
     ...example("a mighty wave that drowns everyone"),
+    ...example("a prayer I can say a single time, but it saves me", NOTHING, [
+      "a single time",
+      "once_per_fight",
+    ]),
     ...example(
       "a costly storm I can use often",
       ["costly", "3_energy"],
@@ -108,14 +114,22 @@ export function termsPrompt(wish: string): string {
   ].join("\n");
 }
 
-/** Whether the words are really in the wish, and not only in an example. */
+/**
+ * Whether the words are really in the wish, and not only in an example. The model
+ * sometimes leaves out the middle, as in "once... the whole fight".
+ */
 function isQuoted(words: unknown, wish: string): boolean {
   if (typeof words !== "string") return false;
   const plain = (text: string) =>
     (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  const parts = words
+    .split(/\.{2,}|…/)
+    .map(plain)
+    .filter(Boolean);
   // The spaces keep a part of a word from counting.
   return (
-    plain(words) !== "" && ` ${plain(wish)} `.includes(` ${plain(words)} `)
+    parts.length > 0 &&
+    parts.every((part) => ` ${plain(wish)} `.includes(` ${part} `))
   );
 }
 
@@ -131,7 +145,9 @@ export function readTerms(answer: unknown, wish: string): Terms {
       ? { cost }
       : {}),
     ...(cooldown !== undefined && isQuoted(answer.cooldown_words, wish)
-      ? { cooldown }
+      ? cooldown === "once"
+        ? { once: true }
+        : { cooldown }
       : {}),
   };
 }

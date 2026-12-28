@@ -20,7 +20,7 @@ const pyre: Skill = {
   types: ["fire", "frost"],
   shape: "burst",
   cost: 2,
-  cooldown: 1,
+  cooldown: 2,
   wish: "burn them while they sleep",
   effects: [
     { type: "burn", amount: 4 },
@@ -103,10 +103,28 @@ describe("reading saved skills", () => {
 
   it("keeps the rest if one skill can't be read", () => {
     const odd = { ...vow, shape: "spiral" };
-    const text = JSON.stringify({ places: 5, skills: [odd, pyre] });
+    const text = writeCollection({ places: 5, skills: [odd as Skill, pyre] });
     const { collection, isWhole } = readCollection(text);
     expect(collection).toEqual({ places: 5, skills: [pyre] });
     expect(isWhole).toBe(false);
+  });
+
+  it("keeps the timing of skills from when cooldowns were counted lower", () => {
+    const ember: Skill = { ...wolves, name: "Endless Ember", cooldown: 5 };
+    const text = JSON.stringify({
+      places: 3,
+      skills: [{ ...pyre, cooldown: 1 }, { ...vow, cooldown: 0 }, ember],
+    });
+    const { collection, isWhole } = readCollection(text);
+    expect(collection.skills.map(({ cooldown }) => cooldown)).toEqual([
+      2, 0, 6,
+    ]);
+    expect(isWhole).toBe(true);
+    // Once written, they aren't counted up again.
+    expect(readCollection(writeCollection(collection))).toEqual({
+      collection,
+      isWhole,
+    });
   });
 
   it("never has fewer places than skills", () => {

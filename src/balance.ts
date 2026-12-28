@@ -43,11 +43,15 @@ export const FROZEN_BONUS = 3;
 /** How much stronger an effect gets for each earlier use in the fight. */
 export const RAMP_GROWTH = 0.5;
 
-/** Turns to wait after a designed skill, by energy cost. */
-const COOLDOWNS: Readonly<Record<number, number>> = { 1: 1, 2: 1, 3: 2 };
+/** The usual cooldown of a designed skill, by energy cost. */
+const COOLDOWNS: Readonly<Record<number, number>> = { 1: 2, 2: 2, 3: 3 };
 
-/** The longest cooldown a wish can ask for. */
-export const MAX_COOLDOWN = 5;
+/** The longest cooldown, only for a wish that asks for a long one. */
+export const MAX_COOLDOWN = 4;
+/** The longest cooldown that a wish gets without asking for a longer one. */
+export const MAX_UNASKED_COOLDOWN = 3;
+/** Every other turn. Effects that would lock the enemy each turn need at least this. */
+export const EVERY_OTHER_TURN = 2;
 /** Extra power for each turn of cooldown over the usual one, or less for each under it. */
 const WAIT_POWER = 0.15;
 
@@ -146,7 +150,7 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "refresh",
 ];
 
-/** Used several times a turn, these would lock the enemy or grow without end. */
+/** Used every turn, these would lock the enemy or grow without end. */
 const COOLDOWN_EFFECTS: ReadonlySet<EffectType> = new Set([
   "freeze",
   "curse",
@@ -157,7 +161,7 @@ const COOLDOWN_EFFECTS: ReadonlySet<EffectType> = new Set([
   "momentum",
 ]);
 
-/** Whether a skill with this effect can't go without a cooldown. */
+/** Whether a skill with this effect has to rest for a turn between uses. */
 export function needsCooldown({ type, boost }: EffectPlan): boolean {
   return COOLDOWN_EFFECTS.has(type) || boost === "ramp";
 }
@@ -176,7 +180,11 @@ export function budgetFor(
   const patience =
     cooldown === 0
       ? 1
-      : DESIGNED_BONUS * (1 + WAIT_POWER * (cooldown - cooldownFor(cost)));
+      : // Never less than without a cooldown, which is better for the player.
+        Math.max(
+          1,
+          DESIGNED_BONUS * (1 + WAIT_POWER * (cooldown - cooldownFor(cost))),
+        );
   return Math.round(BASE_POWER * cost * patience * extra);
 }
 

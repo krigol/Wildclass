@@ -17,7 +17,9 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 5. `src/skill.ts` checks the answer, and `src/balance.ts` sets all the numbers. The AI never sets them.
 6. `src/skillMaker.ts` asks again when the answer is bad.
 
-Some offers have no cooldown and cost 1 energy, so they can be used several times a turn, for about 23% less power than other skills of that cost. `src/run.ts` puts one among the offers at every second level, and at any level where the hero has an effect like "each time you use another Fire skill" that it would set off. They are always attacks, and can take the place of the last basic attack. Effects that would lock the enemy or grow without end, such as a freeze, always need a cooldown.
+Some offers have no cooldown and cost 1 energy, so they can be used several times a turn, for about 23% less power than other skills of that cost. `src/run.ts` puts one among the offers at every second level, and at any level where the hero has an effect like "each time you use another Fire skill" that it would set off. They are always attacks, and can take the place of the last basic attack. Effects that would lock the enemy or grow without end, such as a freeze, work at most every other turn.
+
+A cooldown counts the turns from one use to the next: 0 is again in the same turn, 1 is once per turn, 2 is every other turn. Skills normally have 2, or 3 if they cost 3 energy. `src/balance.ts` sets this and the power for each turn more or less.
 
 Using a skill again adds half to what it does for the rest of the fight, for up to three uses. `src/balance.ts` sets this. `src/activeSkills.ts` lists what the used skills still do, with the exact numbers of that moment, for the hero's side of the fight screen.
 
@@ -28,7 +30,7 @@ The game can't be played without a model. `src/landingView.ts` comes before the 
 At a level-up the player can also describe the skill they want, and gets three tries.
 
 1. `src/wishView.ts` shows the wish field and the skills it brings. `src/knownSkillsView.ts` lets the player look up the skills of the run meanwhile.
-2. `src/terms.ts` asks the model whether the wish names a cost or a cooldown. Those are fixed.
+2. `src/terms.ts` asks the model whether the wish names a cost or a cooldown, or says that the skill works only once. Those are fixed. A cooldown is 4 at most, and only if the wish asks for a long one.
 3. `src/wish.ts` asks the model to turn the wish into effects, triggers and boosts from the game's own list. Code gives it no types or ideas to start from. The model can only answer with combinations that work in the game, so code never has to swap one for another.
 4. The same file checks the answer, adds what the wish relies on, such as the ice that has to break, adds a type that an effect needs, such as frost for a freeze, and sets a fair price. A strong wish costs more energy or works once per fight. If the player asked for a cost or a cooldown, the strength is balanced around it instead.
 5. A skill is always worth its cost. If the wish is too weak for it, the cost goes down as long as nothing gets weaker. If that isn't enough, or the player asked for that cost, the skill gets one more simple effect. The model picks one that suits the wish, and code uses damage instead if that one can't take all the power.
