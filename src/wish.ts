@@ -1090,6 +1090,120 @@ export function withoutGrowth<Plan extends EffectPlan>(
   });
 }
 
+const USE = "(?:use|used|usable|cast|play|raise|spam|ready|available)";
+const TURN = "(?:turn|round)";
+const AMOUNT = "(?:\\d+|no|zero|one|two|three|low|small|medium|high|big)";
+/**
+ * How often a skill can be used and what it costs. It says nothing about what the skill
+ * does. "Every turn" counts only next to a word such as "use" or on its own, because a
+ * shield could also come back every turn. These are exact phrases without any free word,
+ * which could be a part of the wish.
+ */
+const TERMS_PHRASES = [
+  "\\b(?:whenever|when|as often as|as much as|as many times as) i (?:want|like|need)(?: to)?\\b",
+  `\\b${USE} (?:it )?(?:several|multiple|many) times (?:an?|per|each|every) ${TURN}\\b`,
+  `\\b(?:always )?${USE} (?:it )?(?:again )?(?:once )?(?:every|each|per|an?) (?:single )?${TURN}\\b`,
+  `\\balways ${USE}\\b|\\b${USE} (?:it )?(?:always|all the time)\\b`,
+  `(?:^|[,;(])\\s*once (?:per|an?|each|every) ${TURN}(?=\\s*(?:[,;.)]|$))`,
+  "\\b(?:over and over|again and again)\\b",
+  `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
+  `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
+  `\\b${AMOUNT}[- ]energy (?=shield)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+].map((phrase) => new RegExp(phrase, "g"));
+
+function withoutTerms(wish: string): string {
+  return TERMS_PHRASES.reduce(
+    (left, words) => left.replace(words, " "),
+    wish.toLowerCase(),
+  );
+}
+
+const wordSet = (words: string) => new Set(words.split(" "));
+const SHIELD_WORDS = wordSet(
+  "shield shields shielding armour armor barrier protection guard block blocks",
+);
+/** What else a wish can name in one word, without saying how it works. */
+const THING_WORDS = wordSet(
+  "hit hits attack attacks punch kick strike slash stab blow shot bolt blast fireball heal",
+);
+/** Words that say nothing about what a skill does. */
+const FILLER_WORDS = wordSet(
+  [
+    "a an the my me i want need would like please just some with and but is has",
+    "can could be give gives gain get gets simple plain basic normal",
+    "very really medium small big large huge strong good great solid tiny holy magic magical iron steel",
+    "no zero 0 without low short cooldown cooldowns cheap",
+    "use used using usable cast play raise spam repeatedly",
+    "again often",
+  ].join(" "),
+);
+/** They stand for the skill, so what comes with them can describe it. */
+const SKILL_WORDS = wordSet("skill spell it that which");
+/** Every shield does this, so it is no condition. */
+const BLOCKS_HITS =
+  /\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy) )?(?:hits?|attacks?|blows?|damage)\b/g;
+
+/** The words of a wish that say what the skill does, without how often it can be used. */
+function tellingWords(wish: string): string[] {
+  const rest = withoutTerms(wish)
+    .replace(BLOCKS_HITS, " shield ")
+    .replace(/['’](?:d|s|ll|m|ve|re)\b/g, "");
+  const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.filter((word) => !FILLER_WORDS.has(word));
+}
+
+/**
+ * Whether the wish names such a thing and says nothing more about it. Any word that
+ * isn't known may be a condition or ask for growth, so then the model's reading stays.
+ */
+function onlyNames(
+  things: readonly ReadonlySet<string>[],
+  wish: string,
+): boolean {
+  // "Use my skill again" is about another skill.
+  if (/\bmy (?:\w+ )?(?:skill|spell)/i.test(wish)) return false;
+  const isThing = (word: string) => things.some((words) => words.has(word));
+  const words = tellingWords(wish);
+  return (
+    words.some(isThing) &&
+    words.every((word) => isThing(word) || SKILL_WORDS.has(word))
+  );
+}
+
+/**
+ * A small model sometimes adds more than the wish asks for. That is a problem if the
+ * wish asks to use the skill every turn or more often: growth forces a cooldown, and a
+ * shield that waits or lasts has little use for being ready again. So a plain shield
+ * is only a shield at once, and a wish that only names a hit or the like gets no growth.
+ */
+function fitForOftenUse(
+  effects: readonly WeightedEffect[],
+  wish: string,
+  { cooldown }: Terms,
+  skills: readonly Skill[],
+): { readonly effects: WeightedEffect[]; readonly lostGrowth: boolean } {
+  const same = { effects: [...effects], lostGrowth: false };
+  if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) return same;
+  const shields = effects.filter(({ type }) => type === "shield");
+  if (shields.length > 0 && onlyNames([SHIELD_WORDS], wish)) {
+    const plain = shields.map(({ type, weight, core }) => ({
+      type,
+      weight,
+      ...(core ? { core } : {}),
+    }));
+    return { effects: withoutTwins(plain), lostGrowth: false };
+  }
+  const steady = withoutGrowth(effects);
+  // Losing the growth doesn't help if anything else needs the cooldown as well, such as
+  // the ice that the wish relies on.
+  const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
+  return !effects.some(({ boost }) => boost === "ramp") ||
+    !onlyNames([SHIELD_WORDS, THING_WORDS], wish) ||
+    complete.some(needsCooldown)
+    ? same
+    : { effects: steady, lostGrowth: true };
+}
+
 /** A skill that works once has no cooldown, so asking for one rules that out. */
 function drawbackFor(
   wanted: Drawback | undefined,
@@ -1109,6 +1223,8 @@ interface DesignRules {
   /** What the hero has beside the new skill. */
   readonly skills: readonly Skill[];
   readonly asked?: Terms;
+  /** The player's own words, if the skill comes from a wish. */
+  readonly wish?: string;
   /** How strong the skill is, compared to others with its cost. */
   readonly power?: number;
   /** For the card, if the model's sentence promises too much. */
@@ -1118,7 +1234,7 @@ interface DesignRules {
 /** Turns the effects that the model chose into a balanced skill. */
 export function buildDesign(
   proposal: unknown,
-  { skills, asked = {}, power = 1, plainFlavour }: DesignRules,
+  { skills, asked = {}, wish, power = 1, plainFlavour }: DesignRules,
 ): BuiltWish {
   if (!isRecord(proposal)) {
     throw new InvalidSkillError("The proposal is not an object");
@@ -1128,7 +1244,12 @@ export function buildDesign(
       ? undefined
       : pick(proposal.drawback, DRAWBACKS, "drawback");
   const drawback = drawbackFor(wanted, asked);
-  const read = withoutDeadBoosts(readEffects(proposal.effects), skills);
+  const chosen = readEffects(proposal.effects);
+  const fit =
+    wish === undefined
+      ? { effects: chosen, lostGrowth: false }
+      : fitForOftenUse(chosen, wish, asked, skills);
+  const read = withoutDeadBoosts(fit.effects, skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),
     drawback,
@@ -1162,7 +1283,13 @@ export function buildDesign(
     byAi: true,
     effects,
   };
-  return { skill, note: noteOn(asked, read, priced) };
+  const notes = [
+    fit.lostGrowth
+      ? "It doesn't grow with each use, because that needs a longer cooldown."
+      : "",
+    noteOn(asked, read, priced),
+  ];
+  return { skill, note: notes.filter(Boolean).join(" ") };
 }
 
 /** Turns the model's reading of a wish into a balanced skill. */
@@ -1174,6 +1301,7 @@ export function buildWish(
   const { skill, note } = buildDesign(proposal, {
     skills,
     asked,
+    wish,
     // The wish is on the card, so it says enough.
     plainFlavour: "Your words took shape.",
   });
