@@ -31,6 +31,7 @@ import {
   SPARK_ENERGY,
   UNDYING_HEALTH,
 } from "./gear";
+import type { Happening } from "./happenings";
 import {
   type Boost,
   type Effect,
@@ -149,6 +150,8 @@ export interface Fight {
   readonly outcome: "fighting" | "won" | "lost";
   /** What happened since the last turn ended, in plain words. */
   readonly log: readonly string[];
+  /** What the last action did to the fighters, in order. */
+  readonly happenings: readonly Happening[];
 }
 
 export function maxHealth({
@@ -223,6 +226,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
     revived: false,
     outcome: "fighting",
     log: [],
+    happenings: [],
   };
   return trigger(fight, "start");
 }
@@ -279,6 +283,10 @@ function say(fight: Fight, line: string): Fight {
   return { ...fight, log: [...fight.log, line] };
 }
 
+function happen(fight: Fight, happening: Happening): Fight {
+  return { ...fight, happenings: [...fight.happenings, happening] };
+}
+
 /** Takes damage from the shield first, then from health. */
 function hit<T extends { readonly health: number; readonly shield: number }>(
   target: T,
@@ -292,11 +300,27 @@ function hit<T extends { readonly health: number; readonly shield: number }>(
   };
 }
 
-function hitEnemy(fight: Fight, damage: number, source: string): Fight {
+/** `cause` is what to show instead of an attack by the hero. */
+function hitEnemy(
+  fight: Fight,
+  damage: number,
+  source: string,
+  cause?: string,
+): Fight {
   const enemy = hit(fight.enemy, damage);
   const blocked = fight.enemy.shield - enemy.shield;
   const note = blocked > 0 ? ` (${blocked} blocked)` : "";
-  const next = say({ ...fight, enemy }, `${source}: ${damage} damage${note}.`);
+  const next = happen(
+    say({ ...fight, enemy }, `${source}: ${damage} damage${note}.`),
+    {
+      kind: "hit",
+      who: "enemy",
+      from: fight.enemy.health,
+      to: enemy.health,
+      blocked,
+      ...(cause ? { cause } : {}),
+    },
+  );
   if (enemy.health > 0) return changePhase(next);
   return enemy.kind.rises && !enemy.risen
     ? standUp(next, enemy.kind.rises)
@@ -307,9 +331,12 @@ function hitEnemy(fight: Fight, damage: number, source: string): Fight {
 function standUp(fight: Fight, share: number): Fight {
   const { enemy } = fight;
   const health = Math.round(enemy.kind.health * share);
-  return say(
-    { ...fight, enemy: { ...enemy, health, burns: [], risen: true } },
-    `${enemy.kind.name} falls apart, and stands up again with ${health} health!`,
+  return happen(
+    say(
+      { ...fight, enemy: { ...enemy, health, burns: [], risen: true } },
+      `${enemy.kind.name} falls apart, and stands up again with ${health} health!`,
+    ),
+    { kind: "gain", who: "enemy", from: enemy.health, to: health, shield: 0 },
   );
 }
 
@@ -431,6 +458,7 @@ function detonate(fight: Fight, source: string): Fight {
     { ...fight, enemy: { ...enemy, burns: [] } },
     Math.round(left * DETONATE_BONUS),
     `${source} sets off the burn`,
+    BURNING,
   );
 }
 
@@ -549,10 +577,19 @@ function restore(
   const restored = health - fight.health;
   const extra = overflows ? amount - restored : 0;
   const note = extra > 0 ? `, and ${extra} shield from the rest` : "";
-  return say(
+  const next = say(
     { ...fight, health, shield: fight.shield + extra },
     `${source}: ${restored} health restored${note}.`,
   );
+  return restored + extra > 0
+    ? happen(next, {
+        kind: "gain",
+        who: "hero",
+        from: fight.health,
+        to: health,
+        shield: extra,
+      })
+    : next;
 }
 
 function heal(
@@ -676,9 +713,18 @@ function applyEffect(
       );
     }
     case "shield":
-      return say(
-        { ...fight, shield: fight.shield + amount },
-        `${source}: ${amount} shield.`,
+      return happen(
+        say(
+          { ...fight, shield: fight.shield + amount },
+          `${source}: ${amount} shield.`,
+        ),
+        {
+          kind: "gain",
+          who: "hero",
+          from: fight.health,
+          to: fight.health,
+          shield: amount,
+        },
       );
     case "heal":
       return heal(fight, amount, source, effect.boost === "overflow");
@@ -725,6 +771,8 @@ export function mixBonus(fight: Fight, skill: Skill): number {
 }
 
 const MIXING = "Mixing types";
+const BURNING = "Burning";
+const ALLY = "Your ally";
 
 const DAMAGING: ReadonlySet<EffectType> = new Set([
   "damage",
@@ -745,7 +793,7 @@ function addMixBonus(fight: Fight, skill: Skill, bonus: number): Fight {
   if (bonus === 0 || fight.outcome !== "fighting") return fight;
   const type = mixBonusType(skill);
   // Plain damage, because an attack would use up empower.
-  if (type === "damage") return hitEnemy(fight, bonus, MIXING);
+  if (type === "damage") return hitEnemy(fight, bonus, MIXING, MIXING);
   if (type === "heal") {
     const overflows = skill.effects.some(({ boost }) => boost === "overflow");
     return heal(fight, bonus, MIXING, overflows);
@@ -774,6 +822,19 @@ export function useSkill(fight: Fight, index: number): Fight {
       price > 0
         ? [...fight.log, `${skill.name} costs you ${price} health.`]
         : fight.log,
+    happenings:
+      price > 0
+        ? [
+            {
+              kind: "hit",
+              who: "hero",
+              from: fight.health,
+              to: fight.health - price,
+              blocked: 0,
+              cause: skill.name,
+            },
+          ]
+        : [],
   };
   const effects = effectsAt(skill, fight.level);
   // Using a skill again makes what lasts the whole fight stronger, and starts its
@@ -874,7 +935,7 @@ function alliesAttack(fight: Fight): Fight {
   const attacked = fight.allies.reduce(
     (state, ally) =>
       state.outcome === "fighting"
-        ? trigger(hitEnemy(state, ally.amount, "Your ally"), "ally")
+        ? trigger(hitEnemy(state, ally.amount, ALLY, ALLY), "ally")
         : state,
     fight,
   );
@@ -884,12 +945,18 @@ function alliesAttack(fight: Fight): Fight {
 }
 
 /** Burning and curses ignore shields. */
-function hurtPastShield(fight: Fight, damage: number, source: string): Fight {
+function hurtPastShield(
+  fight: Fight,
+  damage: number,
+  source: string,
+  cause = source,
+): Fight {
   const { shield } = fight.enemy;
   const burned = hitEnemy(
     { ...fight, enemy: { ...fight.enemy, shield: 0 } },
     damage,
     source,
+    cause,
   );
   // An enemy that fell and stood up again lost its shield on the way.
   return burned.enemy.risen === fight.enemy.risen
@@ -902,7 +969,7 @@ function enemyBurns(fight: Fight): Fight {
   if (burns.length === 0 || fight.outcome !== "fighting") return fight;
   // The turn passes first, because an enemy that stands up again loses its burns.
   const enemy = { ...fight.enemy, burns: passTurn(burns) };
-  const burned = hurtPastShield({ ...fight, enemy }, total(burns), "Burning");
+  const burned = hurtPastShield({ ...fight, enemy }, total(burns), BURNING);
   return trigger(burned, "burn");
 }
 
@@ -911,12 +978,23 @@ function heroSuffers(fight: Fight): Fight {
   const { ailments } = fight;
   if (ailments.length === 0 || fight.outcome !== "fighting") return fight;
   const names = [...new Set(ailments.map(({ name }) => name))];
+  const cause = capitalise(names.join(" and "));
   const damage = total(ailments);
   const health = Math.max(0, fight.health - damage);
   return fallOrStand(
-    say(
-      { ...fight, health, ailments: passTurn(ailments) },
-      `${capitalise(names.join(" and "))}: you lose ${fight.health - health} health.`,
+    happen(
+      say(
+        { ...fight, health, ailments: passTurn(ailments) },
+        `${cause}: you lose ${fight.health - health} health.`,
+      ),
+      {
+        kind: "hit",
+        who: "hero",
+        from: fight.health,
+        to: health,
+        blocked: 0,
+        cause,
+      },
     ),
   );
 }
@@ -961,13 +1039,14 @@ function enemyActs(fight: Fight): Fight {
     );
   }
   const move = nextMove(fight);
+  const rested = healed(enemy, move.heals ?? 0);
   const acted: Fight = {
-    ...fight,
+    ...enemyGains(fight, rested.health, move.shield),
     movesMade: fight.movesMade + 1,
     // One more, because the end of this turn takes one off.
     sappedTurns: move.saps ? SAP_TURNS + 1 : fight.sappedTurns,
     enemy: {
-      ...healed(enemy, move.heals ?? 0),
+      ...rested,
       weakens,
       shield: (enemy.kind.hardShell ? enemy.shield : 0) + move.shield,
       resistsFreeze: false,
@@ -992,6 +1071,13 @@ function enemyActs(fight: Fight): Fight {
     dealt += damage;
   }
   return suffersCurse(lost > 0 ? wounded(state, move, lost) : state, dealt);
+}
+
+/** Shows what the enemy gets, without giving it. */
+function enemyGains(fight: Fight, to: number, shield: number): Fight {
+  const from = fight.enemy.health;
+  if (to === from && shield === 0) return fight;
+  return happen(fight, { kind: "gain", who: "enemy", from, to, shield });
 }
 
 function healed(enemy: Enemy, amount: number): Enemy {
@@ -1029,7 +1115,7 @@ function wounded(
   const drained =
     fed.health > enemy.health
       ? say(
-          { ...fight, enemy: fed },
+          { ...enemyGains(fight, fed.health, 0), enemy: fed },
           `${enemy.kind.name} drinks ${fed.health - enemy.health} health.`,
         )
       : fight;
@@ -1072,9 +1158,12 @@ function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
       : []),
     ...(gained ? [gained] : []),
   ];
-  const struck = say(
-    { ...fight, health, shield },
-    `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
+  const struck = happen(
+    say(
+      { ...fight, health, shield },
+      `${name} uses ${move.name}: ${parts.join(", ") || "no effect"}.`,
+    ),
+    { kind: "hit", who: "hero", from: fight.health, to: health, blocked },
   );
   const alive = fallOrStand(struck);
   if (alive.outcome !== "fighting") return alive;
@@ -1084,9 +1173,12 @@ function enemyHits(fight: Fight, move: EnemyMove, gained: string): Fight {
 
 function revive(fight: Fight): Fight {
   const health = Math.round(maxHealth(fight) * UNDYING_HEALTH);
-  return say(
-    { ...fight, health, revived: true },
-    `You refuse to fall, and stand up with ${health} health.`,
+  return happen(
+    say(
+      { ...fight, health, revived: true },
+      `You refuse to fall, and stand up with ${health} health.`,
+    ),
+    { kind: "gain", who: "hero", from: fight.health, to: health, shield: 0 },
   );
 }
 
@@ -1110,7 +1202,7 @@ export function endTurn(fight: Fight): Fight {
     throw new RangeError("The fight is over");
   }
   // Unspent energy is lost, but energy gained from here on counts for the next turn.
-  const ended: Fight = { ...fight, log: [], energy: 0 };
+  const ended: Fight = { ...fight, log: [], happenings: [], energy: 0 };
   const passed = trigger(ended, "turn");
   const bloomed = trigger(passed, "bloom", ({ turns }) => turns === 1);
   const ready = heroSuffers(enemyBurns(alliesAttack(bloomed)));

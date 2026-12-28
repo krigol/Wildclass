@@ -23,11 +23,12 @@ import { eventView } from "./eventView";
 import { experienceBar } from "./experienceView";
 import { runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
-import { fightView } from "./fightView";
+import { fightView, playHealth } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
 import { fuseAllWays } from "./fusion";
 import { fusionInvite, fusionPanels } from "./fusionView";
 import { paintedGearRow } from "./gearView";
+import { beatsOf, type Happening } from "./happenings";
 import { keepView } from "./keepView";
 import { knownSkillsButton } from "./knownSkillsView";
 import { landingView } from "./landingView";
@@ -412,6 +413,8 @@ function showFight(
   run: Run,
   fight: Fight,
   actions: readonly Action[] = [],
+  /** What to play. Left out if the player did nothing yet, as after loading a run. */
+  happenings?: readonly Happening[],
 ): void {
   showLog(fight.log);
   if (fight.outcome !== "fighting") {
@@ -436,20 +439,29 @@ function showFight(
   wakeAi();
   const stop = currentStop(run);
   if (stop && "enemy" in stop) {
-    scene.update({
-      place: fightPlaceOf(run),
-      enemy: stop.enemy,
-      hero: slimeLook(run.hero.level, run.usage),
-    });
+    scene.update(
+      {
+        place: fightPlaceOf(run),
+        enemy: stop.enemy,
+        hero: slimeLook(run.hero.level, run.usage),
+      },
+      happenings,
+    );
   }
   const offered = stop ? EXPERIENCE[stop.place] : 0;
-  show(
-    fightView(fight, scene.element, experienceBar(run, { offered }), {
-      onUse: (index) =>
-        showFight(run, useSkill(fight, index), [...actions, index]),
-      onEndTurn: () => showFight(run, endTurn(fight), [...actions, "end"]),
-    }),
+  const act = (next: Fight, action: Action) =>
+    showFight(run, next, [...actions, action], next.happenings);
+  const view = fightView(
+    fight,
+    scene.element,
+    experienceBar(run, { offered }),
+    {
+      onUse: (index) => act(useSkill(fight, index), index),
+      onEndTurn: () => act(endTurn(fight), "end"),
+    },
   );
+  show(view);
+  playHealth(view, beatsOf(happenings ?? []));
   // In the small box of a fight, the newest lines are the ones to see.
   log.scrollTop = log.scrollHeight;
 }

@@ -1026,3 +1026,55 @@ describe("mixing types", () => {
     expect(mixBonus(endTurn(guarded), frost)).toBe(0);
   });
 });
+
+describe("what there is to see", () => {
+  const strike = skill(["damage", 7]);
+
+  it("shows only what the last action did", () => {
+    const once = useSkill(fightWith([strike]), FIRST);
+    const twice = useSkill(once, FIRST);
+    expect(twice.log).toHaveLength(2);
+    expect(twice.happenings).toEqual([
+      { kind: "hit", who: "enemy", from: 93, to: 86, blocked: 0 },
+    ]);
+  });
+
+  it("shows burning before the enemy's attack, and what the shield took", () => {
+    const setUp = skill(["burn", 5], ["shield", 4]);
+    const fight = endTurn(useSkill(fightWith([setUp]), FIRST));
+    expect(fight.happenings).toEqual([
+      {
+        kind: "hit",
+        who: "enemy",
+        from: 100,
+        to: 95,
+        blocked: 0,
+        cause: "Burning",
+      },
+      { kind: "hit", who: "hero", from: 60, to: 54, blocked: 4 },
+    ]);
+  });
+
+  it("shows each hit of an attack, and what the enemy gains", () => {
+    const kind: EnemyKind = {
+      ...dummy,
+      moves: [{ name: "Flurry", damage: 3, hits: 2, shield: 8 }],
+    };
+    expect(endTurn(fightWith([], kind)).happenings).toEqual([
+      { kind: "gain", who: "enemy", from: 100, to: 100, shield: 8 },
+      { kind: "hit", who: "hero", from: 60, to: 57, blocked: 0 },
+      { kind: "hit", who: "hero", from: 57, to: 54, blocked: 0 },
+    ]);
+  });
+
+  it("shows an enemy that stands up again", () => {
+    const fight = useSkill(
+      fightWith([skill(["damage", 100])], { ...dummy, rises: 0.4 }),
+      FIRST,
+    );
+    expect(fight.happenings.map(({ from, to }) => [from, to])).toEqual([
+      [100, 0],
+      [0, 40],
+    ]);
+  });
+});

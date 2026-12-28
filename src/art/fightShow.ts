@@ -1,0 +1,208 @@
+import {
+  type Beat,
+  beatsOf,
+  type Fighter,
+  type Happening,
+  LEAP_SECONDS,
+} from "../happenings";
+import { type Context, isolated, type Point } from "./draw";
+
+/** How a fighter holds itself. */
+export interface Motion {
+  /** To the right, as a share of the scene's unit. */
+  readonly shift: number;
+  /** Above the ground, as a share of its size. */
+  readonly lift: number;
+  /** 1 is normal. More is tall and thin, less is flat and wide. */
+  readonly stretch: number;
+  /** How brightly it lights up, from 0 to 1. */
+  readonly flash: number;
+}
+
+export const AT_REST: Motion = { shift: 0, lift: 0, stretch: 1, flash: 0 };
+
+/** Everything in seconds. */
+const RETURN = 0.26;
+const FLINCH = 0.6;
+const FLASH = 0.25;
+const SWELL = 0.35;
+const NUMBER = 1.3;
+/** How far a fighter jumps at the other one. */
+const REACH: Readonly<Record<Fighter, number>> = { hero: 0.45, enemy: -0.34 };
+
+const RED = "#ff7a5c";
+const CREAM = "#fff3d8";
+const GREEN = "#8ff0a0";
+const BLUE = "#9fe3ff";
+
+interface Line {
+  readonly text: string;
+  readonly color: string;
+}
+
+/** Numbers that pop up where something happened. */
+interface Popup {
+  readonly who: Fighter;
+  readonly lines: readonly Line[];
+  readonly at: number;
+  /** Moves it aside, so that several can be read at once. */
+  readonly slot: number;
+}
+
+function eased(share: number): number {
+  return share * share * (3 - 2 * share);
+}
+
+/** From 0 to 1 and back, with 1 at the hit. */
+function reach(since: number): number {
+  if (since <= -LEAP_SECONDS || since >= RETURN) return 0;
+  return eased(since < 0 ? 1 + since / LEAP_SECONDS : 1 - since / RETURN);
+}
+
+/** Swings back after a push at 0 seconds. */
+function flinch(since: number): number {
+  if (since < 0 || since >= FLINCH) return 0;
+  return Math.exp(-since * 7) * Math.cos(since * 17);
+}
+
+function isAttackOf(who: Fighter, happening: Happening): boolean {
+  return (
+    happening.kind === "hit" &&
+    happening.cause === undefined &&
+    happening.who !== who
+  );
+}
+
+/** How a fighter moves at a time, from everything that happens around then. */
+export function motionAt(
+  beats: readonly Beat[],
+  who: Fighter,
+  now: number,
+): Motion {
+  const attacks = beats.filter(({ happening }) => isAttackOf(who, happening));
+  const leap = Math.max(0, ...attacks.map(({ at }) => reach(now - at)));
+  const own = beats.filter(({ happening }) => happening.who === who);
+  const last = own.findLast(({ at }) => at <= now);
+  let push = 0;
+  let flash = 0;
+  let swell = 0;
+  if (last) {
+    const since = now - last.at;
+    if (last.happening.kind === "gain") {
+      if (since < SWELL) swell = Math.sin((since / SWELL) * Math.PI);
+    } else {
+      const hurts = last.happening.from > last.happening.to;
+      push = flinch(since) * (hurts ? 1 : 0.4);
+      flash = Math.max(0, 1 - since / FLASH) * (hurts ? 0.5 : 0.2);
+    }
+  }
+  const away = who === "hero" ? -1 : 1;
+  return {
+    shift: REACH[who] * leap + away * push * 0.06,
+    lift: who === "hero" ? Math.sin(leap * Math.PI) * 0.22 : 0,
+    stretch: 1 - push * 0.09 + swell * 0.06,
+    flash,
+  };
+}
+
+/** The biggest line comes first. */
+export function linesFor(happening: Happening): Line[] {
+  const { who, from, to } = happening;
+  if (happening.kind === "gain") {
+    const { shield } = happening;
+    return [
+      ...(to > from ? [{ text: `+${to - from}`, color: GREEN }] : []),
+      ...(shield > 0 ? [{ text: `+${shield} shield`, color: BLUE }] : []),
+    ];
+  }
+  const { blocked, cause } = happening;
+  const lost = from - to;
+  return [
+    ...(lost > 0 || blocked === 0
+      ? [
+          {
+            text: lost > 0 ? `−${lost}` : "0",
+            color: who === "hero" ? RED : CREAM,
+          },
+        ]
+      : []),
+    ...(blocked > 0 ? [{ text: `${blocked} blocked`, color: BLUE }] : []),
+    ...(cause ? [{ text: cause, color: CREAM }] : []),
+  ];
+}
+
+/** Plays what happens in a fight. Every time is in seconds, on the page's clock. */
+export class FightShow {
+  #beats: readonly Beat[] = [];
+  #popups: readonly Popup[] = [];
+  readonly #stillness = matchMedia("(prefers-reduced-motion: reduce)");
+
+  clear(): void {
+    this.#beats = [];
+    this.#popups = [];
+  }
+
+  /** Never waits for what is still playing. Its missing numbers appear at once. */
+  play(happenings: readonly Happening[], now: number): void {
+    const next = beatsOf(happenings).map(({ happening, at }) => ({
+      happening,
+      at: now + at,
+    }));
+    this.#beats = [
+      ...this.#beats.filter(({ at }) => at <= now && at > now - FLINCH),
+      ...next,
+    ];
+    const popups = this.#popups
+      .filter(({ at }) => at > now - NUMBER)
+      .map((popup) => ({ ...popup, at: Math.min(popup.at, now) }));
+    for (const { happening, at } of next) {
+      const { who } = happening;
+      const slot = popups.filter((other) => other.who === who).length;
+      popups.push({ who, lines: linesFor(happening), at, slot });
+    }
+    this.#popups = popups;
+  }
+
+  motion(who: Fighter, now: number): Motion {
+    return this.#stillness.matches ? AT_REST : motionAt(this.#beats, who, now);
+  }
+
+  drawNumbers(
+    context: Context,
+    who: Fighter,
+    [x, y]: Point,
+    unit: number,
+    now: number,
+  ): void {
+    for (const popup of this.#popups) {
+      const age = (now - popup.at) / NUMBER;
+      if (popup.who !== who || age < 0 || age >= 1) continue;
+      const isStill = this.#stillness.matches;
+      const rise = isStill ? 0 : (1 - (1 - age) ** 3) * 0.16;
+      const pop = isStill ? 1 : 1 + 0.5 * Math.max(0, 1 - age * 8);
+      const column = [0, -1, 1][popup.slot % 3] ?? 0;
+      const row = Math.floor(popup.slot / 3) % 3;
+      isolated(context, () => {
+        context.translate(
+          x + column * unit * 0.24,
+          y + unit * (row * 0.13 - rise),
+        );
+        context.scale(pop, pop);
+        context.globalAlpha = Math.min(1, (1 - age) * 3);
+        context.textAlign = "center";
+        context.lineJoin = "round";
+        context.strokeStyle = "#1d1020";
+        let below = 0;
+        popup.lines.forEach(({ text, color }, index) => {
+          const size = unit * (index === 0 ? 0.13 : 0.062);
+          context.font = `${size}px Fondamento, serif`;
+          context.lineWidth = size * 0.22;
+          context.fillStyle = color;
+          context.strokeText(text, 0, below);
+          context.fillText(text, 0, below);
+          below += unit * 0.07;
+        });
+      });
+    }
+  }
+}

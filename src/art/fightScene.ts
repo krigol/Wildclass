@@ -1,12 +1,15 @@
 import { create } from "../dom";
 import { ENEMIES, type EnemyId } from "../enemies";
+import type { Happening } from "../happenings";
 import {
   type ColorStop,
   type Context,
+  isolated,
   newLayer,
   type Point,
   radial,
 } from "./draw";
+import { AT_REST, FightShow, type Motion } from "./fightShow";
 import { type ImageName, imageOf, loadImages } from "./images";
 import { PLACES, type Place, type PlaceName } from "./places";
 import { drawSlime, type SlimeLook } from "./slime/slime";
@@ -94,7 +97,7 @@ function clear(layer: Context, { canvas }: Context): void {
 function drawLit(
   { context, width, height, place }: Stage,
   paint: (layer: Context) => void,
-  shade?: string,
+  { shade, flash = 0 }: { shade?: string; flash?: number } = {},
 ): void {
   fighterLayers ??= { fighter: newLayer(1, 1), rim: newLayer(1, 1) };
   const { fighter, rim } = fighterLayers;
@@ -132,7 +135,20 @@ function drawLit(
   }
   fighter.globalAlpha = 0.8;
   fighter.drawImage(rim.canvas, 0, 0);
+  if (flash > 0) {
+    fighter.globalAlpha = flash;
+    fighter.fillStyle = "#fff0d0";
+    fighter.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.drawImage(canvas, 0, 0, width, height);
+}
+
+/** Moves and squeezes a fighter that stands on the point. */
+function pose(layer: Context, [x, y]: Point, { stretch }: Motion): void {
+  layer.translate(x, y);
+  // What it loses in height it gains in width.
+  layer.scale(1 / Math.sqrt(stretch), stretch);
+  layer.translate(-x, -y);
 }
 
 export function drawGlow(
@@ -213,6 +229,7 @@ export function drawEnemy(
   [x, y]: Point,
   unit: number,
   time: number,
+  motion: Motion = AT_REST,
 ): void {
   const image = imageOf(`enemy-${enemy}`);
   const plan = ENEMY_PLANS[enemy];
@@ -224,12 +241,13 @@ export function drawEnemy(
     stage,
     (layer) => {
       layer.save();
+      pose(layer, [x, y], motion);
       layer.translate(x, y);
       layer.scale(1 - breath * 0.4, 1 + breath);
       layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
       layer.restore();
     },
-    stage.place.shade,
+    { shade: stage.place.shade, flash: motion.flash },
   );
 }
 
@@ -261,9 +279,20 @@ export function drawHero(
   size: number,
   look: SlimeLook,
   time: number,
+  motion: Motion = AT_REST,
 ): void {
-  drawShadow(stage, [x, y - size * 0.011], size * 0.38, 0.42);
-  drawLit(stage, (layer) => drawSlime(layer, [x, y], size, look, time));
+  const { lift, flash } = motion;
+  drawShadow(stage, [x, y - size * 0.011], size * 0.38, 0.42 * (1 - lift));
+  const feet: Point = [x, y - lift * size];
+  drawLit(
+    stage,
+    (layer) =>
+      isolated(layer, () => {
+        pose(layer, feet, motion);
+        drawSlime(layer, feet, size, look, time);
+      }),
+    { flash },
+  );
 }
 
 function drawFight(
@@ -272,6 +301,8 @@ function drawFight(
   height: number,
   picture: FightPicture,
   time: number,
+  show: FightShow,
+  now: number,
 ): void {
   const place: Place = PLACES[picture.place];
   const stage: Stage = { context, width, height, place };
@@ -309,9 +340,25 @@ function drawFight(
     unit * 0.05,
   );
 
-  drawEnemy(stage, picture.enemy, [enemyX, ground], unit, time);
   const size = unit * (isNarrow ? 0.49 : 0.55);
-  drawHero(stage, [heroX, ground + unit * 0.012], size, picture.hero, time);
+  const enemyMotion = show.motion("enemy", now);
+  const heroMotion = show.motion("hero", now);
+  drawEnemy(
+    stage,
+    picture.enemy,
+    [enemyX + enemyMotion.shift * unit, ground],
+    unit,
+    time,
+    enemyMotion,
+  );
+  drawHero(
+    stage,
+    [heroX + heroMotion.shift * unit, ground + unit * 0.012],
+    size,
+    picture.hero,
+    time,
+    heroMotion,
+  );
 
   const { isStill } = place.props;
   const sway = isStill ? 0 : Math.sin(time * 1.3) * 0.05;
@@ -322,6 +369,16 @@ function drawFight(
     sway: -sway,
     flipped: true,
   });
+  // On the chest of the enemy, because the parchment can hide its head.
+  const chest = ENEMY_PLANS[picture.enemy].height * 0.6;
+  show.drawNumbers(
+    context,
+    "enemy",
+    [enemyX, ground - unit * chest],
+    unit,
+    now,
+  );
+  show.drawNumbers(context, "hero", [heroX, ground - size * 0.7], unit, now);
 }
 
 type Paint = (
@@ -395,23 +452,30 @@ export function livingPicture(
 
 export interface FightScene {
   readonly element: HTMLCanvasElement;
-  /** Changes what the scene shows. */
-  readonly update: (picture: FightPicture) => void;
+  /** Changes what the scene shows, and plays what just happened, if anything did. */
+  readonly update: (
+    picture: FightPicture,
+    happenings?: readonly Happening[],
+  ) => void;
 }
 
 /** A living picture of the fight. The game also works when it can't be shown. */
 export function createFightScene(): FightScene {
   let picture: FightPicture | undefined;
+  const show = new FightShow();
   const { element, start } = livingPicture(
     "scene",
     (context, width, height, time) => {
-      if (picture) drawFight(context, width, height, picture, time);
+      const now = performance.now() / 1000;
+      if (picture) drawFight(context, width, height, picture, time, show, now);
     },
   );
   return {
     element,
-    update: (next) => {
+    update: (next, happenings) => {
       picture = next;
+      if (happenings) show.play(happenings, performance.now() / 1000);
+      else show.clear();
       const { name } = ENEMIES[next.enemy];
       element.ariaLabel = `Your slime faces ${name}`;
       start();

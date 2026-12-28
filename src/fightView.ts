@@ -12,6 +12,7 @@ import {
   mixBonusType,
 } from "./fight";
 import { paintedGearRow } from "./gearView";
+import { type Beat, healthAt } from "./happenings";
 import { describePlan, describeTroubles } from "./moveText";
 import { paintedCard } from "./paintedView";
 import type { Skill } from "./skill";
@@ -30,7 +31,32 @@ function healthBar(name: string, health: number, max: number): HTMLElement {
   bar.max = max;
   bar.value = health;
   bar.ariaLabel = `${name}'s health`;
-  return create("div", "health", bar, `${health} / ${max} health`);
+  const text = create("span", "", healthText(health, max));
+  return create("div", "health", bar, text);
+}
+
+function healthText(health: number, max: number): string {
+  return `${health} / ${max} health`;
+}
+
+/** Lets the health bars follow what happens in the scene, instead of jumping ahead. */
+export function playHealth(view: HTMLElement, beats: readonly Beat[]): void {
+  const end = beats.at(-1);
+  if (!end || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const begin = performance.now();
+  const step = () => {
+    const time = (performance.now() - begin) / 1000;
+    for (const who of ["hero", "enemy"] as const) {
+      const health = healthAt(beats, who, time);
+      const bar = view.querySelector<HTMLProgressElement>(`.${who} progress`);
+      if (health === undefined || !bar?.nextElementSibling) continue;
+      bar.value = health;
+      bar.nextElementSibling.textContent = healthText(health, bar.max);
+    }
+    // The next action brings new bars.
+    if (time < end.at + 1 && view.isConnected) requestAnimationFrame(step);
+  };
+  step();
 }
 
 function total(effects: readonly { readonly amount: number }[]): number {
