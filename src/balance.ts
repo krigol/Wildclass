@@ -327,7 +327,7 @@ export function balance(
       smallest,
     );
   }
-  return spendLeftover(effects, budget, addsDamage);
+  return spendLeftover(effects, budget, addsDamage ? smallest : undefined);
 }
 
 /**
@@ -337,7 +337,8 @@ export function balance(
 function spendLeftover(
   effects: readonly Effect[],
   budget: number,
-  addsDamage: boolean,
+  /** The least damage worth adding, or nothing to add none. */
+  smallestDamage: number | undefined,
 ): Effect[] {
   let left = budget - powerOf(effects);
   const filled = effects.map((effect) => {
@@ -350,7 +351,11 @@ function spendLeftover(
     return { ...effect, amount: effect.amount + extra };
   });
   const damage = Math.floor(left);
-  if (addsDamage && damage >= SMALLEST_EFFECT && filled.length < MAX_EFFECTS) {
+  if (
+    smallestDamage !== undefined &&
+    damage >= smallestDamage &&
+    filled.length < MAX_EFFECTS
+  ) {
     filled.push({ type: "damage", amount: damage });
   }
   return filled;
