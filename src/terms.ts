@@ -189,10 +189,12 @@ export function withoutTerms(answer: unknown, wish: string): string {
   const { cost, cooldown } = readTerms(answer, wish);
   if (!isRecord(answer)) return wish;
   const settled = [
-    ...(cost === undefined ? [] : quotedParts(answer.cost_words)),
-    ...(cooldown === undefined ? [] : quotedParts(answer.cooldown_words)),
+    ...(cost === undefined ? [] : [quotedParts(answer.cost_words)]),
+    ...(cooldown === undefined ? [] : [quotedParts(answer.cooldown_words)]),
   ];
+  // The words of a quote with a gap could each match in the wrong place.
+  const whole = settled.filter((parts) => parts.length === 1).flat();
   // Twice, because one of them can stand between the other and the end of the wish.
-  const rest = [...settled, ...settled].reduce(withoutPart, wish);
+  const rest = [...whole, ...whole].reduce(withoutPart, wish);
   return /\p{L}/u.test(rest) ? rest : wish;
 }

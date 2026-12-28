@@ -65,6 +65,7 @@ it.each([
   ["cheap shield with no cooldown", "cheap", "no cooldown", "shield"],
   ["a dart with a long cooldown", "", "long cooldown", "a dart"],
   ["deal damage, cooldown of 3 turns", "", "3 turns", "deal damage"],
+  ["Stun him, 1 energy.", "1 energy", "", "Stun him."],
   ["It costs 1 energy and burns him", "1 energy", "", "burns him"],
   ["I want a big cooldown and a wall", "", "big cooldown", "a wall"],
   [
@@ -89,6 +90,8 @@ it.each([
   ["Stun him for 1 energy and burn him", "1 energy", ""],
   // The first "every turn" is about the burn.
   ["burn him every turn, and I can use it every turn", "", "every turn"],
+  // A quote with a gap could point at the wrong "big".
+  ["big sword, big cooldown", "", "big... cooldown"],
   // Words that aren't there change nothing, and something always stays.
   ["a dart", "cheap", ""],
   ["low cost", "low cost", ""],
