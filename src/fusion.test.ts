@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FailedAnswer } from "./askModel";
 import { powerOf } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
+import { endTurn, type Fight, startFight, useSkill } from "./fight";
 import {
   buildFusion,
   canJoin,
@@ -131,6 +132,32 @@ describe("a fused skill", () => {
     expect(does).toContainEqual(["shield", undefined]);
     expect(skill).not.toHaveProperty("wish");
     expect(skill).not.toHaveProperty("trained");
+  });
+
+  it("works in a fight, with the hero's own attack or Guard", () => {
+    const brace = { effect: "shield_hero", when: "each_time_hero_attacks" };
+    const onAttack = buildFusion(
+      proposal(effect(brace.effect, brace.when), [effect("hurt_enemy")]),
+      request,
+    );
+    const fightWith = (skill: Skill) =>
+      startFight(
+        { level: 1, health: 60, skills: [skill, BASE_SKILLS.fire], gear: [] },
+        {
+          name: "Dummy",
+          health: 500,
+          moves: [{ name: "Tap", damage: 5, shield: 0 }],
+        },
+      );
+    const braced = endTurn(useSkill(fightWith(onAttack), 0));
+    expect(useSkill(braced, 1).shield).toBeGreaterThan(braced.shield);
+
+    const bash = effect("hurt_enemy", "at_once", "more_from_hero_shield");
+    const slam = buildFusion(proposal(bash, [shield]), request);
+    const plain = fightWith(slam);
+    const lost = (fight: Fight) =>
+      fight.enemy.health - useSkill(fight, 0).enemy.health;
+    expect(lost({ ...plain, shield: 6 })).toBeGreaterThan(lost(plain));
   });
 
   it("is refused if it only adds the two skills up", () => {
@@ -280,6 +307,22 @@ describe("two skills added up", () => {
     expect(plansOf([flame, slow], [flame])).toContainEqual(doubles);
   });
 
+  it("keep a boost from allies only if they stay long enough", () => {
+    const call = (amount: number) => made("Call", [{ type: "summon", amount }]);
+    const swarm = (cooldown: number) =>
+      made("Swarm", [{ type: "damage", amount: 6, boost: "pack" }], {
+        cooldown,
+      });
+    const boostWith = (turns: number, cooldown: number) =>
+      combineSkills({
+        parts: [call(turns), swarm(cooldown)],
+        others: [],
+      }).effects.find(({ type }) => type === "damage")?.boost;
+    expect(boostWith(2, 2)).toBeUndefined();
+    expect(boostWith(3, 2)).toBe("pack");
+    expect(boostWith(4, 3)).toBe("pack");
+  });
+
   it("have a name that no other skill of the hero has", () => {
     const named = (name: string) => made(name, bite.effects);
     const parts = [named("Frost Trap"), named("Shatter Lance")] as const;
@@ -301,6 +344,16 @@ describe("two skills added up", () => {
     const sum = combineSkills({ parts: [gale, echoes], others });
     expect(sum.types).toContain("fire");
     expect(sum.types).toHaveLength(3);
+    // If they share none, one of the hero's joins them.
+    const dark = { ...echoes, types: ["shadow"] } as const;
+    expect(combineSkills({ parts: [hex, dark], others }).types).toEqual([
+      "shadow",
+      "fire",
+    ]);
+    expect(combineSkills({ parts: [hex, wall], others }).types).toEqual([
+      "shadow",
+      "physical",
+    ]);
   });
 
   it("get cheaper if there is no number to raise", () => {

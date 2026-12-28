@@ -121,6 +121,15 @@ function combinedName({ parts: [one, other], others }: Ingredients): string {
   return free ?? `${one.name} and ${other.name}`;
 }
 
+/** For how many turns the ice, fire or allies of these effects stay. */
+function turnsOf(setup: EffectType, effects: readonly Effect[]): number {
+  const amounts = effects.map(({ type, amount }) =>
+    type === setup ? amount : 0,
+  );
+  // An ally stays for as many turns as its amount, and that adds up for two of them.
+  return setup === "summon" ? Math.max(...amounts) : BURN_TURNS;
+}
+
 /**
  * What a skill does at once can't use its own ice, fire or allies, because they come
  * after it. If only this skill brings them, and they are gone before its next use, a
@@ -129,7 +138,7 @@ function combinedName({ parts: [one, other], others }: Ingredients): string {
  */
 function withoutDeadBoosts(
   effects: readonly Effect[],
-  { isTooLate, others }: { isTooLate: boolean; others: readonly Skill[] },
+  { wait, others }: { wait: number; others: readonly Skill[] },
 ): Effect[] {
   const known = others.flatMap((skill) => skill.effects);
   return effects.map((effect) => {
@@ -142,7 +151,10 @@ function withoutDeadBoosts(
     // What happens again and again also happens after the ice, fire or allies came.
     const isAgain = effect.lasts || (effect.when && effect.when !== "bloom");
     if (!isOwn || isAgain) return effect;
-    if (setup !== "freeze") return isTooLate && !effect.when ? plain : effect;
+    if (setup !== "freeze") {
+      const isGone = wait >= turnsOf(setup, effects);
+      return isGone && !effect.when ? plain : effect;
+    }
     // The enemy can't be frozen again right after a thaw, so its ice is always gone.
     return !effect.when && canHappen(effect.type, "thaw")
       ? { ...plain, when: "thaw" }
@@ -166,9 +178,12 @@ export function combineSkills({ parts, others }: Ingredients): Skill {
     Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
   );
   const isOnce = drawback === "once";
-  const isTooLate = isOnce || cooldown >= BURN_TURNS;
+  const wait = isOnce ? Number.POSITIVE_INFINITY : cooldown;
   const effects = addedUp(
-    withoutDeadBoosts(isOnce ? withoutGrowth(all) : all, { isTooLate, others }),
+    withoutDeadBoosts(addedUp(isOnce ? withoutGrowth(all) : all), {
+      wait,
+      others,
+    }),
   );
   const growing = effects.filter(growsWithTraining);
   const target = FUSION_POWER[rankOf(parts)] * budgetFor(cost, drawback);
@@ -180,14 +195,18 @@ export function combineSkills({ parts, others }: Ingredients): Skill {
   const types = [0, 1, 2].flatMap((place) =>
     parts.flatMap((part) => part.types[place] ?? []),
   );
-  const known = others
-    .flatMap((skill) => skill.types)
-    .filter((type) => types.includes(type));
+  const known = others.flatMap((skill) => skill.types);
+  const shared = known.filter((type) => types.includes(type));
   const isSummon = effects.some(({ type }) => type === "summon");
   return {
     name: combinedName({ parts, others }),
     flavour: `${one.name} and ${other.name}, in one breath.`,
-    types: readTypes(types, effects, known),
+    types: readTypes(
+      types,
+      effects,
+      // A type of the hero joins only if nothing else could set off a waiting effect.
+      shared.length > 0 ? shared : known.slice(0, 1),
+    ),
     shape: isSummon ? "summon" : one.shape,
     cost,
     cooldown,
@@ -222,7 +241,11 @@ interface Gifts {
   readonly boosts?: readonly Boost[];
 }
 
-/** What an effect of one skill can set off in the other, or make stronger. */
+/**
+ * What an effect of one skill can set off in the other, or make stronger. A skill never
+ * sets off its own effects that wait for an attack or a skill. Those links make the
+ * hero's other skills set them off, and a hero always has a basic attack and Guard.
+ */
 const GIFTS: Readonly<Record<EffectType, Gifts>> = {
   damage: { when: ["attack"] },
   burn: { when: ["burn"], boosts: ["burning"] },
