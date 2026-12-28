@@ -369,20 +369,11 @@ function drawFight(
     time,
     enemyMotion,
   );
-  const feet: Point = [
-    heroX + heroMotion.shift * unit,
-    ground + unit * 0.012 - heroMotion.lift * size,
-  ];
-  show.drawAuras(context, feet, size, now, "behind");
-  drawHero(
-    stage,
-    [heroX + heroMotion.shift * unit, ground + unit * 0.012],
-    size,
-    picture.hero,
-    time,
-    heroMotion,
-  );
-  show.drawAuras(context, feet, size, now, "inFront");
+  const feet: Point = [heroX + heroMotion.shift * unit, ground + unit * 0.012];
+  const lift = heroMotion.lift * size;
+  show.drawAuras(context, feet, size, lift, now, "behind");
+  drawHero(stage, feet, size, picture.hero, time, heroMotion);
+  show.drawAuras(context, feet, size, lift, now, "inFront");
 
   const { isStill } = place.props;
   const sway = isStill ? 0 : Math.sin(time * 1.3) * 0.05;
@@ -393,8 +384,8 @@ function drawFight(
     sway: -sway,
     flipped: true,
   });
-  // On the chest of the enemy, because the parchment can hide its head.
-  const chest = ENEMY_PLANS[picture.enemy].height * 0.74;
+  // Above most of a spell, but below the head, which the parchment can hide.
+  const shoulders = ENEMY_PLANS[picture.enemy].height * 0.74;
   const target = {
     from: [heroX + size * 0.2, ground - size * 0.4],
     chest: [enemyX, ground - unit * ENEMY_PLANS[picture.enemy].height * 0.5],
@@ -405,7 +396,7 @@ function drawFight(
   show.drawNumbers(
     context,
     "enemy",
-    [enemyX, ground - unit * chest],
+    [enemyX, ground - unit * shoulders],
     unit,
     now,
   );

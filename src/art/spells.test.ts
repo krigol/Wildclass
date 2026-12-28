@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BASE_SKILLS, GUARD } from "../baseSkills";
 import type { Hit } from "../happenings";
 import type { Skill, SpellClass } from "../skill";
-import { auraOf } from "./aura";
+import { aurasFor } from "./aura";
 import { strikesFor, strikesOf } from "./spells";
 
 function spell(damage: number, ...types: SpellClass[]): Skill {
@@ -48,6 +48,15 @@ describe("strikesOf", () => {
   });
 });
 
+it("puts four strikes on both sides in turn", () => {
+  const sides = strikesOf(spell(14, "fire", "frost"), 0);
+  const ofFire = sides.filter(({ type }) => type === "fire");
+  const steps = sides.map(({ aside }) => aside);
+  expect(steps).not.toEqual(steps.toSorted((one, other) => one - other));
+  expect(Math.max(...ofFire.map(({ aside }) => aside))).toBeGreaterThan(0);
+  expect(Math.min(...ofFire.map(({ aside }) => aside))).toBeLessThan(0);
+});
+
 describe("strikesFor", () => {
   it("shows the whole spell once, and each later hit as one strike", () => {
     const skill = spell(14, "storm");
@@ -63,17 +72,31 @@ describe("strikesFor", () => {
   });
 });
 
-describe("auraOf", () => {
-  const boost = { kind: "boost", who: "hero", from: 9, to: 9 } as const;
+describe("aurasFor", () => {
+  const same = { who: "hero", from: 9, to: 9 } as const;
+  const boostOf = (skill: Skill) =>
+    ({ happening: { ...same, kind: "boost", skill }, at: 1 }) as const;
 
-  it("glows in the colours of a skill that makes the hero stronger", () => {
-    const skill = BASE_SKILLS.holy;
-    const aura = auraOf({ happening: { ...boost, skill }, at: 1 });
-    expect(aura).toMatchObject({ types: ["holy"], strength: 1 });
+  it("glows once for a skill, in its colours", () => {
+    const gain = { ...same, kind: "gain", shield: 6, skill: GUARD } as const;
+    const beats = [boostOf(GUARD), { happening: gain, at: 1 }];
+    expect(aurasFor(beats)).toHaveLength(1);
+    expect(aurasFor([boostOf(BASE_SKILLS.holy)])).toMatchObject([
+      { types: ["holy"], strength: 1 },
+    ]);
+  });
+
+  it("only counts what makes the hero stronger", () => {
+    const attack = spell(24, "holy");
+    const shield = { type: "shield", amount: 2 } as const;
+    const mixed = { ...attack, effects: [...attack.effects, shield] };
+    expect(aurasFor([boostOf(mixed)])).toMatchObject([{ strength: 1 }]);
+    const wall = { ...attack, effects: [{ ...shield, amount: 40 }] };
+    expect(aurasFor([boostOf(wall)])).toMatchObject([{ strength: 3 }]);
   });
 
   it("doesn't glow for a hit", () => {
     const happening = hitWith(BASE_SKILLS.holy);
-    expect(auraOf({ happening, at: 1 })).toBeUndefined();
+    expect(aurasFor([{ happening, at: 1 }])).toEqual([]);
   });
 });

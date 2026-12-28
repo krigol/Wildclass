@@ -1056,6 +1056,13 @@ describe("what there is to see", () => {
     ]);
   });
 
+  it("shows an echo as the skill that it repeats", () => {
+    const echo = skill(["echo", 1]);
+    const once = useSkill(fightWith([strike, echo]), FIRST);
+    const [again] = useSkill(once, 1).happenings;
+    expect(again?.skill).toBe(strike);
+  });
+
   it("shows burning before the enemy's attack, and what the shield took", () => {
     const setUp = skill(["burn", 5], ["shield", 4]);
     const fight = endTurn(useSkill(fightWith([setUp]), FIRST));

@@ -7,7 +7,7 @@ import {
   type Happening,
   LEAP_SECONDS,
 } from "../happenings";
-import { type Aura, auraOf, drawAura } from "./aura";
+import { AURA_SECONDS, type Aura, aurasFor, drawAura } from "./aura";
 import { type Context, isolated, type Point } from "./draw";
 import {
   drawStrike,
@@ -255,7 +255,10 @@ export class FightShow {
       ...this.#strikes.filter(({ at }) => at > now - STRIKE_SECONDS),
       ...strikesFor(next),
     ];
-    this.#auras = next.flatMap((beat) => auraOf(beat) ?? []);
+    this.#auras = [
+      ...this.#auras.filter(({ at }) => at > now - AURA_SECONDS),
+      ...aurasFor(next),
+    ];
   }
 
   motion(who: Fighter, now: number): Motion {
@@ -291,12 +294,13 @@ export class FightShow {
     context: Context,
     feet: Point,
     size: number,
+    lift: number,
     now: number,
     side: "behind" | "inFront",
   ): void {
     const isStill = this.#stillness.matches;
     for (const aura of this.#auras) {
-      drawAura(context, aura, feet, size, now - aura.at, side, isStill);
+      drawAura(context, aura, feet, size, lift, now - aura.at, side, isStill);
     }
   }
 

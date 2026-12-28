@@ -49,6 +49,9 @@ export const STRIKE_SECONDS = 0.6;
 /** Seconds between two strikes of one spell. */
 const PACE = { 1: 0.09, 2: 0.1, 3: 0.055 };
 
+/** From left to right. Two types that take turns end up on both sides. */
+const FOUR = [1, 3, 2, 0];
+
 /** A weak spell shows each type once, and stronger ones share out more strikes. */
 function countOf(strength: 1 | 2 | 3, types: number): number {
   return { 1: types, 2: Math.max(4, types), 3: 13 }[strength];
@@ -62,7 +65,8 @@ export function strikesOf(skill: Skill, at: number): Strike[] {
   return Array.from({ length: count }, (_, index) => {
     const seed = at * 7 + index * 3.7;
     // Spread out evenly, but never from one side to the other in order.
-    const column = ((index * 5) % count) / Math.max(1, count - 1);
+    const spot = count === 4 ? (FOUR[index] ?? 0) : (index * 5) % count;
+    const column = spot / Math.max(1, count - 1);
     return {
       type: types[index % types.length] as SpellClass,
       at: at + index * PACE[strength],

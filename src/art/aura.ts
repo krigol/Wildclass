@@ -1,6 +1,6 @@
 import { strengthOf } from "../balance";
 import type { Beat } from "../happenings";
-import { isBoost, type SpellClass } from "../skill";
+import { isBoost, type Skill, type SpellClass } from "../skill";
 import {
   type Context,
   fillCircle,
@@ -21,18 +21,25 @@ export interface Aura {
   readonly at: number;
 }
 
-const AURA_SECONDS = 1.1;
+export const AURA_SECONDS = 1.1;
 /** The slime's own colour, for skills without a type. */
 const PLAIN_LIGHT = "150,240,232";
 const MOTES = { 1: 6, 2: 11, 3: 18 };
 
-/** Only boosts glow, and the glow only counts what makes the hero stronger. */
-export function auraOf({ happening, at }: Beat): Aura | undefined {
-  const { kind, skill } = happening;
-  if (kind === "hit" || !skill) return undefined;
-  const strength = strengthOf(skill.effects.filter(isBoost));
-  // It is brightest when the skill lands, so it starts a little earlier.
-  return { types: skill.types, strength, at: at - 0.2 };
+/**
+ * One glow for each skill that makes the hero stronger, however much it gives. It only
+ * counts what helps the hero, so a strong attack with a small boost glows a little.
+ */
+export function aurasFor(beats: readonly Beat[]): Aura[] {
+  const seen = new Set<Skill>();
+  return beats.flatMap(({ happening: { kind, skill }, at }) => {
+    if (kind === "hit" || !skill || seen.has(skill)) return [];
+    seen.add(skill);
+    const boosts = skill.effects.filter(isBoost);
+    if (boosts.length === 0) return [];
+    // It is brightest when the skill lands, so it starts a little earlier.
+    return { types: skill.types, strength: strengthOf(boosts), at: at - 0.2 };
+  });
 }
 
 function lightOf(type: SpellClass | undefined): string {
@@ -44,6 +51,8 @@ export function drawAura(
   { types, strength, at: seed }: Aura,
   [x, y]: Point,
   size: number,
+  /** How far the slime is above the ground. */
+  lift: number,
   since: number,
   side: "behind" | "inFront",
   isStill: boolean,
@@ -52,7 +61,7 @@ export function drawAura(
   if (age <= 0 || age >= 1) return;
   const power = Math.sin(Math.min(1, age * 1.6) * Math.PI * 0.5) * (1 - age);
   const typeAt = (index: number) => types[index % (types.length || 1)];
-  const middle = y - size * 0.32;
+  const middle = y - lift - size * 0.32;
 
   if (side === "behind") {
     // Each type gets its own part of the light, so that a mix shows all its colours.
@@ -93,7 +102,7 @@ export function drawAura(
     if (Math.sin(angle) > 0 !== (side === "inFront")) continue;
     const at: Point = [
       x + Math.cos(angle) * size * 0.42,
-      y - own * size * 0.85 + Math.sin(angle) * size * 0.08,
+      y - lift - own * size * 0.85 + Math.sin(angle) * size * 0.08,
     ];
     const type = typeAt(index);
     const fade = Math.sin(own * Math.PI);

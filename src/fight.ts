@@ -504,12 +504,14 @@ function echo(fight: Fight, source: string): Fight {
   if (repeated.length === 0) {
     return say(fight, `${source}: ${skill.name} has nothing to repeat.`);
   }
-  return applyAll(
+  const done = applyAll(
     fight,
     repeated,
     `${source} repeats ${skill.name}`,
     skill.name,
   );
+  // It should look like the skill that it repeats.
+  return castBy(fight, done, skill);
 }
 
 /**
