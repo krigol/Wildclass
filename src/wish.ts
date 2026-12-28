@@ -40,7 +40,7 @@ import {
   wholeNumber,
 } from "./skill";
 import { readTerms, type Terms } from "./terms";
-import { addWork, type ModelWork, type SkillTiming } from "./timing";
+import type { SkillTiming } from "./timing";
 
 /**
  * A skill the player asks for in their own words. Unlike the other choices, code
@@ -1155,17 +1155,13 @@ export async function grantWish(
   model: WishModel,
 ): Promise<GrantedWish | FailedWish> {
   const start = performance.now();
-  let work: ModelWork | undefined;
   const timing = (): SkillTiming => ({
     ms: performance.now() - start,
-    ...(work ? { work } : {}),
   });
   try {
     const found = await model.findTerms(request.wish);
-    work = found.work;
     const terms = readTerms(found.answer, request.wish);
     const proposal = await model.grant(request);
-    work = addWork(work, proposal.work);
     const { answer } = proposal;
     const built = buildWish(answer, request, terms);
     const plan =

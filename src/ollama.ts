@@ -13,7 +13,6 @@ import {
 } from "./skill";
 import type { Goal, SkillModel, SkillRequest } from "./skillMaker";
 import { TERMS_SCHEMA, termsPrompt } from "./terms";
-import type { ModelWork } from "./timing";
 import { WISH_SCHEMA, type WishModel, wishPrompt } from "./wish";
 
 export const MODEL_NAME = "qwen3.5:4b";
@@ -230,27 +229,9 @@ export async function checkConnection(): Promise<Connection> {
   }
 }
 
-/** The parts of Ollama's answer that the game uses. Times are in nanoseconds. */
+/** The part of Ollama's answer that the game uses. */
 interface Generated {
   readonly response: string;
-  readonly load_duration?: number;
-  readonly prompt_eval_duration?: number;
-  readonly prompt_eval_count?: number;
-  readonly eval_duration?: number;
-  readonly eval_count?: number;
-}
-
-const NANOSECONDS_PER_MS = 1_000_000;
-
-function workOf(generated: Generated): ModelWork | undefined {
-  if (generated.eval_duration === undefined) return undefined;
-  return {
-    loadMs: (generated.load_duration ?? 0) / NANOSECONDS_PER_MS,
-    readMs: (generated.prompt_eval_duration ?? 0) / NANOSECONDS_PER_MS,
-    writeMs: generated.eval_duration / NANOSECONDS_PER_MS,
-    tokensRead: generated.prompt_eval_count ?? 0,
-    tokensWritten: generated.eval_count ?? 0,
-  };
 }
 
 interface Question {
@@ -295,7 +276,7 @@ async function generate(
   if (typeof body.response !== "string") {
     throw new Error("Ollama returned no text");
   }
-  return { ...body, response: body.response };
+  return { response: body.response };
 }
 
 /**
@@ -316,11 +297,7 @@ export async function warmUp(): Promise<void> {
 
 async function ask(question: Question, maxTokens: number): Promise<Proposal> {
   const generated = await generate(question, maxTokens, SKILL_TIMEOUT_MS);
-  const work = workOf(generated);
-  return {
-    answer: JSON.parse(generated.response),
-    ...(work ? { work } : {}),
-  };
+  return { answer: JSON.parse(generated.response) };
 }
 
 export const ollamaModel: SkillModel & WishModel & GearModel = {
