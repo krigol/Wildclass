@@ -249,19 +249,7 @@ function isRun(value: unknown): value is Run {
 }
 
 function isTiming(value: unknown): value is SkillTiming {
-  if (!isRecord(value) || !isCount(value.ms)) return false;
-  const { work } = value;
-  return (
-    work === undefined ||
-    (isRecord(work) &&
-      [
-        work.loadMs,
-        work.readMs,
-        work.writeMs,
-        work.tokensRead,
-        work.tokensWritten,
-      ].every(isCount))
-  );
+  return isRecord(value) && isCount(value.ms);
 }
 
 function isTimedSkill(value: unknown): value is TimedSkill {

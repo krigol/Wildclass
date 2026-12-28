@@ -78,26 +78,6 @@ describe("ollamaModel", () => {
     expect(body.format.properties.rule.enum).toHaveLength(3);
   });
 
-  it("reports where the time went, in milliseconds", async () => {
-    fakeFetch.mockResolvedValueOnce(
-      Response.json({
-        response: "{}",
-        load_duration: 90_000_000,
-        prompt_eval_count: 600,
-        prompt_eval_duration: 400_000_000,
-        eval_count: 120,
-        eval_duration: 1_500_000_000,
-      }),
-    );
-    expect((await ollamaModel.propose(request)).work).toEqual({
-      loadMs: 90,
-      readMs: 400,
-      writeMs: 1500,
-      tokensRead: 600,
-      tokensWritten: 120,
-    });
-  });
-
   it("fails on an error status", async () => {
     fakeFetch.mockResolvedValueOnce(new Response("", { status: 500 }));
     await expect(ollamaModel.propose(request)).rejects.toThrow("500");

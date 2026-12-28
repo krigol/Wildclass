@@ -1,5 +1,5 @@
 import { InvalidSkillError } from "./skill";
-import type { ModelWork, SkillTiming } from "./timing";
+import type { SkillTiming } from "./timing";
 
 /** Bad answers in a row before the player is asked. Small models often do better the next time. */
 export const TRIES = 3;
@@ -7,7 +7,6 @@ export const TRIES = 3;
 export interface Proposal {
   /** Untrusted, until the game has checked it. */
   readonly answer: unknown;
-  readonly work?: ModelWork;
 }
 
 export interface FailedAnswer<Goal> {
@@ -43,14 +42,11 @@ export async function askUntilGood<Made, Goal>(
   let badInARow = 0;
   for (;;) {
     const start = performance.now();
-    let work: ModelWork | undefined;
     const timing = (): SkillTiming => ({
       ms: performance.now() - start,
-      ...(work ? { work } : {}),
     });
     try {
       const proposal = await ask();
-      work = proposal.work;
       return { made: read(proposal.answer), timing: timing() };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
