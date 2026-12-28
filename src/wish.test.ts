@@ -538,6 +538,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a no cooldown hit", 0],
       ["a hit I can use every turn", 1],
       ["a hit I can use over and over", 0],
+      ["a medium cost hit with no cooldown", 0],
+      ["a no cooldown shield and a hit", 0],
       ["a strike, once per turn", 1],
     ] as const) {
       const hit = [effect("hurt_enemy", growing)];
@@ -579,6 +581,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "a growing punch without cooldown",
       "a no cooldown skill that grows",
       "no cooldown, it grows",
+      "no cooldown, get stronger",
+      "no cooldown growth",
     ]) {
       const { skill, note } = askWith(wish, [effect("hurt_enemy", growing)], 0);
       expect(skill.cooldown, wish).toBe(2);
@@ -595,7 +599,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       [effect("freeze_enemy"), effect("hurt_enemy", growing)],
       [late], // The game adds the ice.
     ]) {
-      const { skill, note } = askWith("a no cooldown blast", effects, 0);
+      const { skill, note } = askWith("a no cooldown hit", effects, 0);
       expect(skill.cooldown).toBe(2);
       expect(skill.effects.some(({ boost }) => boost === "ramp")).toBe(true);
       expect(note).not.toContain("grow");
@@ -653,6 +657,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ["a short cooldown shield", 1],
         ["a no cooldown shield that blocks one hit", 0],
         ["a no cooldown shield against attacks", 0],
+        ["a no cooldown spell that blocks attacks", 0],
+        ["a very short cooldown shield", 1],
         ["a shield I can use every turn", 1],
         ["a shield I can raise every round", 1],
         ["a shield I can always use every turn", 1],
@@ -671,11 +677,15 @@ describe("a cost or a cooldown that the wish asks for", () => {
 
   it("keeps other skills ready if a shield should do that", () => {
     const effects = [effect("shield_hero"), effect("ready_all_skills")];
-    const wish = "a no cooldown shield that gets my skill ready again";
-    expect(askWith(wish, effects, 0).skill.effects).toMatchObject([
-      { type: "shield" },
-      { type: "refresh" },
-    ]);
+    for (const wish of [
+      "a no cooldown shield that gets my skill ready again",
+      "a shield, use my skill again, no cooldown",
+    ]) {
+      expect(askWith(wish, effects, 0).skill.effects).toMatchObject([
+        { type: "shield" },
+        { type: "refresh" },
+      ]);
+    }
   });
 
   it("keeps an attack that a shield should come with", () => {

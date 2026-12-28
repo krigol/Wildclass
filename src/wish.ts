@@ -1092,7 +1092,7 @@ export function withoutGrowth<Plan extends EffectPlan>(
 
 const USE = "(?:use|used|usable|cast|play|raise|spam|ready|available)";
 const TURN = "(?:turn|round)";
-const AMOUNT = "(?:\\d+|no|zero|one|two|three|low|small|high|big)";
+const AMOUNT = "(?:\\d+|no|zero|one|two|three|low|small|medium|high|big)";
 /**
  * How often a skill can be used and what it costs. It says nothing about what the skill
  * does. "Every turn" counts only next to a word such as "use" or on its own, because a
@@ -1120,14 +1120,18 @@ function withoutTerms(wish: string): string {
 
 const wordSet = (words: string) => new Set(words.split(" "));
 const SHIELD_WORDS = wordSet(
-  "shield shields shielding armour armor barrier protection guard block",
+  "shield shields shielding armour armor barrier protection guard block blocks",
+);
+/** What else a wish can name in one word, without saying how it works. */
+const THING_WORDS = wordSet(
+  "hit hits attack attacks punch kick strike slash stab blow shot bolt blast fireball heal",
 );
 /** Words that say nothing about what a skill does. */
 const FILLER_WORDS = wordSet(
   [
     "a an the my me i want need would like please just some with and but is has",
     "can could be give gives gain get gets simple plain basic normal",
-    "small big large huge strong good great solid tiny holy magic magical iron steel",
+    "very really medium small big large huge strong good great solid tiny holy magic magical iron steel",
     "no zero 0 without low short cooldown cooldowns cheap",
     "use used using usable cast play raise spam repeatedly",
     "again often",
@@ -1135,43 +1139,42 @@ const FILLER_WORDS = wordSet(
 );
 /** They stand for the skill, so what comes with them can describe it. */
 const SKILL_WORDS = wordSet("skill spell it that which");
-/** What every shield does, so it is no condition. */
+/** Every shield does this, so it is no condition. */
 const BLOCKS_HITS =
   /\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy) )?(?:hits?|attacks?|blows?|damage)\b/g;
 
 /** The words of a wish that say what the skill does, without how often it can be used. */
 function tellingWords(wish: string): string[] {
   const rest = withoutTerms(wish)
-    .replace(BLOCKS_HITS, " ")
+    .replace(BLOCKS_HITS, " shield ")
     .replace(/['’](?:d|s|ll|m|ve|re)\b/g, "");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.filter((word) => !FILLER_WORDS.has(word));
 }
 
-/** Whether the wish asks for a shield, without a word that may give it a condition. */
-function isPlainShield(wish: string): boolean {
+/**
+ * Whether the wish names such a thing and says nothing more about it. Any word that
+ * isn't known may be a condition or ask for growth, so then the model's reading stays.
+ */
+function onlyNames(
+  things: readonly ReadonlySet<string>[],
+  wish: string,
+): boolean {
+  // "Use my skill again" is about another skill.
+  if (/\bmy (?:\w+ )?(?:skill|spell)/i.test(wish)) return false;
+  const isThing = (word: string) => things.some((words) => words.has(word));
   const words = tellingWords(wish);
   return (
-    words.some((word) => SHIELD_WORDS.has(word)) &&
-    words.every((word) => SHIELD_WORDS.has(word) || SKILL_WORDS.has(word))
+    words.some(isThing) &&
+    words.every((word) => isThing(word) || SKILL_WORDS.has(word))
   );
-}
-
-/**
- * Whether the wish only names a thing, such as "a no cooldown hit". Asking for growth
- * takes at least one more word. No list has every word for growth, so with more words
- * the model's reading stays.
- */
-function namesOneThing(wish: string): boolean {
-  const words = tellingWords(wish);
-  return words.length === 1 && !words.some((word) => SKILL_WORDS.has(word));
 }
 
 /**
  * A small model sometimes adds more than the wish asks for. That is a problem if the
  * wish asks to use the skill every turn or more often: growth forces a cooldown, and a
  * shield that waits or lasts has little use for being ready again. So a plain shield
- * is only a shield at once, and a wish that only names a thing gets no growth.
+ * is only a shield at once, and a wish that only names a hit or the like gets no growth.
  */
 function fitForOftenUse(
   effects: readonly WeightedEffect[],
@@ -1182,7 +1185,7 @@ function fitForOftenUse(
   const same = { effects: [...effects], lostGrowth: false };
   if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) return same;
   const shields = effects.filter(({ type }) => type === "shield");
-  if (shields.length > 0 && isPlainShield(wish)) {
+  if (shields.length > 0 && onlyNames([SHIELD_WORDS], wish)) {
     const plain = shields.map(({ type, weight, core }) => ({
       type,
       weight,
@@ -1195,7 +1198,7 @@ function fitForOftenUse(
   // the ice that the wish relies on.
   const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
   return !effects.some(({ boost }) => boost === "ramp") ||
-    !namesOneThing(wish) ||
+    !onlyNames([SHIELD_WORDS, THING_WORDS], wish) ||
     complete.some(needsCooldown)
     ? same
     : { effects: steady, lostGrowth: true };
