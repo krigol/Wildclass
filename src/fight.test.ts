@@ -251,6 +251,15 @@ describe("effects that wait", () => {
     expect(dealt).toEqual([10, 15, 20, 20]);
   });
 
+  it("makes even the smallest effect stronger with each stack", () => {
+    const wall = special([
+      { type: "damage", amount: 1, when: "turn", lasts: "fight" },
+    ]);
+    const twice = useSkill(useSkill(fightWith([wall]), FIRST), FIRST);
+    expect(endTurn(twice).enemy.health).toBe(98);
+    expect(endTurn(useSkill(twice, FIRST)).enemy.health).toBe(97);
+  });
+
   it("keeps its stacks from turn to turn", () => {
     const wall = special([
       { type: "damage", amount: 10, when: "turn", lasts: "fight" },

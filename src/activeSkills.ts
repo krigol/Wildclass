@@ -15,7 +15,7 @@ export interface ActiveSkill {
   readonly lines: readonly string[];
 }
 
-/** These say how an effect works. All others only change its amount. */
+/** These say how an effect works. The others change its amount, which is shown. */
 const SHOWN_BOOSTS: readonly (Boost | undefined)[] = ["grow", "overflow"];
 
 /** Everything the hero's skills still do, one entry for each skill. */
@@ -52,7 +52,8 @@ function describeWaiting(fight: Fight, waiting: Waiting): string {
     changesFrom(fight.gear),
   );
   const times = others.length > 0 ? `, ${others.length + 1} times` : "";
-  return capitalise(`${describeTime(waiting)}${result}${times}`);
+  const price = boost === "spend" ? ", and your shield is used up" : "";
+  return capitalise(`${describeTime(waiting)}${result}${times}${price}`);
 }
 
 /** When it happens, with the turns that are left now. */

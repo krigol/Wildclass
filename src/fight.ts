@@ -4,6 +4,7 @@ import {
   BLOOM_TURNS,
   BURN_TURNS,
   COMBO_DAMAGE,
+  canStack,
   DETONATE_BONUS,
   DOUBLED,
   drawbackHealth,
@@ -100,7 +101,7 @@ export interface Waiting {
    * and a seed blooms at the end of its last turn. It can last the whole fight.
    */
   readonly turns: number;
-  /** How many uses of the skill add up in it. Always 1 if it lasts a few turns. */
+  /** How many uses of the skill add up in it. Always 1 if it can't stack. */
   readonly stacks: number;
   /** Set if it comes from gear, which waits in every fight. */
   readonly fromGear?: boolean;
@@ -513,14 +514,17 @@ function hitDamage({ momentum, sappedTurns }: Fight, damage: number): number {
  */
 export function amountsNow(
   fight: Fight,
-  { skill, effect }: Pick<Waiting, "skill" | "effect">,
+  { skill, effect, when }: Waiting,
 ): number[] {
+  // The skill that sets these off already counts as used. Any other skill will do.
+  const before =
+    when === "skill" || when === "attack" ? recordUse(fight, GUARD) : fight;
   if (effect.type === "damage") {
-    return boosted(effect, fight, skill.name).map((damage) =>
+    return boosted(effect, before, skill.name).map((damage) =>
       hitDamage(fight, damage),
     );
   }
-  const amount = boostedAmount(effect, fight, skill.name);
+  const amount = boostedAmount(effect, before, skill.name);
   return [effect.type === "drain" ? hitDamage(fight, amount) : amount];
 }
 
@@ -789,7 +793,7 @@ export function useSkill(fight: Fight, index: number): Fight {
               effect: stacked(effect, stacks),
               when: effect.when,
               turns: waitingTurns(effect),
-              stacks: effect.lasts ? stacks : 1,
+              stacks: canStack(effect) ? stacks : 1,
             },
           ],
     ),
@@ -833,10 +837,10 @@ function happensAgain(
 
 /** How many uses of the skill already add up. */
 function stacksOf({ waiting }: Fight, skill: Skill): number {
-  const lasting = waiting.find(
-    (other) => other.skill === skill && other.effect.lasts,
+  const stacking = waiting.find(
+    (other) => other.skill === skill && canStack(other.effect),
   );
-  return lasting?.stacks ?? 0;
+  return stacking?.stacks ?? 0;
 }
 
 function waitingTurns({ when, lasts }: Effect): number {

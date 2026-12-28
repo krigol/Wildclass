@@ -129,3 +129,37 @@ it("says nothing about stacks if the skill can't stack", () => {
   const [active] = activeSkills(useSkill(fightWith([once]), 0));
   expect(active?.stackNote).toBeUndefined();
 });
+
+it("counts no stacks for an effect that can't stack", () => {
+  const spark = special([
+    { type: "energy", amount: 1, when: "turn", lasts: "fight" },
+  ]);
+  const twice = useSkill(useSkill(fightWith([spark]), 0), 0);
+  expect(activeSkills(twice)).toMatchObject([{ stacks: 1 }]);
+});
+
+it("counts the next skill if that is what sets the effect off", () => {
+  const chain = special([
+    { type: "damage", amount: 5, when: "attack", boost: "chain" },
+  ]);
+  const hit = { ...special([{ type: "damage", amount: 1 }]), name: "Hit" };
+  const used = endTurn(useSkill(fightWith([chain, hit]), 0));
+  const line = "This turn, each time you use another Attack skill: deal 5";
+  expect(linesOf(used)).toEqual([[`${line} damage`]]);
+  const once = useSkill(used, 1);
+  expect(used.enemy.health - once.enemy.health).toBe(1 + 5);
+  expect(linesOf(once)).toEqual([[`${line} damage, 2 times`]]);
+  expect(once.enemy.health - useSkill(once, 1).enemy.health).toBe(1 + 10);
+});
+
+it("says that an effect uses up the shield", () => {
+  const slam = special([
+    { type: "damage", amount: 4, when: "turn", lasts: "fight", boost: "spend" },
+  ]);
+  const used = { ...useSkill(fightWith([slam]), 0), shield: 5 };
+  expect(linesOf(used)).toEqual([
+    [
+      "For the rest of the fight, when your turn ends: deal 14 damage, and your shield is used up",
+    ],
+  ]);
+});

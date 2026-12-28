@@ -184,7 +184,7 @@ export function growsWithTraining({ type }: EffectPlan): boolean {
  * Whether using the skill again makes this effect stronger. "ramp" already grows with
  * each use, and what counts turns or happens once has no half.
  */
-function canStack(effect: EffectPlan): boolean {
+export function canStack(effect: EffectPlan): boolean {
   return (
     effect.lasts === "fight" &&
     effect.boost !== "ramp" &&
@@ -196,11 +196,15 @@ export function stacksUp({ effects, drawback }: Skill): boolean {
   return drawback !== "once" && effects.some(canStack);
 }
 
-/** The effect after so many uses of its skill in one fight. */
+/** The effect after so many uses of its skill in one fight. Each one adds at least 1. */
 export function stacked(effect: Effect, stacks: number): Effect {
   if (!canStack(effect)) return effect;
   const factor = 1 + STACK_GROWTH * (stacks - 1);
-  return { ...effect, amount: Math.round(effect.amount * factor) };
+  const amount = Math.max(
+    Math.round(effect.amount * factor),
+    effect.amount + stacks - 1,
+  );
+  return { ...effect, amount };
 }
 
 /** What an ally deals in its first attack. */
