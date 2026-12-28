@@ -210,20 +210,6 @@ describe("a fused skill", () => {
     expect(() => buildFusion(huge, asked)).toThrow("neither skill had");
   });
 
-  it("has a boost from pain as its link only if it costs health", () => {
-    const pact = { ...bite, name: "Shadow Pact", drawback: "health" } as const;
-    const asked = { ...request, parts: [wall, pact] } as const;
-    const brace = effect(
-      "shield_hero",
-      "at_once",
-      "double_if_hero_nearly_dead",
-    );
-    const free = proposal(brace, [effect("hurt_enemy")]);
-    expect(() => buildFusion(free, asked)).toThrow("link got lost");
-    const paid = buildFusion({ ...free, drawback: "health" }, asked);
-    expect(paid.drawback).toBe("health");
-  });
-
   it("is refused if its own allies or fire are gone too early", () => {
     const flame = made("Flame", [{ type: "burn", amount: 3 }]);
     const others = [BASE_SKILLS.frost];

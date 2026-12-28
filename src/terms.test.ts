@@ -64,6 +64,7 @@ it.each([
   ["a big cooldown and a big shield", "a big shield"],
   ["a dart with a very long cooldown.", "a dart"],
   ["a wall of ice, but with a long cooldown", "a wall of ice"],
+  ["big cooldown. Next attack hits twice", "Next attack hits twice"],
   ["big cooldown! big shield", "big shield"],
   ["an explosion (long cooldown)", "an explosion"],
   ["a wall that has a low cost and a long cooldown", "a wall"],

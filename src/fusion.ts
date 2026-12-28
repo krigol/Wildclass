@@ -629,16 +629,7 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
   if (possible.some((effect, index) => effect !== skill.effects[index])) {
     throw new InvalidSkillError("It promises something that can't happen");
   }
-  // A boost from pain is only a link if the new skill still costs health.
-  const [one, other] = parts.map((part): Skill => {
-    const { drawback, ...free } = part;
-    return drawback === "health" && skill.drawback !== "health" ? free : part;
-  });
-  const hasLink =
-    one &&
-    other &&
-    skill.effects.some((effect) => isLink(effect, [one, other]));
-  if (!hasLink) {
+  if (!skill.effects.some((effect) => isLink(effect, parts))) {
     throw new InvalidSkillError("The link got lost");
   }
   if (!parts.every((part) => isKept(part, skill.effects))) {
