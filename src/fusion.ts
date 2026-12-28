@@ -3,6 +3,7 @@ import {
   budgetFor,
   cooldownFor,
   growsWithTraining,
+  MAX_COOLDOWN,
   maxOf,
   powerOf,
 } from "./balance";
@@ -131,7 +132,11 @@ export function combineSkills(parts: FusionRequest["parts"]): Skill {
     types: [...new Set(types)].slice(0, MAX_TYPES),
     shape: isSummon ? "summon" : one.shape,
     cost,
-    cooldown: Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
+    // Skills from before there was a longest cooldown can have even more.
+    cooldown: Math.min(
+      MAX_COOLDOWN,
+      Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
+    ),
     ...(drawback ? { drawback } : {}),
     effects: effects.map((effect) =>
       growsWithTraining(effect)

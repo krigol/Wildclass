@@ -261,11 +261,11 @@ describe("levelling up", () => {
 
   it("fuses two skills once every place was taken", () => {
     const slow = ["Ice", "Oath", "Root", "Hex", "Pyre"].map(
-      (name): Skill => ({ ...holy, name, cooldown: 1 }),
+      (name): Skill => ({ ...holy, name, cooldown: 2 }),
     );
     const skills = [strike, ...slow];
     const full: Run = { ...start, hero: { ...start.hero, skills } };
-    const fused: Skill = { ...holy, name: "New", cooldown: 1, fused: 1 };
+    const fused: Skill = { ...holy, name: "New", cooldown: 2, fused: 1 };
     expect(hasFusion(onlyStrikes)).toBe(false);
     expect(() => fuse(onlyStrikes, [0, 1], fused)).toThrow(RangeError);
 

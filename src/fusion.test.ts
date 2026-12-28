@@ -25,7 +25,7 @@ const made = (
   types: ["shadow"],
   shape: "bolt",
   cost: 1,
-  cooldown: 1,
+  cooldown: 2,
   effects,
   ...more,
 });
@@ -199,6 +199,12 @@ describe("two skills added up", () => {
     expect(sum.effects).toHaveLength(1);
     expect(sum.effects[0]?.amount).toBeGreaterThan(16);
     expect(sum).toMatchObject({ drawback: "once", trained: true });
+  });
+
+  it("wait as long as the slower one, but no longer than any new skill", () => {
+    const slow = { ...bite, cooldown: 4 };
+    expect(combineSkills([wall, slow]).cooldown).toBe(4);
+    expect(combineSkills([wall, { ...bite, cooldown: 6 }]).cooldown).toBe(4);
   });
 
   it("get cheaper if there is no number to raise", () => {
