@@ -92,6 +92,8 @@ body:has(.leveling) {
   min-width: 19em;
 }
 .leveling .known .cards > .skill,
+.leveling .cards.fusions > .skill,
+.leveling .cards.fusible > .skill,
 .leveling .cards > .offer {
   flex-basis: calc((100% - 1.2em) / 3);
 }
@@ -111,14 +113,8 @@ body:has(.leveling) {
   grid-column: 2;
   grid-row: 1 / 3;
 }
-.leveling .fusions > .skill {
-  flex-basis: calc((100% - 1.2em) / 3);
-}
 .fusions:not(.mixed) .parts {
   display: none;
-}
-.leveling .cards.fusible > .skill {
-  flex-basis: calc((100% - 1.2em) / 3);
 }
 .fusible .sign[aria-pressed="true"] {
   color: #ffdc82;
