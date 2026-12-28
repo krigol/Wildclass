@@ -1,5 +1,6 @@
 import { askUntilGood, type FailedAnswer, type Proposal } from "./askModel";
 import {
+  BURN_TURNS,
   budgetFor,
   cooldownFor,
   growsWithTraining,
@@ -27,7 +28,9 @@ import type { SkillTiming } from "./timing";
 import {
   type Allows,
   BOOST_WORDS,
+  brings,
   buildDesign,
+  canHappen,
   DRAWBACK_MEANINGS,
   EFFECT_WORDS,
   EXTRA_WORDS,
@@ -60,6 +63,9 @@ export interface FusionRequest {
   /** What the model made of them already, so that the next one isn't the same. */
   readonly differentFrom?: Skill;
 }
+
+/** The two skills, and what the hero has beside them. */
+type Ingredients = Pick<FusionRequest, "parts" | "others">;
 
 /** The only way a fusion reaches an AI model. */
 export interface FusionModel {
@@ -101,27 +107,70 @@ function addedUp(all: readonly Effect[]): Effect[] {
 }
 
 /** The start of one name and the end of the other, such as "Thorn Smite". */
-function combinedName([one, other]: FusionRequest["parts"]): string {
+function combinedName({ parts: [one, other], others }: Ingredients): string {
   const words = ({ name }: Skill) => name.replace(/^The /, "").split(" ");
-  const name = `${words(one)[0]} ${words(other).at(-1)}`;
-  return [one.name, other.name].includes(name) ? `Greater ${name}` : name;
+  const join = (from: Skill, to: Skill) =>
+    `${words(from)[0]} ${words(to).at(-1)}`;
+  const names = [join(one, other), join(other, one)];
+  const greater = names.map((name) => `Greater ${name}`);
+  // The fight counts how often each name was used, so two skills can't share one.
+  const taken = [one, other, ...others].map(({ name }) => name.toLowerCase());
+  const free = [...names, ...greater].find(
+    (name) => !taken.includes(name.toLowerCase()),
+  );
+  return free ?? `${one.name} and ${other.name}`;
+}
+
+/**
+ * What a skill does at once can't use its own ice, fire or allies, because they come
+ * after it. If only this skill brings them, and they are gone before its next use, a
+ * boost from them would be an empty promise. Damage to a frozen enemy then waits for
+ * the thaw instead.
+ */
+function withoutDeadBoosts(
+  effects: readonly Effect[],
+  { isTooLate, others }: { isTooLate: boolean; others: readonly Skill[] },
+): Effect[] {
+  const known = others.flatMap((skill) => skill.effects);
+  return effects.map((effect) => {
+    const { boost, ...plain } = effect;
+    const setup = boost && setupFor({ type: "damage", boost });
+    const isOwn =
+      setup !== undefined &&
+      effects.some((source) => brings(source, setup)) &&
+      !known.some((source) => brings(source, setup));
+    // What happens again and again also happens after the ice, fire or allies came.
+    const isAgain = effect.lasts || (effect.when && effect.when !== "bloom");
+    if (!isOwn || isAgain) return effect;
+    if (setup !== "freeze") return isTooLate && !effect.when ? plain : effect;
+    // The enemy can't be frozen again right after a thaw, so its ice is always gone.
+    return !effect.when && canHappen(effect.type, "thaw")
+      ? { ...plain, when: "thaw" }
+      : plain;
+  });
 }
 
 /** Both skills at once, with higher numbers. It needs no model, so it always works. */
-export function combineSkills({
-  parts,
-  others,
-}: Pick<FusionRequest, "parts" | "others">): Skill {
+export function combineSkills({ parts, others }: Ingredients): Skill {
   const [one, other] = parts;
   const drawback = (["once", "health"] as const).find((price) =>
     parts.some((part) => part.drawback === price),
   );
   const all = parts.flatMap((part) => part.effects);
-  const effects = addedUp(drawback === "once" ? withoutGrowth(all) : all);
-  const growing = effects.filter(growsWithTraining);
   const energy = Math.min(MAX_COST, one.cost + other.cost);
   // Without a number to raise, it gets cheaper instead.
-  const cost = growing.length > 0 ? energy : Math.max(1, energy - 1);
+  const cost = all.some(growsWithTraining) ? energy : Math.max(1, energy - 1);
+  // Skills from before there was a longest cooldown can have even more.
+  const cooldown = Math.min(
+    MAX_COOLDOWN,
+    Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
+  );
+  const isOnce = drawback === "once";
+  const isTooLate = isOnce || cooldown >= BURN_TURNS;
+  const effects = addedUp(
+    withoutDeadBoosts(isOnce ? withoutGrowth(all) : all, { isTooLate, others }),
+  );
+  const growing = effects.filter(growsWithTraining);
   const target = FUSION_POWER[rankOf(parts)] * budgetFor(cost, drawback);
   const fixed = powerOf(effects) - powerOf(growing);
   const boost = Math.max(
@@ -136,16 +185,12 @@ export function combineSkills({
     .filter((type) => types.includes(type));
   const isSummon = effects.some(({ type }) => type === "summon");
   return {
-    name: combinedName(parts),
+    name: combinedName({ parts, others }),
     flavour: `${one.name} and ${other.name}, in one breath.`,
     types: readTypes(types, effects, known),
     shape: isSummon ? "summon" : one.shape,
     cost,
-    // Skills from before there was a longest cooldown can have even more.
-    cooldown: Math.min(
-      MAX_COOLDOWN,
-      Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
-    ),
+    cooldown,
     ...(drawback ? { drawback } : {}),
     effects: effects.map((effect) =>
       growsWithTraining(effect)

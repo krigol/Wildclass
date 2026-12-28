@@ -458,7 +458,10 @@ export function allowedBoost(type: EffectType, boost: Boost): boolean {
 }
 
 /** Whether the game can do this at that time. No time means at once. */
-function canHappen(type: EffectType, when: Trigger | undefined): boolean {
+export function canHappen(
+  type: EffectType,
+  when: Trigger | undefined,
+): boolean {
   return allowedTrigger(type, when) === when;
 }
 

@@ -249,6 +249,47 @@ describe("two skills added up", () => {
     ]);
   });
 
+  it("only promise a boost that can happen", () => {
+    const ice = made("Ice", [{ type: "freeze", amount: 1 }]);
+    const shatter = made("Shatter", [
+      { type: "damage", amount: 6, boost: "frozen" },
+    ]);
+    const plansOf = (parts: FusionRequest["parts"], others: Skill[] = []) =>
+      combineSkills({ parts, others }).effects.map(
+        ({ amount: _, ...plan }) => plan,
+      );
+    // The skill's own ice comes too late, but it breaks later.
+    expect(plansOf([ice, shatter])).toEqual([
+      { type: "freeze" },
+      { type: "damage", when: "thaw" },
+    ]);
+    const triples = { type: "damage", boost: "frozen" };
+    expect(plansOf([ice, shatter], [ice])).toContainEqual(triples);
+
+    const flame = made("Flame", [{ type: "burn", amount: 3 }]);
+    const pyre = made("Pyre", [
+      { type: "damage", amount: 6, boost: "burning" },
+    ]);
+    const doubles = { type: "damage", boost: "burning" };
+    // The next use comes while the enemy still burns.
+    expect(plansOf([flame, pyre])).toContainEqual(doubles);
+    const once = { ...pyre, drawback: "once" } as const;
+    expect(plansOf([flame, once])).toContainEqual({ type: "damage" });
+    const slow = { ...pyre, cooldown: 3 };
+    expect(plansOf([flame, slow])).toContainEqual({ type: "damage" });
+    expect(plansOf([flame, slow], [flame])).toContainEqual(doubles);
+  });
+
+  it("have a name that no other skill of the hero has", () => {
+    const named = (name: string) => made(name, bite.effects);
+    const parts = [named("Frost Trap"), named("Shatter Lance")] as const;
+    const nameWith = (...others: string[]) =>
+      combineSkills({ parts, others: others.map(named) }).name;
+    expect(nameWith()).toBe("Frost Lance");
+    expect(nameWith("Frost Lance")).toBe("Shatter Trap");
+    expect(nameWith("Frost Lance", "shatter trap")).toBe("Greater Frost Lance");
+  });
+
   it("keep a type that another skill of the hero can set off", () => {
     const gale = made("Cold Gale", bite.effects, { types: ["frost", "storm"] });
     const echoes = made(
