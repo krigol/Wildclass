@@ -607,6 +607,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
     for (const [wish, cooldown] of [
       ["a no cooldown shield that gives me energy", 0],
       ["a no cooldown shield that gives me 1 energy", 0],
+      ["a no cooldown shield, gain energy", 0],
+      ["a shield, more energy, no cooldown", 0],
       ["a shield I can use every turn that gives me energy", 1],
     ] as const) {
       const { skill, note } = askWith(wish, effects, cooldown);
@@ -653,6 +655,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ["a no cooldown shield against attacks", 0],
         ["a shield I can use every turn", 1],
         ["a shield I can raise every round", 1],
+        ["a shield I can always use every turn", 1],
         ["a shield, once per turn", 1],
         ["a shield with a cooldown of 1 turn", 1],
       ] as const) {
@@ -663,6 +666,32 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ]);
         expect(note).toBe("");
       }
+    }
+  });
+
+  it("keeps other skills ready if a shield should do that", () => {
+    const effects = [effect("shield_hero"), effect("ready_all_skills")];
+    const wish = "a no cooldown shield that gets my skill ready again";
+    expect(askWith(wish, effects, 0).skill.effects).toMatchObject([
+      { type: "shield" },
+      { type: "refresh" },
+    ]);
+  });
+
+  it("keeps an attack that a shield should come with", () => {
+    const effects = [effect("shield_hero"), effect("hurt_enemy")];
+    for (const [wish, cooldown] of [
+      ["a no cooldown skill that blocks and hits", 0],
+      ["a no cooldown spell", 0],
+      ["no cooldown, block and attack", 0],
+      ["a no cooldown shield that blocks then attacks", 0],
+      ["a shield I can use every turn that blocks and attacks", 1],
+    ] as const) {
+      const { skill } = askWith(wish, effects, cooldown);
+      expect(skill.effects, wish).toMatchObject([
+        { type: "shield" },
+        { type: "damage" },
+      ]);
     }
   });
 
@@ -682,6 +711,12 @@ describe("a cost or a cooldown that the wish asks for", () => {
         1,
       ],
       ["a 1 turn cooldown shield, armour every turn", lasting, forever, 1],
+      [
+        "a no cooldown shield that gives me armour once per turn",
+        lasting,
+        forever,
+        0,
+      ],
       ["a no cooldown shield that never fades", lasting, forever, 0],
       [
         "no cooldown, a shield whenever I attack",

@@ -1090,25 +1090,29 @@ export function withoutGrowth<Plan extends EffectPlan>(
   });
 }
 
+const USE = "(?:use|used|usable|cast|play|raise|spam|ready|available)";
+const TURN = "(?:turn|round)";
+const AMOUNT = "(?:\\d+|no|zero|one|two|three|low|small|high|big)";
 /**
  * How often a skill can be used and what it costs. It says nothing about what the skill
- * does. "Every turn" counts only next to a word such as "use", because a shield could
- * also come back every turn.
+ * does. "Every turn" counts only next to a word such as "use" or on its own, because a
+ * shield could also come back every turn. These are exact phrases without any free word,
+ * which could be a part of the wish.
  */
-const TERMS_WORDS = [
-  /\b(?:whenever|when|as often as|as much as|as many times as) i (?:want|like|need)(?: to)?\b/g,
-  /\b(?:several|multiple|many) times (?:an?|per|each|every) (?:turn|round)\b/g,
-  /\bonce (?:per|an?|each|every) (?:single )?(?:turn|round)\b/g,
-  /\b(?:use|used|usable|cast|play|raise|spam|ready|available) (?:it )?(?:again )?(?:every|each|per) (?:single )?(?:turn|round)\b/g,
-  /\balways (?=(?:use|usable|cast|play|raise|ready|available)\b)|\b(?:use|usable|cast|play|raise|spam|ready|available) (?:it )?(?:always|all the time)\b/g,
-  /\b(?:over and over|again and again)\b/g,
-  /\bcooldown (?:of|is) \w+(?: turns?)?\b|\b\w+[- ]turn cooldown\b/g,
-  // Not "gives me 1 energy".
-  /\b(?:\w+ )?energy costs?\b|\b(?:no|low|small|high|big) costs?\b|\b(?:costs?|for) (?:only |just )?\w+ energy\b|\b\w+[- ]energy (?=shield)|(?:^|[,;(])\s*\w+ energy(?=\s*(?:[,;.)]|$))/g,
-];
+const TERMS_PHRASES = [
+  "\\b(?:whenever|when|as often as|as much as|as many times as) i (?:want|like|need)(?: to)?\\b",
+  `\\b${USE} (?:it )?(?:several|multiple|many) times (?:an?|per|each|every) ${TURN}\\b`,
+  `\\b(?:always )?${USE} (?:it )?(?:again )?(?:once )?(?:every|each|per|an?) (?:single )?${TURN}\\b`,
+  `\\balways ${USE}\\b|\\b${USE} (?:it )?(?:always|all the time)\\b`,
+  `(?:^|[,;(])\\s*once (?:per|an?|each|every) ${TURN}(?=\\s*(?:[,;.)]|$))`,
+  "\\b(?:over and over|again and again)\\b",
+  `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
+  `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
+  `\\b${AMOUNT}[- ]energy (?=shield)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+].map((phrase) => new RegExp(phrase, "g"));
 
 function withoutTerms(wish: string): string {
-  return TERMS_WORDS.reduce(
+  return TERMS_PHRASES.reduce(
     (left, words) => left.replace(words, " "),
     wish.toLowerCase(),
   );
@@ -1125,7 +1129,7 @@ const FILLER_WORDS = wordSet(
     "can could be give gives gain get gets simple plain basic normal",
     "small big large huge strong good great solid tiny holy magic magical iron steel",
     "no zero 0 without low short cooldown cooldowns cheap",
-    "use used using usable reuse cast play raise spam ready available repeatedly",
+    "use used using usable cast play raise spam repeatedly",
     "again often",
   ].join(" "),
 );
@@ -1133,7 +1137,7 @@ const FILLER_WORDS = wordSet(
 const SKILL_WORDS = wordSet("skill spell it that which");
 /** What every shield does, so it is no condition. */
 const BLOCKS_HITS =
-  /\b(?:against|blocks?|stops?|absorbs?) (?:\w+ )?(?:hits?|attacks?|blows?|damage)\b/g;
+  /\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy) )?(?:hits?|attacks?|blows?|damage)\b/g;
 
 /** The words of a wish that say what the skill does, without how often it can be used. */
 function tellingWords(wish: string): string[] {
@@ -1144,10 +1148,12 @@ function tellingWords(wish: string): string[] {
   return words.filter((word) => !FILLER_WORDS.has(word));
 }
 
-/** Any other word may give the shield a condition. */
+/** Whether the wish asks for a shield, without a word that may give it a condition. */
 function isPlainShield(wish: string): boolean {
-  return tellingWords(wish).every(
-    (word) => SHIELD_WORDS.has(word) || SKILL_WORDS.has(word),
+  const words = tellingWords(wish);
+  return (
+    words.some((word) => SHIELD_WORDS.has(word)) &&
+    words.every((word) => SHIELD_WORDS.has(word) || SKILL_WORDS.has(word))
   );
 }
 
