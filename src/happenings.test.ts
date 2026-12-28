@@ -5,6 +5,7 @@ import {
   type Happening,
   healthAt,
   LONGEST,
+  lastBlowSeconds,
 } from "./happenings";
 
 const onEnemy: Happening = {
@@ -41,6 +42,14 @@ describe("beatsOf", () => {
 
   it("has nothing to show when nothing happened", () => {
     expect(beatsOf([])).toEqual([]);
+  });
+});
+
+describe("lastBlowSeconds", () => {
+  it("leaves time to fall after the last hit, but not much", () => {
+    const beats = beatsOf(Array.from({ length: 30 }, () => onHero));
+    expect(lastBlowSeconds(beats)).toBeGreaterThan(LONGEST + 0.5);
+    expect(lastBlowSeconds(beats)).toBeLessThan(3);
   });
 });
 

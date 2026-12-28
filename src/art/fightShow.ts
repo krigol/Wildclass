@@ -1,6 +1,7 @@
 import {
   type Beat,
   beatsOf,
+  FALL_SECONDS,
   type Fighter,
   type Happening,
   LEAP_SECONDS,
@@ -17,9 +18,20 @@ export interface Motion {
   readonly stretch: number;
   /** How brightly it lights up, from 0 to 1. */
   readonly flash: number;
+  /** To the right, in degrees. */
+  readonly tilt: number;
+  /** 1 is solid, and 0 can't be seen. */
+  readonly opacity: number;
 }
 
-export const AT_REST: Motion = { shift: 0, lift: 0, stretch: 1, flash: 0 };
+export const AT_REST: Motion = {
+  shift: 0,
+  lift: 0,
+  stretch: 1,
+  flash: 0,
+  tilt: 0,
+  opacity: 1,
+};
 
 /** Everything in seconds. */
 const RETURN = 0.26;
@@ -41,7 +53,7 @@ interface Line {
 }
 
 /** Numbers that pop up where something happened. */
-interface Popup {
+export interface Popup {
   readonly who: Fighter;
   readonly lines: readonly Line[];
   readonly at: number;
@@ -73,6 +85,20 @@ function isAttackOf(who: Fighter, happening: Happening): boolean {
   );
 }
 
+/**
+ * From 0 to 1 while a beaten fighter falls. One that stands up again has a gain
+ * after its last hit, so it never falls.
+ */
+export function fallAt(
+  beats: readonly Beat[],
+  who: Fighter,
+  now: number,
+): number {
+  const last = beats.findLast(({ happening }) => happening.who === who);
+  if (last?.happening.to !== 0) return 0;
+  return Math.min(1, Math.max(0, (now - last.at) / FALL_SECONDS));
+}
+
 /** How a fighter moves at a time, from everything that happens around then. */
 export function motionAt(
   beats: readonly Beat[],
@@ -97,11 +123,18 @@ export function motionAt(
     }
   }
   const away = who === "hero" ? -1 : 1;
+  const fall = fallAt(beats, who, now);
+  // Slow at first, like anything heavy that tips over.
+  const tip = who === "enemy" ? fall ** 2 : 0;
+  // The slime has nothing to tip over, so it melts into a puddle and stays there.
+  const melt = who === "hero" ? eased(fall) : 0;
   return {
     shift: REACH[who] * leap + away * push * 0.06,
     lift: who === "hero" ? Math.sin(leap * Math.PI) * 0.22 : 0,
-    stretch: 1 - push * 0.09 + swell * 0.06,
+    stretch: (1 - push * 0.09 + swell * 0.06) * (1 - melt * 0.62),
     flash,
+    tilt: tip * 38,
+    opacity: 1 - eased(Math.max(0, tip * 2 - 1)),
   };
 }
 
@@ -131,6 +164,45 @@ export function linesFor(happening: Happening): Line[] {
   ];
 }
 
+/**
+ * Adds the next beats. Whatever hasn't landed yet lands now. Without it, an enemy
+ * that is about to stand up again would look beaten.
+ */
+export function withBeats(
+  before: readonly Beat[],
+  beats: readonly Beat[],
+  now: number,
+): Beat[] {
+  return [
+    ...before
+      .filter(({ at }) => at > now - FLINCH)
+      .map((beat) => ({ ...beat, at: Math.min(beat.at, now) })),
+    ...beats,
+  ];
+}
+
+/** Adds the numbers of the next beats, each beside the ones that can still be seen. */
+export function withNumbers(
+  before: readonly Popup[],
+  beats: readonly Beat[],
+  now: number,
+): Popup[] {
+  // Nothing waits for what is still playing, so its missing numbers appear at once.
+  const popups = before
+    .filter(({ at }) => at > now - NUMBER)
+    .map((popup) => ({ ...popup, at: Math.min(popup.at, now) }));
+  for (const { happening, at } of beats) {
+    const { who } = happening;
+    const taken = new Set(
+      popups.filter((other) => other.who === who).map(({ slot }) => slot),
+    );
+    let slot = 0;
+    while (taken.has(slot)) slot++;
+    popups.push({ who, lines: linesFor(happening), at, slot });
+  }
+  return popups;
+}
+
 /** Plays what happens in a fight. Every time is in seconds, on the page's clock. */
 export class FightShow {
   #beats: readonly Beat[] = [];
@@ -142,29 +214,19 @@ export class FightShow {
     this.#popups = [];
   }
 
-  /** Never waits for what is still playing. Its missing numbers appear at once. */
   play(happenings: readonly Happening[], now: number): void {
     const next = beatsOf(happenings).map(({ happening, at }) => ({
       happening,
       at: now + at,
     }));
-    this.#beats = [
-      ...this.#beats.filter(({ at }) => at <= now && at > now - FLINCH),
-      ...next,
-    ];
-    const popups = this.#popups
-      .filter(({ at }) => at > now - NUMBER)
-      .map((popup) => ({ ...popup, at: Math.min(popup.at, now) }));
-    for (const { happening, at } of next) {
-      const { who } = happening;
-      const slot = popups.filter((other) => other.who === who).length;
-      popups.push({ who, lines: linesFor(happening), at, slot });
-    }
-    this.#popups = popups;
+    this.#beats = withBeats(this.#beats, next, now);
+    this.#popups = withNumbers(this.#popups, next, now);
   }
 
   motion(who: Fighter, now: number): Motion {
-    return this.#stillness.matches ? AT_REST : motionAt(this.#beats, who, now);
+    if (!this.#stillness.matches) return motionAt(this.#beats, who, now);
+    // Whoever is beaten only grows paler.
+    return { ...AT_REST, opacity: 1 - fallAt(this.#beats, who, now) * 0.7 };
   }
 
   drawNumbers(

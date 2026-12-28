@@ -6,7 +6,7 @@ import "./cores.css";
 import "./fight.css";
 import { actPlan, LAST_ACT } from "./acts";
 import { actView } from "./actView";
-import { createFightScene } from "./art/fightScene";
+import { createFightScene, type FightPicture } from "./art/fightScene";
 import { levelUpMoment } from "./art/levelUpMoment";
 import type { PlaceName } from "./art/places";
 import type { Cast } from "./art/scenery";
@@ -28,7 +28,7 @@ import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
 import { fuseAllWays } from "./fusion";
 import { fusionInvite, fusionPanels } from "./fusionView";
 import { paintedGearRow } from "./gearView";
-import { beatsOf, type Happening } from "./happenings";
+import { beatsOf, type Happening, lastBlowSeconds } from "./happenings";
 import { keepView } from "./keepView";
 import { knownSkillsButton } from "./knownSkillsView";
 import { landingView } from "./landingView";
@@ -409,6 +409,46 @@ function isRunWon(run: Run): boolean {
   return currentStop(run)?.place === "boss" && run.act === LAST_ACT;
 }
 
+/** Lets the loser fall before the game goes on. A key or a click skips the rest. */
+function showLastBlow(
+  fight: Fight,
+  picture: FightPicture | undefined,
+  experience: HTMLElement,
+  onDone: () => void,
+): void {
+  // Loading the page now must not bring back a hero who has fallen. A won fight is
+  // still saved as it was before the last action, so that nothing is lost.
+  if (fight.outcome === "lost") forgetRun();
+  showLog(fight.log);
+  if (picture) scene.update(picture, fight.happenings);
+  const nothing = () => {};
+  const view = fightView(fight, scene.element, experience, {
+    onUse: nothing,
+    onEndTurn: nothing,
+  });
+  show(view);
+  log.scrollTop = log.scrollHeight;
+  const beats = beatsOf(fight.happenings);
+  playHealth(view, beats);
+
+  const finish = () => {
+    clearTimeout(timer);
+    document.removeEventListener("keydown", skip, { capture: true });
+    onDone();
+  };
+  const skip = (event: KeyboardEvent) => {
+    const isEnter = event.key === "Enter" || event.key === " ";
+    if (!isEnter && skillOfKey(event) === undefined) return;
+    // The key must not also press a button of the next screen.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) finish();
+  };
+  const timer = setTimeout(finish, lastBlowSeconds(beats) * 1000);
+  document.addEventListener("keydown", skip, { capture: true });
+  view.addEventListener("click", finish);
+}
+
 function showFight(
   run: Run,
   fight: Fight,
@@ -438,19 +478,22 @@ function showFight(
   save(run, { at: "stop", actions });
   wakeAi();
   const stop = currentStop(run);
-  if (stop && "enemy" in stop) {
-    scene.update(
-      {
-        place: fightPlaceOf(run),
-        enemy: stop.enemy,
-        hero: slimeLook(run.hero.level, run.usage),
-      },
-      happenings,
-    );
-  }
+  const picture: FightPicture | undefined =
+    stop && "enemy" in stop
+      ? {
+          place: fightPlaceOf(run),
+          enemy: stop.enemy,
+          hero: slimeLook(run.hero.level, run.usage),
+        }
+      : undefined;
+  if (picture) scene.update(picture, happenings);
   const offered = stop ? EXPERIENCE[stop.place] : 0;
-  const act = (next: Fight, action: Action) =>
-    showFight(run, next, [...actions, action], next.happenings);
+  const act = (next: Fight, action: Action) => {
+    const goOn = () =>
+      showFight(run, next, [...actions, action], next.happenings);
+    if (next.outcome === "fighting") goOn();
+    else showLastBlow(next, picture, experienceBar(run, { offered }), goOn);
+  };
   const view = fightView(
     fight,
     scene.element,

@@ -38,6 +38,10 @@ const LONG_GAP = 0.42;
 /** However much happens, the last thing lands by now. */
 export const LONGEST = 1.5;
 const DRAIN_SECONDS = 0.22;
+/** How long a beaten fighter takes to fall. */
+export const FALL_SECONDS = 0.9;
+/** For a last look at who fell. */
+const REST_SECONDS = 0.25;
 
 /** Spreads out what happened in one moment, so that it can be followed. */
 export function beatsOf(happenings: readonly Happening[]): Beat[] {
@@ -49,6 +53,11 @@ export function beatsOf(happenings: readonly Happening[]): Beat[] {
   });
   const hurry = Math.min(1, LONGEST / at);
   return beats.map((beat) => ({ ...beat, at: beat.at * hurry }));
+}
+
+/** How long the last action of a fight plays, until the loser lies on the ground. */
+export function lastBlowSeconds(beats: readonly Beat[]): number {
+  return (beats.at(-1)?.at ?? 0) + FALL_SECONDS + REST_SECONDS;
 }
 
 /** The health to show at a time, or nothing if this fighter's health is left alone. */
