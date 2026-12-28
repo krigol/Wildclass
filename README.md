@@ -17,6 +17,8 @@ Every pull request runs the checks. Merging to `main` publishes the game to GitH
 5. `src/skill.ts` checks the answer, and `src/balance.ts` sets all the numbers. The AI never sets them.
 6. `src/skillMaker.ts` asks again when the answer is bad.
 
+Using a skill again adds half to what it does for the rest of the fight, for up to three uses. `src/balance.ts` sets this. `src/activeSkills.ts` lists what the used skills still do, with the exact numbers of that moment, for the hero's side of the fight screen.
+
 The game can't be played without a model. `src/landingView.ts` comes before the start screen, welcomes new players and leads them through the setup. If the model stops during a run, or gives several bad answers in a row, `src/askModel.ts` lets the run wait until the player tries again. Tests and simulations use `src/fakeModel.ts`.
 
 ### Wishes

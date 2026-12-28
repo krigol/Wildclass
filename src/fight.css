@@ -252,6 +252,45 @@ main:has(.fighting) #log {
   z-index: 1;
 }
 
+/* What the skills still do. The card of any of them opens below, at the left. */
+.fighting .statuses:empty {
+  display: none;
+}
+.fighting .active-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.7em;
+}
+.fighting .active-name {
+  padding: 0;
+  background: none;
+  color: #8f1f1c;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+.fighting .active-name:focus-visible {
+  outline: 0.15rem solid #8f1f1c;
+}
+.fighting .active-slot > .skill {
+  position: absolute;
+  top: calc(100% + 0.4em);
+  left: 0;
+  z-index: 3;
+  width: 24em;
+  max-width: 100%;
+  box-sizing: border-box;
+  visibility: hidden;
+  /* The parchment has a shadow of its own shape. */
+  box-shadow: none;
+  pointer-events: none;
+}
+.fighting .active-slot:is(:hover, :focus-within) > .skill {
+  visibility: visible;
+}
+
 @media (max-width: 63.9rem) {
   /* The card of any skill starts at the left, so that it stays in the window. */
   .fighting .slots {

@@ -1,4 +1,5 @@
 import { urlOf } from "./art/images";
+import { MAX_STACKS, stacksUp } from "./balance";
 import { BASE_SKILLS } from "./baseSkills";
 import { CONCEPTS } from "./concepts";
 import {
@@ -57,6 +58,15 @@ function cardWith(
       "ul",
       "",
       ...lines.map((line) => create("li", "", ...[line].flat())),
+      ...(stacksUp(skill)
+        ? [
+            create(
+              "li",
+              "",
+              `Stacks up to ${MAX_STACKS} times: using it again adds half to what lasts the whole fight`,
+            ),
+          ]
+        : []),
     ),
     create("p", "flavour", skill.flavour),
     ...(skill.wish
