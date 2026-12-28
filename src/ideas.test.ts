@@ -63,6 +63,17 @@ describe("pickIdea", () => {
     }
   });
 
+  it("never takes a repeatable idea from a type out of focus", () => {
+    const mix: TypeMix = ["frost", "fire"];
+    for (let roll = 0; roll < 1; roll += 0.05) {
+      const idea = pickIdea(
+        { mix, known: [], focus: ["frost"], repeatable: true },
+        () => roll,
+      );
+      expect(idea?.id).toBe("quick-attack");
+    }
+  });
+
   it("prefers the types in focus", () => {
     const mix: TypeMix = ["fire", "storm"];
     const idea = pickIdea({ mix, known: [], focus: ["storm"] }, first);

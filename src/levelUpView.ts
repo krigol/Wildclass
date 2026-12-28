@@ -108,7 +108,7 @@ export function replaceView(
   const cards = known.map((old, index) => {
     const allowed = canReplace(index);
     const forget = button(
-      allowed ? "Forget" : "Only basic attack",
+      allowed ? "Forget" : "Only attack always ready",
       () => onReplace(index),
       allowed,
     );

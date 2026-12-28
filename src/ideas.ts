@@ -353,6 +353,10 @@ export function pickIdea(
   const focused = fresh.filter(({ types }) =>
     types.some((type) => focus.includes(type)),
   );
+  // An idea from another type would hide the one in focus.
+  if (repeatable && focus.length > 0 && focused.length === 0) {
+    return QUICK_ATTACK;
+  }
   // A known idea may come back, but two choices never share one if they can differ.
   const pool = [focused, fresh, others, fitting].find(
     (ideas) => ideas.length > 0,
