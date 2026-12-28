@@ -534,10 +534,16 @@ describe("a cost or a cooldown that the wish asks for", () => {
   const growing = { boost: "more_each_time_it_is_used" };
 
   it("drops growth that only the model wanted, and says so", () => {
-    for (const cooldown of [0, 1]) {
+    for (const [wish, cooldown] of [
+      ["a no cooldown hit", 0],
+      ["a hit I can use every turn", 1],
+      ["a no cooldown double punch", 0],
+      ["a hit I can use over and over", 0],
+      ["a no cooldown strike with dragon scales", 0],
+    ] as const) {
       const hit = [effect("hurt_enemy", growing)];
-      const { skill, note } = askWith("a no cooldown hit", hit, cooldown);
-      expect(skill.cooldown).toBe(cooldown);
+      const { skill, note } = askWith(wish, hit, cooldown);
+      expect(skill.cooldown, wish).toBe(cooldown);
       expect(skill.effects[0]?.boost).toBeUndefined();
       expect(note).toBe(
         "It doesn't grow with each use, because that needs a longer cooldown.",
@@ -556,6 +562,11 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "a no cooldown punch that gains power with every use",
       "a no cooldown punch that doubles every time I use it",
       "a no cooldown punch that hits harder and harder",
+      "a no cooldown punch that hits harder with every hit",
+      "a no cooldown punch that is stronger with each punch",
+      "a no cooldown punch, each one stronger than the last",
+      "no cooldown punch, stronger after every strike",
+      "a no cooldown punch that deals +5 every time it is played",
     ]) {
       const { skill, note } = askWith(wish, [effect("hurt_enemy", growing)], 0);
       expect(skill.cooldown, wish).toBe(2);
@@ -567,10 +578,32 @@ describe("a cost or a cooldown that the wish asks for", () => {
   });
 
   it("keeps growth if the skill needs a cooldown anyway", () => {
-    const effects = [effect("freeze_enemy"), effect("hurt_enemy", growing)];
-    const { skill, note } = askWith("a no cooldown ice hit", effects, 0);
-    expect(skill.cooldown).toBe(2);
-    expect(note).not.toContain("grow");
+    const late = effect("hurt_enemy", { ...growing, when: "when_ice_breaks" });
+    for (const effects of [
+      [effect("freeze_enemy"), effect("hurt_enemy", growing)],
+      [late], // The game adds the ice.
+    ]) {
+      const { skill, note } = askWith("a no cooldown ice hit", effects, 0);
+      expect(skill.cooldown).toBe(2);
+      expect(skill.effects.some(({ boost }) => boost === "ramp")).toBe(true);
+      expect(note).not.toContain("grow");
+    }
+  });
+
+  it("keeps energy that a shield should give", () => {
+    const effects = [effect("shield_hero"), effect("give_energy")];
+    for (const [wish, cooldown] of [
+      ["a no cooldown shield that gives me energy", 0],
+      ["a no cooldown shield that gives me 1 energy", 0],
+      ["a shield I can use every turn that gives me energy", 1],
+    ] as const) {
+      const { skill, note } = askWith(wish, effects, cooldown);
+      expect(skill.effects, wish).toMatchObject([
+        { type: "shield" },
+        { type: "energy" },
+      ]);
+      expect(note).toContain("cooldown you asked for");
+    }
   });
 
   it("gives a plain shield at once if it can be used all the time", () => {
@@ -594,6 +627,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ["a shield with no cooldown", 0],
         ["A no-cooldown shield spell!", 0],
         ["a shield I can always use", 0],
+        ["a 1 energy shield with no cooldown", 0],
+        ["a low cost shield with no cooldown", 0],
         ["a no cooldown shield that blocks one hit", 0],
         ["a no cooldown shield against attacks", 0],
         ["a shield I can use every turn", 1],
@@ -619,6 +654,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["no cooldown shield for the whole fight", lasting, forever, 0],
       ["a no cooldown shield every turn", lasting, forever, 0],
       ["a no cooldown passive shield", lasting, forever, 0],
+      ["no cooldown, always shielding me", lasting, forever, 0],
       ["a no cooldown shield that never fades", lasting, forever, 0],
       [
         "no cooldown, a shield whenever I attack",

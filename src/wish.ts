@@ -1092,7 +1092,7 @@ export function withoutGrowth<Plan extends EffectPlan>(
 
 /** The words with which a wish asks for growth, such as "gets stronger with each use". */
 const GROWTH_WORDS =
-  /\b(?:grow(?:s|ing|th)?|ramp(?:s|ing)?|stack(?:s|ing)?|scal(?:es?|ing)|increas\w*|doubl(?:es?|ing)|escalat\w*|snowball\w*|build(?:s|ing)? up|the more|more and more|(\w+er) and \1|gain(?:s|ing)? (?:\w+ )?(?:power|strength|damage)|(?:gets?|getting|becom(?:es?|ing)) (?:\w+ ){0,2}(?:\w+er|more)|(?:each|every|per) (?:use|cast)|(?:each|every) time (?:i|it|you)(?: is|'s)? (?:use|cast|play)d?|(?:more|\w+er) (?:each|every) time)\b/i;
+  /\b(?:grow(?:s|ing|th)?|ramp(?:s|ing)?|stack(?:s|ing)?|scal(?:ing|es? (?:up|with))|increas\w*|doubl(?:es|ing)|escalat\w*|snowball\w*|build(?:s|ing)? up|(?:strong|hard|bigg|bett|thick|tough|larg|high|heavi|sharp|hott|deadli|fierc|mighti|great|powerfull)er|the more|more and more|more\b.*\b(?:each|every)|(?:each|every)\b.*\bmore|more powerful|gain(?:s|ing)? (?:\w+ )?(?:power|strength)|(?:each|every|per) (?:use|cast)|(?:each|every) time (?:i|it|you)(?: is|'s)? (?:used?|cast|play(?:ed)?))\b/i;
 
 const wordSet = (words: string) => new Set(words.split(/\s+/));
 /** All that a wish for a plain shield says. Any other word may give it a condition. */
@@ -1101,25 +1101,31 @@ const PLAIN_SHIELD_WORDS = wordSet(`
   a an the my me i want need would like please just some it that which with and but is has
   can could be give gives gain get gets skill spell simple plain basic normal
   small big large huge strong good great solid tiny holy magic magical iron steel
-  no zero without low short cooldown cooldowns cost cheap energy
+  no zero without low short cooldown cooldowns cheap
   use used using usable reuse cast play raise spam ready available repeatedly
-  always again often as many times all time
+  again over often as many times
 `);
 /** These are about the cooldown if it is one turn, and otherwise about the shield. */
 const EACH_TURN_WORDS = wordSet(
   "once per each every one 1 single turn turns round rounds of",
 );
-/** What every shield does, so it is no condition. */
-const BLOCKS_HITS =
-  /\b(?:against|blocks?|stops?|absorbs?) (?:\w+ )?(?:hits?|attacks?|blows?|damage)\b/gi;
+/** What says nothing about the shield, although the words alone could. */
+const NO_CONDITIONS = [
+  // Every shield does this.
+  /\b(?:against|blocks?|stops?|absorbs?) (?:\w+ )?(?:hits?|attacks?|blows?|damage)\b/g,
+  // What it costs, but not "gives me 1 energy".
+  /\b(?:\w+ )?energy costs?\b|\b(?:no|low|small|high|big) costs?\b|\b(?:costs?|for) (?:only |just )?\w+ energy\b|\b\w+[- ]energy (?=shield)/g,
+  // How often it can be used, but not "always shields me".
+  /\balways (?=(?:use|usable|cast|play|raise|ready|available)\b)|\b(?:use|usable|cast|play|raise|spam|ready|available) (?:it )?(?:always|all the time)\b/g,
+];
 
 /** Whether the wish says nothing about its shield, except how often it can be used. */
 function isPlainShield(wish: string, cooldown: number): boolean {
-  const words =
-    wish
-      .toLowerCase()
-      .replace(BLOCKS_HITS, "")
-      .match(/[\p{L}\p{N}]+/gu) ?? [];
+  const rest = NO_CONDITIONS.reduce(
+    (left, words) => left.replace(words, ""),
+    wish.toLowerCase(),
+  );
+  const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.every(
     (word) =>
       PLAIN_SHIELD_WORDS.has(word) ||
@@ -1137,6 +1143,7 @@ function fitForOftenUse(
   effects: readonly WeightedEffect[],
   wish: string,
   { cooldown }: Terms,
+  skills: readonly Skill[],
 ): { readonly effects: WeightedEffect[]; readonly lostGrowth: boolean } {
   const same = { effects: [...effects], lostGrowth: false };
   if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) return same;
@@ -1150,10 +1157,12 @@ function fitForOftenUse(
     return { effects: withoutTwins(plain), lostGrowth: false };
   }
   const steady = withoutGrowth(effects);
-  // Losing the growth doesn't help if something else needs the cooldown as well.
+  // Losing the growth doesn't help if anything else needs the cooldown as well, such as
+  // the ice that the wish relies on.
+  const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
   return !effects.some(({ boost }) => boost === "ramp") ||
     GROWTH_WORDS.test(wish) ||
-    steady.some(needsCooldown)
+    complete.some(needsCooldown)
     ? same
     : { effects: steady, lostGrowth: true };
 }
@@ -1202,7 +1211,7 @@ export function buildDesign(
   const fit =
     wish === undefined
       ? { effects: chosen, lostGrowth: false }
-      : fitForOftenUse(chosen, wish, asked);
+      : fitForOftenUse(chosen, wish, asked, skills);
   const read = withoutDeadBoosts(fit.effects, skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),
