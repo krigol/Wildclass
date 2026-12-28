@@ -64,5 +64,5 @@ it("names both skills of a fusion, because they are gone afterwards", () => {
   const both = `${fire.name} + ${frost.name}`;
   const line = levelUpLine(8, { choices: [], taken: skill, fusions });
   expect(line).toContain(`Level 8: fused ${both} into Steam.`);
-  expect(line).toContain(`Tried ${both}, got Slush (Fire, 1 energy)`);
+  expect(line).toContain(`${both} could become Slush (Fire, 1 energy)`);
 });

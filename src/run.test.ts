@@ -267,10 +267,9 @@ describe("levelling up", () => {
     expect(fusionProblem(full, [0, 1])).toBe("Only basic attack");
     expect(() => fuse(full, [1, 0], fused)).toThrow(RangeError);
     expect(() => fuse(full, [1, 1], fused)).toThrow(RangeError);
-    expect(fusionRequest(full, [2, 4], "a wish")).toEqual({
+    expect(fusionRequest(full, [2, 4])).toEqual({
       parts: [slow[1], slow[3]],
       others: [strike, slow[0], slow[2], slow[4]],
-      wish: "a wish",
     });
   });
 });

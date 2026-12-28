@@ -1,5 +1,12 @@
 import { askUntilGood, type FailedAnswer, type Proposal } from "./askModel";
 import {
+  budgetFor,
+  cooldownFor,
+  growsWithTraining,
+  maxOf,
+  powerOf,
+} from "./balance";
+import {
   type Boost,
   DRAWBACKS,
   type Effect,
@@ -25,6 +32,7 @@ import {
   EXTRA_WORDS,
   effectSchemas,
   type FailedWish,
+  MAX_TYPES,
   meanings,
   readEffects,
   SKILL_BOOST_WORDS,
@@ -37,16 +45,17 @@ import {
 } from "./wish";
 
 /**
- * Two skills become one. The new skill keeps something from both, and has a link that
- * neither had: a part of one skill sets off, or makes stronger, a part of the other.
- * The model picks the link, and code makes sure that it is one.
+ * Two skills become one, in three ways. Code adds them up into one stronger skill. The
+ * model makes two others, which keep something from both and have a link that neither
+ * had: a part of one skill sets off, or makes stronger, a part of the other. The model
+ * picks the link, and code makes sure that it is one.
  */
 export interface FusionRequest {
   readonly parts: readonly [Skill, Skill];
   /** What the hero knows beside the two. */
   readonly others: readonly Skill[];
-  /** What the player wants from it, in their own words. */
-  readonly wish?: string;
+  /** What the model made of them already, so that the next one isn't the same. */
+  readonly differentFrom?: Skill;
 }
 
 /** The only way a fusion reaches an AI model. */
@@ -57,6 +66,94 @@ export interface FusionModel {
 /** How much stronger a fused skill is than others with its cost, by its rank. */
 export const FUSION_POWER = { 1: 1.5, 2: 2 } as const;
 type Rank = keyof typeof FUSION_POWER;
+/** Two big skills in one can be worth even more for their energy, but not endlessly. */
+const MOST_POWER = 2.5;
+/** The numbers of two skills in one are at least this much higher than before. */
+const COMBINED_BOOST = 1.2;
+
+function rankOf(parts: FusionRequest["parts"]): Rank {
+  return parts.some(({ fused }) => fused) ? 2 : 1;
+}
+
+/** What every fused skill has, however it was made. */
+function marksOf(
+  parts: FusionRequest["parts"],
+): Pick<Skill, "fused" | "trained"> {
+  return {
+    // Practice isn't lost, or nobody would fuse a skill they trained.
+    ...(parts.some(({ trained }) => trained) ? { trained: true } : {}),
+    fused: rankOf(parts),
+  };
+}
+
+/** All effects of both. What both do at the same time becomes one effect. */
+function addedUp([one, other]: FusionRequest["parts"]): Effect[] {
+  const effects = new Map<string, Effect>();
+  for (const { amount, ...plan } of [...one.effects, ...other.effects]) {
+    const key = [plan.type, plan.when, plan.boost, plan.lasts].join();
+    const sum = amount + (effects.get(key)?.amount ?? 0);
+    effects.set(key, { ...plan, amount: Math.min(sum, maxOf(plan)) });
+  }
+  return [...effects.values()];
+}
+
+/** The start of one name and the end of the other, such as "Thorn Smite". */
+function combinedName([one, other]: FusionRequest["parts"]): string {
+  const words = ({ name }: Skill) => name.replace(/^The /, "").split(" ");
+  const name = `${words(one)[0]} ${words(other).at(-1)}`;
+  return [one.name, other.name].includes(name) ? `Greater ${name}` : name;
+}
+
+/** Both skills at once, with higher numbers. It needs no model, so it always works. */
+export function combineSkills(parts: FusionRequest["parts"]): Skill {
+  const [one, other] = parts;
+  const drawback = (["once", "health"] as const).find((price) =>
+    parts.some((part) => part.drawback === price),
+  );
+  const effects = addedUp(parts);
+  const growing = effects.filter(growsWithTraining);
+  const energy = Math.min(MAX_COST, one.cost + other.cost);
+  // Without a number to raise, it gets cheaper instead.
+  const cost = growing.length > 0 ? energy : Math.max(1, energy - 1);
+  const target = FUSION_POWER[rankOf(parts)] * budgetFor(cost, drawback);
+  const fixed = powerOf(effects) - powerOf(growing);
+  const boost = Math.max(
+    COMBINED_BOOST,
+    (target - fixed) / Math.max(1, powerOf(growing)),
+  );
+  const types = [0, 1, 2].flatMap((place) =>
+    parts.flatMap((part) => part.types[place] ?? []),
+  );
+  const isSummon = effects.some(({ type }) => type === "summon");
+  return {
+    name: combinedName(parts),
+    flavour: `${one.name} and ${other.name}, in one breath.`,
+    types: [...new Set(types)].slice(0, MAX_TYPES),
+    shape: isSummon ? "summon" : one.shape,
+    cost,
+    cooldown: Math.max(cooldownFor(cost), one.cooldown, other.cooldown),
+    ...(drawback ? { drawback } : {}),
+    effects: effects.map((effect) =>
+      growsWithTraining(effect)
+        ? {
+            ...effect,
+            amount: Math.min(
+              maxOf(effect),
+              Math.max(effect.amount + 1, Math.round(effect.amount * boost)),
+            ),
+          }
+        : effect,
+    ),
+    ...marksOf(parts),
+  };
+}
+
+/** The model's versions should never be weaker than simply adding the skills up. */
+function powerFor(parts: FusionRequest["parts"]): number {
+  const { effects, cost, drawback } = combineSkills(parts);
+  const rate = powerOf(effects) / budgetFor(cost, drawback);
+  return Math.min(MOST_POWER, Math.max(FUSION_POWER[rankOf(parts)], rate));
+}
 
 interface Gifts {
   readonly when: readonly Trigger[];
@@ -141,7 +238,7 @@ export function isLink(
   return joins(one, other) || joins(other, one);
 }
 
-/** Without a wish, everything comes from the two skills, and nothing strays in. */
+/** Everything comes from the two skills, and nothing strays in. */
 function ingredients(parts: FusionRequest["parts"]): Allows {
   const effects = parts.flatMap((part) => part.effects);
   const gifts = parts.map(giftsOf);
@@ -164,20 +261,35 @@ function ingredients(parts: FusionRequest["parts"]): Allows {
     types.has(type) && times.has(when) && boosts.has(boost);
 }
 
-function allowedIn({ parts, wish }: Omit<FusionRequest, "others">): Allows {
-  return wish ? () => true : ingredients(parts);
+/** The links of the version that is there already. */
+function oldLinks({
+  parts,
+  differentFrom,
+}: Pick<FusionRequest, "parts" | "differentFrom">): readonly Effect[] {
+  return differentFrom?.effects.filter((effect) => isLink(effect, parts)) ?? [];
 }
 
-function linkSchemas(request: Omit<FusionRequest, "others">) {
-  const allows = allowedIn(request);
-  return effectSchemas(
-    (effect) => allows(effect) && isLink(effect, request.parts),
-  );
+/** The links that the model can pick. The second time, they do something else. */
+function linksFor(request: Pick<FusionRequest, "parts" | "differentFrom">) {
+  const { parts } = request;
+  const allows = ingredients(parts);
+  const old = oldLinks(request);
+  const linksWithout = (isOld: (link: EffectPlan, old: Effect) => boolean) =>
+    effectSchemas(
+      (link) =>
+        allows(link) &&
+        isLink(link, parts) &&
+        !old.some((effect) => isOld(link, effect)),
+    );
+  const others = linksWithout((link, { type }) => link.type === type);
+  if (others.length > 0) return others;
+  // The same effect at another time is still another skill.
+  return linksWithout((link, { when }) => link.when === when);
 }
 
 /** A few skills have nothing that could set off or strengthen the other. */
-export function canJoin(one: Skill, other: Skill): boolean {
-  return linkSchemas({ parts: [one, other] }).length > 0;
+export function canJoin(request: Parameters<typeof linksFor>[0]): boolean {
+  return linksFor(request).length > 0;
 }
 
 function typesOf(parts: FusionRequest["parts"]): SpellClass[] {
@@ -185,17 +297,17 @@ function typesOf(parts: FusionRequest["parts"]): SpellClass[] {
 }
 
 /** The extra effect that fills up the power should suit the two skills as well. */
-function extrasFor({ parts, wish }: FusionRequest): string[] {
+function extrasFor({ parts }: FusionRequest): string[] {
   const kin = new Set(parts.flatMap((part) => [...kinOf(part)]));
   const all = Object.entries(EXTRA_WORDS);
-  const fitting = all.filter(([, [type]]) => wish || kin.has(type));
+  const fitting = all.filter(([, [type]]) => kin.has(type));
   return (fitting.length > 0 ? fitting : all).map(([word]) => word);
 }
 
 /** A price that neither skill has would be a surprise. */
-function drawbacksFor({ parts, wish }: FusionRequest) {
-  const allowed = DRAWBACKS.filter(
-    (price) => wish || parts.some(({ drawback }) => drawback === price),
+function drawbacksFor({ parts }: FusionRequest) {
+  const allowed = DRAWBACKS.filter((price) =>
+    parts.some(({ drawback }) => drawback === price),
   );
   return ["none", ...allowed] as const;
 }
@@ -209,17 +321,17 @@ export function fusionSchema(request: FusionRequest) {
     types: {
       type: "array",
       minItems: 1,
-      maxItems: WISH_SCHEMA.properties.types.maxItems,
+      maxItems: MAX_TYPES,
       items: { enum: typesOf(parts) },
     },
     cost,
     drawback: { enum: drawbacksFor(request) },
-    link: { anyOf: linkSchemas(request) },
+    link: { anyOf: linksFor(request) },
     others: {
       type: "array",
       minItems: 0,
       maxItems: MAX_EFFECTS - 1,
-      items: { anyOf: effectSchemas(allowedIn(request)) },
+      items: { anyOf: effectSchemas(ingredients(parts)) },
     },
     extra: { enum: extrasFor(request) },
     shape,
@@ -330,7 +442,7 @@ const EXAMPLES = [
 ];
 
 /** The rules come first and never change, so Ollama can reuse its work on them. */
-export function fusionPrompt({ parts, wish }: FusionRequest): string {
+export function fusionPrompt({ parts, differentFrom }: FusionRequest): string {
   return [
     "You fuse two skills of a hero into one new skill for a turn-based RPG on a dark fantasy frontier. A fusion is never both skills one after the other. It is a new trick: something from one skill sets off, or makes stronger, something from the other skill.",
     "",
@@ -360,7 +472,12 @@ export function fusionPrompt({ parts, wish }: FusionRequest): string {
     ...EXAMPLES,
     "Fuse:",
     ...parts.map(describePart),
-    ...(wish ? [`The player wishes: ${JSON.stringify(wish)}`] : []),
+    ...(differentFrom
+      ? [
+          "The player has this fusion of the two already. Make a clearly different one:",
+          describePart(differentFrom),
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -380,16 +497,19 @@ function isKept(part: Skill, effects: readonly Effect[]): boolean {
 
 /** Turns the model's idea into a balanced skill, or throws if it only adds two up. */
 export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
-  const { parts, others, wish } = request;
+  const { parts, others, differentFrom } = request;
   if (!isRecord(proposal) || !Array.isArray(proposal.others)) {
     throw new InvalidSkillError("The proposal is not a fusion");
   }
   const { link, others: more, ...rest } = proposal;
   const [read] = readEffects([link]);
-  if (!read || !isLink(read, parts)) {
+  const isOld = oldLinks(request).some(
+    ({ type, when }) => type === read?.type && when === read.when,
+  );
+  if (!read || !isLink(read, parts) || isOld) {
     throw new InvalidSkillError("Nothing joins the two skills");
   }
-  const allows = allowedIn(request);
+  const allows = ingredients(parts);
   const rests = more.length > 0 ? readEffects(more) : [];
   // A shield for the whole fight comes back every turn, but it is still that shield.
   const isOwn = ({ type, when, boost, lasts }: EffectPlan) =>
@@ -401,8 +521,6 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
   if (![read, ...rests].every(isOwn)) {
     throw new InvalidSkillError("Something comes from neither skill");
   }
-  const most = Math.max(...parts.map(({ fused = 0 }) => fused));
-  const rank: Rank = most > 0 ? 2 : 1;
   const { skill } = buildDesign(
     {
       ...rest,
@@ -412,7 +530,7 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
     },
     {
       skills: others,
-      power: FUSION_POWER[rank],
+      power: powerFor(parts),
       plainFlavour: "Two old tricks become a new one.",
     },
   );
@@ -422,17 +540,11 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
   if (!parts.every((part) => isKept(part, skill.effects))) {
     throw new InvalidSkillError("One of the skills got lost");
   }
-  const isTaken = parts.some(
+  const isTaken = [...parts, ...(differentFrom ? [differentFrom] : [])].some(
     ({ name }) => name.toLowerCase() === skill.name.toLowerCase(),
   );
   if (isTaken) throw new InvalidSkillError("It has the name of an old skill");
-  return {
-    ...skill,
-    ...(wish ? { wish } : {}),
-    // Practice isn't lost, or nobody would fuse a skill they trained.
-    ...(parts.some(({ trained }) => trained) ? { trained: true } : {}),
-    fused: rank,
-  };
+  return { ...skill, ...marksOf(parts) };
 }
 
 export interface Fused {
@@ -465,4 +577,39 @@ export async function fuseSkills(
       timing: { ms: performance.now() - start },
     };
   }
+}
+
+/** How many of the options for two skills the model makes. */
+const MODEL_VERSIONS = 2;
+/** All options for two skills: both added up, and what the model makes of them. */
+export const FUSION_OPTIONS = 1 + MODEL_VERSIONS;
+
+interface FusionWork {
+  /** The options that are there already, if this goes on after a problem. */
+  readonly made: readonly Skill[];
+  readonly onMade: (skill: Skill, timing?: SkillTiming) => void;
+  readonly onFailure: (failure: FailedAnswer<"fusion">) => void;
+  /** The player can take the first option while the model still thinks. */
+  readonly isWanted: () => boolean;
+}
+
+/** Makes the missing options one by one. Returns a problem if some are still missing. */
+export async function fuseAllWays(
+  request: Omit<FusionRequest, "differentFrom">,
+  model: FusionModel,
+  { made, onMade, onFailure, isWanted }: FusionWork,
+): Promise<string | undefined> {
+  if (made.every(({ byAi }) => byAi)) onMade(combineSkills(request.parts));
+  let last = made.findLast(({ byAi }) => byAi);
+  let missing = MODEL_VERSIONS - made.filter(({ byAi }) => byAi).length;
+  for (; missing > 0 && isWanted(); missing--) {
+    const asked = { ...request, ...(last ? { differentFrom: last } : {}) };
+    // Some skills go together in only one way, or in none.
+    if (!canJoin(asked)) return undefined;
+    const result = await fuseSkills(asked, model, onFailure);
+    if ("problem" in result) return result.problem;
+    last = result.skill;
+    if (isWanted()) onMade(result.skill, result.timing);
+  }
+  return undefined;
 }

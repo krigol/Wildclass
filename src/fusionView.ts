@@ -1,14 +1,10 @@
 import { asSign, onParchment } from "./art/painted";
 import { button, create } from "./dom";
-import type { Fused } from "./fusion";
+import { FUSION_OPTIONS } from "./fusion";
 import { paintedCard, paintedTitle, signs } from "./paintedView";
 import type { Fusion, Pair } from "./run";
 import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
-import { type FailedWish, MAX_WISH_LENGTH } from "./wish";
-
-/** Fusions for each level-up, as many as wishes. */
-export const MAX_FUSIONS = 3;
 
 /** Which sheets of parchment they are. */
 const PAPERS = { invite: 51_000, form: 52_000, known: 53_000, made: 58_000 };
@@ -25,7 +21,7 @@ export function fusionInvite(onOpen: () => void): HTMLElement {
       create(
         "p",
         "",
-        "They become one stronger skill with a new trick, and a skill place is free again.",
+        "Choose one of three stronger skills that they could become. A skill place is free again.",
       ),
       open,
     ),
@@ -36,42 +32,41 @@ export function fusionInvite(onOpen: () => void): HTMLElement {
 interface FusionActions {
   /** Why these two can't be fused, or nothing if they can. */
   readonly problemWith: (pair: Pair) => string | undefined;
-  readonly onFuse: (pair: Pair, wish: string) => Promise<Fused | FailedWish>;
+  /** Makes the options that are missing, and returns a problem if some still are. */
+  readonly onFuse: (
+    pair: Pair,
+    made: readonly Skill[],
+    onMade: (skill: Skill) => void,
+  ) => Promise<string | undefined>;
   readonly onChoose: (fusion: Fusion) => void;
   readonly onBack: () => void;
   /** Made before the game was closed. */
   readonly made: readonly Fusion[];
 }
 
+function isSamePair(one: Pair, other: Pair): boolean {
+  return one.toSorted().join() === other.toSorted().join();
+}
+
 /**
- * Where the player picks two skills and sees what becomes of them. It works like a
- * wish: each try puts one more card in the row, and the two stay marked below. These
- * parts of a page can leave the screen and come back.
+ * Where the player picks two skills and sees the three skills that they could become.
+ * A pair keeps its options, so picking it again shows the same ones. These parts of a
+ * page can leave the screen and come back.
  */
 export function fusionPanels(
   skills: readonly Skill[],
   level: number,
   { problemWith, onFuse, onChoose, onBack, made: earlier }: FusionActions,
 ): HTMLElement[] {
-  let picked: number[] = [];
-  let left = MAX_FUSIONS - earlier.length;
+  const all = [...earlier];
+  let picked: number[] = [...(all.at(-1)?.pair ?? [])];
   let isBusy = false;
 
   const names = create("h2", "", "");
-  const field = create("input", "");
-  field.type = "text";
-  field.id = "fusion-wish";
-  field.maxLength = MAX_WISH_LENGTH;
-  field.placeholder = "my shield should bite back";
-  field.autocomplete = "off";
-  const label = create("label", "", "If you like, say what you want from it");
-  label.htmlFor = field.id;
-  const submit = create("button", "", "Fuse");
-  submit.type = "submit";
-  asSign(submit);
-  const form = create("form", "", label, field, submit);
-  const status = create("p", "", `You have ${left} tries.`);
+  const status = create("p", "", "");
   status.role = "status";
+  const more = button("Ask the AI again", () => void fusePicked());
+  asSign(more);
   const results = create("div", "cards wish-cards fusions");
 
   const others = (index: number) =>
@@ -91,7 +86,9 @@ export function fusionPanels(
       if (picked.includes(index)) {
         picked = picked.filter((other) => other !== index);
       } else picked = picked.length < 2 ? [...picked, index] : [index];
-      update();
+      showOptions();
+      if (pairOf() && !isComplete()) void fusePicked();
+      else update();
     });
     const card = skillCard(skill, level, pick);
     paintedCard(card, skill.types, PAPERS.known + index * 700);
@@ -118,64 +115,66 @@ export function fusionPanels(
       pick.textContent = problem ?? (isPicked ? "Picked" : "Pick");
       pick.ariaLabel = `${pick.textContent}: ${skill.name}`;
       pick.ariaPressed = String(isPicked);
-      pick.disabled = isBusy || left <= 0 || problem !== undefined;
+      pick.disabled = isBusy || problem !== undefined;
     });
-    field.disabled = isBusy || left <= 0;
-    submit.disabled = isBusy || left <= 0 || !pairOf();
+    more.hidden = isBusy || !pairOf() || isComplete();
   };
 
-  const shown: Fusion[] = [];
-  const addResult = (fusion: Fusion): void => {
-    const { pair, skill } = fusion;
+  const optionsOf = (pair: Pair) =>
+    all.filter((fusion) => isSamePair(fusion.pair, pair));
+  /** Pairs that have all the options they can have, which is rarely less than three. */
+  const complete: Pair[] = [];
+  const isComplete = (): boolean => {
+    const pair = pairOf();
+    if (!pair) return false;
+    return (
+      optionsOf(pair).length >= FUSION_OPTIONS ||
+      complete.some((other) => isSamePair(other, pair))
+    );
+  };
+  const addOption = (fusion: Fusion): void => {
+    const { skill } = fusion;
     const choose = button("Choose", () => onChoose(fusion));
     choose.ariaLabel = `Choose ${skill.name}`;
-    const parts = pair.map((index) => skills[index]?.name).join(" + ");
     const card = skillCard(skill, level, choose);
-    card.prepend(create("p", "hint parts", parts));
-    const seed = PAPERS.made + shown.length * 700;
-    results.prepend(paintedCard(card, skill.types, seed));
-    shown.push(fusion);
-    // The picked skills are marked below, so this only helps once there were others.
-    const pairs = new Set(shown.map((one) => one.pair.toSorted().join()));
-    results.classList.toggle("mixed", pairs.size > 1);
+    const seed = PAPERS.made + all.indexOf(fusion) * 700;
+    results.append(paintedCard(card, skill.types, seed));
   };
-  const showLeft = (): void => {
-    status.textContent =
-      left > 0
-        ? `Take it, or try again with the same two or others. Tries left: ${left}.`
-        : "That was your last try. Take one of these, or go back to the offers.";
-  };
-  if (earlier.length > 0) {
-    earlier.forEach(addResult);
-    picked = [...(earlier.at(-1)?.pair ?? [])];
-    showLeft();
-  }
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  const showOptions = (): void => {
+    results.replaceChildren();
     const pair = pairOf();
-    if (!pair || isBusy || left <= 0) return;
+    if (pair) optionsOf(pair).forEach(addOption);
+    status.textContent = !pair
+      ? "You see three skills that they could become, and can take one."
+      : isComplete()
+        ? "Take one of these, or pick two others."
+        : "Some of the options are still missing.";
+  };
+  const fusePicked = async (): Promise<void> => {
+    const pair = pairOf();
+    if (!pair || isBusy) return;
     isBusy = true;
-    status.textContent = "The AI looks for what joins the two…";
     update();
-    void onFuse(pair, field.value.trim()).then((result) => {
-      isBusy = false;
-      if ("problem" in result) {
-        status.textContent = `This one didn't work out. ${result.problem} It didn't cost you a try.`;
-        update();
-        return;
-      }
-      left--;
-      addResult({ pair, skill: result.skill });
-      showLeft();
-      update();
+    status.textContent = "The AI looks for new tricks in the two…";
+    const made = optionsOf(pair).map(({ skill }) => skill);
+    const problem = await onFuse(pair, made, (skill) => {
+      const fusion = { pair, skill };
+      all.push(fusion);
+      addOption(fusion);
     });
-  });
+    isBusy = false;
+    if (problem === undefined) complete.push(pair);
+    status.textContent =
+      problem === undefined
+        ? "Take one of these, or pick two others."
+        : `The AI couldn't make all of them. ${problem}`;
+    update();
+  };
+  showOptions();
   update();
-  const panel = create("section", "wish", names, form, status);
   return [
     paintedTitle("Fuse two skills"),
-    onParchment(panel, PAPERS.form),
+    onParchment(create("section", "wish", names, status, more), PAPERS.form),
     results,
     create("div", "cards fusible", ...picks.map(({ card }) => card)),
     signs(button("Back to the offers", onBack)),

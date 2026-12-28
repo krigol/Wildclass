@@ -33,12 +33,13 @@ The small model misreads some wishes, and a wish for something outside the list 
 
 ### Fusion
 
-Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two, may add a wish, and gets three tries. The new skill takes one place, so there is room for a new skill at the next level.
+Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two and gets three options: both skills added up, and two new skills by the AI. The one they take takes one place, so there is room for a new skill at the next level.
 
-1. `src/fusionView.ts` shows the skills to pick from. Each try adds one more result to a row above them, and the picked two stay marked.
-2. `src/fusion.ts` works out what each skill could set off or strengthen in the other, and asks the model to pick one of those links and build a skill around it. A link is something that neither skill did before, such as a shield that bites whoever hits it. There are no recipes.
-3. The same file refuses an answer that only adds the two skills up, loses one of them, or brings in something that neither had and the player didn't wish for. The model is then asked again.
-4. A fused skill has 1.5 times the usual power for its cost, and 2 times if one of the two was fused already. That is the most. It is trained if one of the two was.
+1. `src/fusionView.ts` shows the skills to pick from, and the options for the picked two above them. A pair keeps its options for the whole level-up.
+2. `src/fusion.ts` adds the two skills up into the first option, with all effects of both and higher numbers. This needs no AI.
+3. For the other two, the same file works out what each skill could set off or strengthen in the other, and asks the model to pick one of those links and build a skill around it. A link is something that neither skill did before, such as a shield that bites whoever hits it. There are no recipes. The second version has to use another link than the first.
+4. The same file refuses an answer that only adds the two skills up, loses one of them, or brings in something that neither had. The model is then asked again.
+5. A fused skill has at least 1.5 times the usual power for its cost, and 2 times if one of the two was fused already. The numbers of the first option are always at least 1.2 times what they were, and the versions by the AI keep up with it, to at most 2.5 times the usual power. A fused skill is trained if one of the two was.
 
 A hero always keeps a basic attack, so the last one can't be fused.
 

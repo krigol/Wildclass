@@ -75,8 +75,7 @@ function describeWish(skill: Skill): string {
 /** The two skills are gone after the level-up, so the line has to name them. */
 function describeFusion({ parts, skill }: NamedFusion): string {
   const types = skill.types.map(capitalise).join("/");
-  const wish = skill.wish ? ` wishing "${skill.wish}"` : "";
-  return `. Tried ${parts.join(" + ")}${wish}, got ${skill.name} (${types}, ${skill.cost} energy): ${describeSkill(skill, 1).join(". ")}`;
+  return `. ${parts.join(" + ")} could become ${skill.name} (${types}, ${skill.cost} energy): ${describeSkill(skill, 1).join(". ")}`;
 }
 
 export interface NamedFusion {

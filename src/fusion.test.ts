@@ -5,7 +5,9 @@ import { BASE_SKILLS } from "./baseSkills";
 import {
   buildFusion,
   canJoin,
+  combineSkills,
   type FusionRequest,
+  fuseAllWays,
   fuseSkills,
   fusionPrompt,
   fusionSchema,
@@ -103,12 +105,13 @@ describe("a link", () => {
   it("needs something that can work together", () => {
     const echo = made("Echo", [{ type: "echo", amount: 1 }]);
     const refresh = made("Breath", [{ type: "refresh", amount: 1 }]);
-    expect(canJoin(echo, refresh)).toBe(false);
-    expect(canJoin(echo, bite)).toBe(true);
+    expect(canJoin({ parts: [echo, refresh] })).toBe(false);
+    expect(canJoin({ parts: [echo, bite] })).toBe(true);
     const basics = Object.values(BASE_SKILLS);
     for (const one of basics) {
       for (const other of basics) {
-        if (one !== other) expect(canJoin(one, other)).toBe(true);
+        if (one === other) continue;
+        expect(canJoin({ parts: [one, other] })).toBe(true);
       }
     }
   });
@@ -147,12 +150,13 @@ describe("a fused skill", () => {
     expect(() => buildFusion(copy, request)).toThrow("name of an old skill");
   });
 
-  it("can have more in it if the player wishes for it", () => {
-    const wish = "my wall should call wolves";
-    const wild = proposal(biteBack, [shield, effect("summon_ally")]);
-    const skill = buildFusion(wild, { ...request, wish });
-    expect(skill.wish).toBe(wish);
-    expect(skill.effects.map(({ type }) => type)).toContain("summon");
+  it("has another link than the version before it", () => {
+    const again = { ...request, differentFrom: buildFusion(answer, request) };
+    const renamed = { ...answer, name: "The Gnawing Wall" };
+    expect(() => buildFusion(renamed, again)).toThrow("Nothing joins");
+    const brace = effect("shield_hero", "each_time_hero_attacks");
+    const other = proposal(brace, [effect("hurt_enemy")], { name: "Iron Jaw" });
+    expect(buildFusion(other, again).name).toBe("Iron Jaw");
   });
 
   it("is stronger than others with its cost, and stronger still with a fused one", () => {
@@ -175,6 +179,85 @@ describe("a fused skill", () => {
   it("stays trained if one of the two was", () => {
     const parts = [wall, { ...bite, trained: true }] as const;
     expect(buildFusion(answer, { ...request, parts }).trained).toBe(true);
+  });
+});
+
+describe("two skills added up", () => {
+  it("do everything that both did, with higher numbers", () => {
+    const sum = combineSkills([wall, bite]);
+    expect(sum).toMatchObject({ types: ["physical", "nature"], cost: 2 });
+    expect(sum.effects.map(({ type }) => type)).toEqual(["shield", "damage"]);
+    expect(sum.effects[0]?.amount).toBeGreaterThan(9);
+    expect(sum.effects[1]?.amount).toBeGreaterThan(8);
+    expect(sum.fused).toBe(1);
+    expect(sum).not.toHaveProperty("byAi");
+  });
+
+  it("put the same effect together, and keep the price and the practice", () => {
+    const oath = { ...bite, drawback: "once", trained: true } as const;
+    const sum = combineSkills([oath, made("Claw", bite.effects)]);
+    expect(sum.effects).toHaveLength(1);
+    expect(sum.effects[0]?.amount).toBeGreaterThan(16);
+    expect(sum).toMatchObject({ drawback: "once", trained: true });
+  });
+
+  it("get cheaper if there is no number to raise", () => {
+    const call = combineSkills([
+      wolves,
+      made("Echo", [{ type: "echo", amount: 1 }]),
+    ]);
+    expect(call).toMatchObject({ cost: 1, shape: "summon" });
+  });
+});
+
+describe("the three options", () => {
+  const brace = proposal(
+    effect("shield_hero", "each_time_hero_attacks"),
+    [effect("hurt_enemy")],
+    { name: "Iron Jaw" },
+  );
+  const run = async (
+    answers: unknown[],
+    earlier: readonly Skill[] = [],
+    isWanted = () => true,
+  ) => {
+    const options: Skill[] = [];
+    const problem = await fuseAllWays(
+      request,
+      {
+        fuse: async () => {
+          if (answers.length === 0) throw new Error("Failed to fetch");
+          return { answer: answers.shift() };
+        },
+      },
+      {
+        made: earlier,
+        onMade: (skill) => options.push(skill),
+        onFailure: () => {},
+        isWanted,
+      },
+    );
+    return { problem, options, names: options.map(({ name }) => name) };
+  };
+  const sum = combineSkills(request.parts).name;
+
+  it("are both added up, and two different versions by the model", async () => {
+    // The second answer repeats the first link, so the model is asked again.
+    const { problem, names } = await run([answer, answer, brace]);
+    expect(problem).toBeUndefined();
+    expect(names).toEqual([sum, "The Biting Wall", "Iron Jaw"]);
+  });
+
+  it("start with the one that needs no model, and go on later", async () => {
+    const gone = await run([]);
+    expect(gone.names).toEqual([sum]);
+    expect(gone.problem).toContain("Failed to fetch");
+    const rest = await run([answer, brace], gone.options);
+    expect(rest.names).toEqual(["The Biting Wall", "Iron Jaw"]);
+  });
+
+  it("stop when the player took one", async () => {
+    expect((await run([answer], [], () => false)).names).toEqual([sum]);
   });
 });
 
@@ -213,11 +296,14 @@ describe("the model", () => {
     }
   });
 
-  it("reads both skills in the words it answers with, and the wish", () => {
-    const prompt = fusionPrompt({ ...request, wish: "bite back" });
+  it("reads both skills in the words it answers with, and the version before", () => {
+    const prompt = fusionPrompt({
+      ...request,
+      differentFrom: { ...bite, name: "First Try" },
+    });
     expect(prompt).toContain("- Stone Wall (physical): shield_hero at_once");
     expect(prompt).toContain("- Bite (nature): hurt_enemy at_once");
-    expect(prompt).toMatch(/The player wishes: "bite back"$/);
+    expect(prompt).toMatch(/clearly different one:\n- First Try .*$/);
     // The basic storm attack has a boost that the model has no word for.
     const storm = fusionPrompt({ ...request, parts: [BASE_SKILLS.storm, hex] });
     expect(storm).not.toContain("undefined");

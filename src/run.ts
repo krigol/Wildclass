@@ -7,7 +7,7 @@ import { directionFor } from "./direction";
 import { enemyAt } from "./enemies";
 import { type EventChoice, type Result, shareOf } from "./events";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
-import { canJoin, type FusionRequest } from "./fusion";
+import type { FusionRequest } from "./fusion";
 import type { Gear } from "./gear";
 import { pickIdea } from "./ideas";
 import { levelUpTypes, type Random, type TypeMix } from "./levelUp";
@@ -337,15 +337,10 @@ function withoutPair({ hero }: Run, pair: Pair): Skill[] {
 }
 
 /** The two skills, and what the hero knows beside them. */
-export function fusionRequest(
-  run: Run,
-  pair: Pair,
-  wish = "",
-): FusionRequest | undefined {
+export function fusionRequest(run: Run, pair: Pair): FusionRequest | undefined {
   const [one, other] = pair.map((index) => run.hero.skills[index]);
   if (!one || !other || one === other) return undefined;
-  const others = withoutPair(run, pair);
-  return { parts: [one, other], others, ...(wish ? { wish } : {}) };
+  return { parts: [one, other], others: withoutPair(run, pair) };
 }
 
 /** Why the hero can't fuse these two, or nothing if they can. */
@@ -353,8 +348,7 @@ export function fusionProblem(run: Run, pair: Pair): string | undefined {
   const request = fusionRequest(run, pair);
   if (!request) return "Pick two skills";
   // A fused skill always has a cooldown, so it is never a basic attack.
-  if (!hasBasicAttack(request.others)) return "Only basic attack";
-  return canJoin(...request.parts) ? undefined : "Nothing in common";
+  return hasBasicAttack(request.others) ? undefined : "Only basic attack";
 }
 
 /** Gains a level like a new skill does. The fused skill takes the place of the first. */

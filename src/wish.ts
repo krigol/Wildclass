@@ -39,7 +39,7 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import { readTerms, type Terms } from "./terms";
+import { readTerms, type Terms, withoutTerms } from "./terms";
 import { addWork, type ModelWork, type SkillTiming } from "./timing";
 
 /**
@@ -58,7 +58,7 @@ export interface WishRequest {
 }
 
 export const MAX_WISH_LENGTH = 200;
-const MAX_TYPES = 3;
+export const MAX_TYPES = 3;
 const MAX_PLAN_LENGTH = 200;
 
 export const TYPE_MEANINGS: Readonly<Record<SpellClass, string>> = {
@@ -1204,7 +1204,8 @@ export async function grantWish(
     const found = await model.findTerms(request.wish);
     work = found.work;
     const terms = readTerms(found.answer, request.wish);
-    const proposal = await model.grant(request);
+    const wish = withoutTerms(found.answer, request.wish);
+    const proposal = await model.grant({ ...request, wish });
     work = addWork(work, proposal.work);
     const { answer } = proposal;
     const built = buildWish(answer, request, terms);

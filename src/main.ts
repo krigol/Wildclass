@@ -25,7 +25,7 @@ import { runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
-import { fuseSkills } from "./fusion";
+import { fuseAllWays } from "./fusion";
 import { fusionInvite, fusionPanels } from "./fusionView";
 import { paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
@@ -95,7 +95,7 @@ import {
   saveRun,
   wasConnected,
 } from "./storage";
-import type { SkillTiming, TimedSkill } from "./timing";
+import type { TimedSkill } from "./timing";
 import { grantWish } from "./wish";
 import { wishPanel } from "./wishView";
 
@@ -634,28 +634,38 @@ async function showLevelUp(
         problemWith: (pair) => fusionProblem(run, pair),
         // It doesn't wait for the offers. If the AI needs help with those, the player
         // wouldn't see it from here.
-        onFuse: async (pair, wish) => {
-          const request = fusionRequest(run, pair, wish);
+        onFuse: (pair, made, onMade) => {
+          const request = fusionRequest(run, pair);
           if (!request) throw new RangeError("There is no such pair");
-          const time = (problem: string, timing: SkillTiming, name: string) => {
-            if (isFinished) return;
-            const failure = problem ? { problem } : {};
-            const used = !problem;
-            timedSkills.push({ ...timing, name, level, used, ...failure });
-          };
-          const result = await fuseSkills(
-            request,
-            ollamaModel,
-            ({ problem, timing }) => time(problem, timing, "Fusion"),
-          );
-          // The player moved on, and this may already be another run.
-          if (isFinished) return result;
-          if (!("problem" in result)) {
-            time("", result.timing, result.skill.name);
-            fusions.push({ pair, skill: result.skill });
-          }
-          saveOffers();
-          return result;
+          return fuseAllWays(request, ollamaModel, {
+            made,
+            onMade: (skill, timing) => {
+              if (timing) {
+                timedSkills.push({
+                  ...timing,
+                  name: skill.name,
+                  level,
+                  used: true,
+                });
+              }
+              fusions.push({ pair, skill });
+              saveOffers();
+              onMade(skill);
+            },
+            onFailure: ({ problem, timing }) => {
+              if (isFinished) return;
+              const name = "Fusion";
+              timedSkills.push({
+                ...timing,
+                name,
+                level,
+                used: false,
+                problem,
+              });
+            },
+            // The player can move on, and then this may already be another run.
+            isWanted: () => !isFinished,
+          });
         },
         onChoose: ({ pair, skill }) => goOn(fuse(run, pair, skill), skill),
         onBack: () => showAll(),
