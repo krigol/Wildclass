@@ -87,6 +87,8 @@ export function fusionPanels(
         picked = picked.filter((other) => other !== index);
       } else picked = picked.length < 2 ? [...picked, index] : [index];
       showOptions();
+      // The options are above all skills, and may be out of sight from here.
+      if (pairOf()) window.scrollTo(0, 0);
       if (pairOf() && !isComplete()) void fusePicked();
       else update();
     });
