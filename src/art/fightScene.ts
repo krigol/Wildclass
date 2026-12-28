@@ -337,6 +337,12 @@ function drawFight(
   haze(heroX, 0.24, 0.46, 0.42);
   haze(enemyX, 0.3, 0.5, 0.3);
 
+  const gloom = show.gloom(now);
+  if (gloom > 0) {
+    context.fillStyle = `rgba(12,8,36,${gloom * 0.5})`;
+    context.fillRect(0, 0, width, height);
+  }
+
   const edge = forestTop + forestHeight * place.edge;
   const middle = width * 0.47;
   drawProp(
@@ -363,6 +369,11 @@ function drawFight(
     time,
     enemyMotion,
   );
+  const feet: Point = [
+    heroX + heroMotion.shift * unit,
+    ground + unit * 0.012 - heroMotion.lift * size,
+  ];
+  show.drawAuras(context, feet, size, now, "behind");
   drawHero(
     stage,
     [heroX + heroMotion.shift * unit, ground + unit * 0.012],
@@ -371,6 +382,7 @@ function drawFight(
     time,
     heroMotion,
   );
+  show.drawAuras(context, feet, size, now, "inFront");
 
   const { isStill } = place.props;
   const sway = isStill ? 0 : Math.sin(time * 1.3) * 0.05;
@@ -382,7 +394,14 @@ function drawFight(
     flipped: true,
   });
   // On the chest of the enemy, because the parchment can hide its head.
-  const chest = ENEMY_PLANS[picture.enemy].height * 0.6;
+  const chest = ENEMY_PLANS[picture.enemy].height * 0.74;
+  const target = {
+    from: [heroX + size * 0.2, ground - size * 0.4],
+    chest: [enemyX, ground - unit * ENEMY_PLANS[picture.enemy].height * 0.5],
+    ground,
+    unit,
+  } as const;
+  show.drawSpells(context, target, now);
   show.drawNumbers(
     context,
     "enemy",

@@ -437,6 +437,8 @@ function showLastBlow(
     onDone();
   };
   const skip = (event: KeyboardEvent) => {
+    // Keys like Alt+Enter belong to the browser or the computer.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const isEnter = event.key === "Enter" || event.key === " ";
     if (!isEnter && skillOfKey(event) === undefined) return;
     // The key must not also press a button of the next screen.

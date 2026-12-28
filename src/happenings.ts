@@ -1,3 +1,5 @@
+import type { Skill } from "./skill";
+
 export type Fighter = "hero" | "enemy";
 
 interface Change {
@@ -5,6 +7,8 @@ interface Change {
   /** Health before and after. */
   readonly from: number;
   readonly to: number;
+  /** The hero's skill that did it, if any. */
+  readonly skill?: Skill;
 }
 
 export interface Hit extends Change {
@@ -20,8 +24,14 @@ export interface Gain extends Change {
   readonly shield: number;
 }
 
+/** The hero uses a skill that makes the hero stronger, now or later. */
+export interface Boost extends Change {
+  readonly kind: "boost";
+  readonly skill: Skill;
+}
+
 /** One thing that a player should see happen in a fight. */
-export type Happening = Hit | Gain;
+export type Happening = Hit | Gain | Boost;
 
 /** A happening, and when it lands in seconds. */
 export interface Beat {
@@ -31,6 +41,8 @@ export interface Beat {
 
 /** Long enough to see who jumps. */
 export const LEAP_SECONDS = 0.18;
+/** Long enough to see a spell fly. */
+export const CAST_SECONDS = 0.34;
 /** Between two things that happen to the same fighter. */
 const SHORT_GAP = 0.24;
 /** The eye has to move to the other fighter. */
@@ -45,10 +57,15 @@ const REST_SECONDS = 0.25;
 
 /** Spreads out what happened in one moment, so that it can be followed. */
 export function beatsOf(happenings: readonly Happening[]): Beat[] {
-  let at = LEAP_SECONDS;
+  const isSpell = happenings.some(
+    ({ kind, skill }) => kind === "hit" && skill && skill.types.length > 0,
+  );
+  let at = isSpell ? CAST_SECONDS : LEAP_SECONDS;
   const beats = happenings.map((happening, index) => {
     const before = happenings[index - 1];
-    if (before) at += before.who === happening.who ? SHORT_GAP : LONG_GAP;
+    // The glow of a skill begins together with what the skill does.
+    if (before && before.kind !== "boost")
+      at += before.who === happening.who ? SHORT_GAP : LONG_GAP;
     return { happening, at };
   });
   const hurry = Math.min(1, LONGEST / at);
