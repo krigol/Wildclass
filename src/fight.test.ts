@@ -1061,6 +1061,14 @@ describe("what there is to see", () => {
     const once = useSkill(fightWith([strike, echo]), FIRST);
     const [again] = useSkill(once, 1).happenings;
     expect(again?.skill).toBe(strike);
+
+    const { physical } = BASE_SKILLS;
+    const boosted = useSkill(fightWith([physical, echo]), FIRST);
+    // The echo has another type, so a bonus for mixing follows.
+    expect(useSkill(boosted, 1).happenings.slice(0, 2)).toMatchObject([
+      { kind: "boost", skill: physical },
+      { kind: "hit", skill: physical },
+    ]);
   });
 
   it("shows burning before the enemy's attack, and what the shield took", () => {

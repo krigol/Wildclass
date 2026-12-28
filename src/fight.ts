@@ -288,6 +288,17 @@ function happen(fight: Fight, happening: Happening): Fight {
   return { ...fight, happenings: [...fight.happenings, happening] };
 }
 
+/** What to show if these effects of the skill make the hero stronger, before they happen. */
+function boostBy(
+  { health }: Fight,
+  skill: Skill,
+  effects: readonly Effect[],
+): Happening[] {
+  return effects.some(isBoost)
+    ? [{ kind: "boost", who: "hero", from: health, to: health, skill }]
+    : [];
+}
+
 /** Says which skill did everything new that has no other cause yet. */
 function castBy(before: Fight, after: Fight, skill: Skill): Fight {
   const known = before.happenings.length;
@@ -504,8 +515,13 @@ function echo(fight: Fight, source: string): Fight {
   if (repeated.length === 0) {
     return say(fight, `${source}: ${skill.name} has nothing to repeat.`);
   }
+  const { happenings } = fight;
+  const begun = {
+    ...fight,
+    happenings: [...happenings, ...boostBy(fight, skill, repeated)],
+  };
   const done = applyAll(
-    fight,
+    begun,
     repeated,
     `${source} repeats ${skill.name}`,
     skill.name,
@@ -837,9 +853,7 @@ export function useSkill(fight: Fight, index: number): Fight {
       ? Math.min(fight.health - 1, drawbackHealth(skill, fight.level))
       : 0;
   const { health } = fight;
-  const boost: Happening[] = effectsAt(skill, fight.level).some(isBoost)
-    ? [{ kind: "boost", who: "hero", from: health, to: health, skill }]
-    : [];
+  const boost = boostBy(fight, skill, skill.effects);
   const paid: Fight = {
     ...fight,
     health: health - price,

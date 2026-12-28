@@ -384,8 +384,8 @@ function drawFight(
     sway: -sway,
     flipped: true,
   });
-  // Above most of a spell, but below the head, which the parchment can hide.
-  const shoulders = ENEMY_PLANS[picture.enemy].height * 0.74;
+  // Above most of a spell, but never so high that the number rises behind the parchment.
+  const shoulders = Math.min(ENEMY_PLANS[picture.enemy].height * 0.74, 0.52);
   const target = {
     from: [heroX + size * 0.2, ground - size * 0.4],
     chest: [enemyX, ground - unit * ENEMY_PLANS[picture.enemy].height * 0.5],
