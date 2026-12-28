@@ -15,6 +15,7 @@ import {
   canTrain,
   dropsGear,
   experienceLeft,
+  experienceLimit,
   finishFight,
   isActDone,
   levelUp,
@@ -392,22 +393,60 @@ describe("gear", () => {
     effects: [],
   };
 
-  it("drops from every elite and from the fight in step 2", () => {
-    const at = (steps: number, place: "fight" | "elite" | "rest"): boolean => {
-      const stop =
-        place === "rest"
-          ? { place, next: [0] }
-          : { place, enemy: "wolf" as const, next: [0] };
-      const path: Path = Array.from({ length: steps }, () => [stop]);
-      let run: Run = { ...start, path };
-      for (let step = 0; step < steps; step++) run = travel(run, 0);
-      return dropsGear(run);
+  /** The steps that bring gear, when the hero wins and levels up on this route. */
+  const dropsOn = (act: number, places: ("fight" | "elite" | "rest")[]) => {
+    const path: Path = places.map((place) => [
+      place === "rest"
+        ? { place, next: [0] }
+        : { place, enemy: "wolf", next: [0] },
+    ]);
+    let run: Run = {
+      ...start,
+      act,
+      path,
+      experience: experienceLimit(act - 1),
     };
-    expect(at(1, "fight")).toBe(false);
-    expect(at(2, "fight")).toBe(true);
-    expect(at(3, "fight")).toBe(false);
-    expect(at(4, "elite")).toBe(true);
-    expect(at(2, "rest")).toBe(false);
+    while (canLevelUp(run)) run = levelUp(run);
+    const drops: number[] = [];
+    places.forEach((place, index) => {
+      run = travel(run, 0);
+      if (place === "rest") return;
+      run = finishFight(run, startStopFight(run));
+      if (dropsGear(run)) {
+        drops.push(index + 1);
+        run = swallow(run, piece);
+      }
+      while (canLevelUp(run)) run = levelUp(run);
+    });
+    return drops;
+  };
+
+  it("first drops from a fight without a level-up", () => {
+    const fights = Array.from({ length: 8 }, () => "fight" as const);
+    expect(dropsOn(1, fights)).toEqual([4]);
+    expect(dropsOn(1, ["fight", "fight", "rest", "fight", "fight"])).toEqual([
+      5,
+    ]);
+  });
+
+  it("drops from every elite, beside the one from a normal fight", () => {
+    expect(
+      dropsOn(1, ["fight", "fight", "rest", "elite", "fight", "fight"]),
+    ).toEqual([4, 6]);
+    expect(dropsOn(1, ["fight", "fight", "fight", "fight", "elite"])).toEqual([
+      4, 5,
+    ]);
+    // Every fight brings a level here, so only the elites have gear.
+    expect(dropsOn(1, ["fight", "fight", "fight", "elite", "elite"])).toEqual([
+      4, 5,
+    ]);
+  });
+
+  it("drops from the fight in step 2 of the later acts", () => {
+    for (const act of [2, 3]) {
+      expect(dropsOn(act, ["fight", "fight", "fight", "fight"])).toEqual([2]);
+      expect(dropsOn(act, ["fight", "rest", "fight", "elite"])).toEqual([4]);
+    }
   });
 
   it("stays through a level-up and brings health", () => {

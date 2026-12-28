@@ -160,16 +160,33 @@ export function finishFight(run: Run, fight: Fight): Run {
   };
 }
 
-/** The step whose fight always drops gear, so that every act has some early. */
-const FIRST_GEAR_STEP = 2;
+/** The step whose fight drops gear in every act after the first. */
+const GEAR_STEP = 2;
 
-/** Whether winning here brings a piece of gear. After the last boss, there is no use for it. */
+/**
+ * Whether a normal fight brings gear, once in each act. In the first act, all early
+ * fights bring a level, so the gear waits for the first one that doesn't. A route
+ * with many elites may have no such fight, but its elites bring gear anyway.
+ */
+function fightDropsGear(run: Run): boolean {
+  if (run.act > 1) return run.route.length === GEAR_STEP;
+  const elites = run.route.filter(
+    (position) => stopAt(run.path, position).place === "elite",
+  );
+  const hasDropped = run.hero.gear.length > elites.length;
+  return !hasDropped && !canLevelUp(run);
+}
+
+/**
+ * Whether the fight that was just won brings a piece of gear. The run must already
+ * have its experience. After the last boss, there is no use for gear.
+ */
 export function dropsGear(run: Run): boolean {
   const place = currentStop(run)?.place;
   return (
     place === "elite" ||
     (place === "boss" && run.act < LAST_ACT) ||
-    (place === "fight" && run.route.length === FIRST_GEAR_STEP)
+    (place === "fight" && fightDropsGear(run))
   );
 }
 
