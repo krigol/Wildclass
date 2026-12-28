@@ -1,12 +1,21 @@
 import {
   type Beat,
   beatsOf,
+  CAST_SECONDS,
   FALL_SECONDS,
   type Fighter,
   type Happening,
   LEAP_SECONDS,
 } from "../happenings";
+import { AURA_SECONDS, type Aura, aurasFor, drawAura } from "./aura";
 import { type Context, isolated, type Point } from "./draw";
+import {
+  drawStrike,
+  STRIKE_SECONDS,
+  type Strike,
+  strikesFor,
+  type Target,
+} from "./spells";
 
 /** How a fighter holds itself. */
 export interface Motion {
@@ -71,6 +80,19 @@ function reach(since: number): number {
   return eased(since < 0 ? 1 + since / LEAP_SECONDS : 1 - since / RETURN);
 }
 
+/** Magic is thrown from where the slime stands, so it only hops a little. */
+function throwsIt({ skill }: Happening): boolean {
+  const type = skill?.types[0];
+  return type !== undefined && type !== "physical";
+}
+
+/** How far a fighter is on its way to the other one, from 0 to 1. */
+function leapOf({ happening, at }: Beat, now: number): number {
+  return throwsIt(happening)
+    ? reach(now - at + CAST_SECONDS - LEAP_SECONDS) * 0.25
+    : reach(now - at);
+}
+
 /** Swings back after a push at 0 seconds. */
 function flinch(since: number): number {
   if (since < 0 || since >= FLINCH) return 0;
@@ -106,7 +128,7 @@ export function motionAt(
   now: number,
 ): Motion {
   const attacks = beats.filter(({ happening }) => isAttackOf(who, happening));
-  const leap = Math.max(0, ...attacks.map(({ at }) => reach(now - at)));
+  const leap = Math.max(0, ...attacks.map((beat) => leapOf(beat, now)));
   const own = beats.filter(({ happening }) => happening.who === who);
   const last = own.findLast(({ at }) => at <= now);
   let push = 0;
@@ -114,7 +136,7 @@ export function motionAt(
   let swell = 0;
   if (last) {
     const since = now - last.at;
-    if (last.happening.kind === "gain") {
+    if (last.happening.kind !== "hit") {
       if (since < SWELL) swell = Math.sin((since / SWELL) * Math.PI);
     } else {
       const hurts = last.happening.from > last.happening.to;
@@ -141,6 +163,7 @@ export function motionAt(
 /** The biggest line comes first. */
 export function linesFor(happening: Happening): Line[] {
   const { who, from, to } = happening;
+  if (happening.kind === "boost") return [];
   if (happening.kind === "gain") {
     const { shield } = happening;
     return [
@@ -193,12 +216,14 @@ export function withNumbers(
     .map((popup) => ({ ...popup, at: Math.min(popup.at, now) }));
   for (const { happening, at } of beats) {
     const { who } = happening;
+    const lines = linesFor(happening);
+    if (lines.length === 0) continue;
     const taken = new Set(
       popups.filter((other) => other.who === who).map(({ slot }) => slot),
     );
     let slot = 0;
     while (taken.has(slot)) slot++;
-    popups.push({ who, lines: linesFor(happening), at, slot });
+    popups.push({ who, lines, at, slot });
   }
   return popups;
 }
@@ -207,11 +232,15 @@ export function withNumbers(
 export class FightShow {
   #beats: readonly Beat[] = [];
   #popups: readonly Popup[] = [];
+  #strikes: readonly Strike[] = [];
+  #auras: readonly Aura[] = [];
   readonly #stillness = matchMedia("(prefers-reduced-motion: reduce)");
 
   clear(): void {
     this.#beats = [];
     this.#popups = [];
+    this.#strikes = [];
+    this.#auras = [];
   }
 
   play(happenings: readonly Happening[], now: number): void {
@@ -221,12 +250,59 @@ export class FightShow {
     }));
     this.#beats = withBeats(this.#beats, next, now);
     this.#popups = withNumbers(this.#popups, next, now);
+    // Spells that are on their way still arrive, even if the next one is faster.
+    this.#strikes = [
+      ...this.#strikes.filter(({ at }) => at > now - STRIKE_SECONDS),
+      ...strikesFor(next),
+    ];
+    this.#auras = [
+      ...this.#auras.filter(({ at }) => at > now - AURA_SECONDS),
+      ...aurasFor(next),
+    ];
   }
 
   motion(who: Fighter, now: number): Motion {
     if (!this.#stillness.matches) return motionAt(this.#beats, who, now);
     // Whoever is beaten only grows paler.
     return { ...AT_REST, opacity: 1 - fallAt(this.#beats, who, now) * 0.7 };
+  }
+
+  /** How dark the scene is behind a very strong spell, from 0 to 1. */
+  gloom(now: number): number {
+    if (this.#stillness.matches) return 0;
+    // Two spells can overlap, so they aren't always in order.
+    const times = this.#strikes
+      .filter(({ strength }) => strength === 3)
+      .map(({ at }) => at);
+    if (times.length === 0) return 0;
+    const share = Math.min(
+      (now - Math.min(...times)) / 0.3 + 1,
+      (Math.max(...times) + 0.6 - now) / 0.4,
+    );
+    return eased(Math.min(1, Math.max(0, share)));
+  }
+
+  /** Magic that hits the enemy. It moves a lot, so it follows the reduced motion setting. */
+  drawSpells(context: Context, target: Target, now: number): void {
+    if (this.#stillness.matches) return;
+    for (const strike of this.#strikes) {
+      drawStrike(context, strike, target, now - strike.at);
+    }
+  }
+
+  /** The light around a slime that gets stronger. */
+  drawAuras(
+    context: Context,
+    feet: Point,
+    size: number,
+    lift: number,
+    now: number,
+    side: "behind" | "inFront",
+  ): void {
+    const isStill = this.#stillness.matches;
+    for (const aura of this.#auras) {
+      drawAura(context, aura, feet, size, lift, now - aura.at, side, isStill);
+    }
   }
 
   drawNumbers(

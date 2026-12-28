@@ -410,3 +410,21 @@ export function buildSkill(proposal: unknown, direction: Direction): Skill {
     effects,
   };
 }
+
+const BOOSTING: ReadonlySet<EffectType> = new Set([
+  "shield",
+  "heal",
+  // It heals the hero as much as it hurts the enemy.
+  "drain",
+  "empower",
+  "momentum",
+  "keep",
+  "energy",
+  "refresh",
+  "summon",
+]);
+
+/** Whether it makes the hero stronger, and not only the enemy weaker. */
+export function isBoost({ type }: EffectPlan): boolean {
+  return BOOSTING.has(type);
+}

@@ -120,7 +120,11 @@ function enemyPanel(fight: Fight): HTMLElement {
     "enemy",
     create("h2", "", enemy.kind.name),
     healthBar(enemy.kind.name, enemy.health, enemy.kind.health),
-    create("p", "plan", describePlan(fight)),
+    create(
+      "p",
+      "plan",
+      fight.outcome === "fighting" ? describePlan(fight) : "The fight is over",
+    ),
     statusLine([
       enemy.shield > 0 &&
         `${enemy.shield} shield${enemy.kind.hardShell ? " that never fades" : ""}`,
@@ -202,6 +206,7 @@ function energyOrbs(fight: Fight): HTMLElement {
 const BONUS_NAMES = { damage: "damage", heal: "healing", shield: "shield" };
 
 function useLabel(fight: Fight, index: number): string {
+  if (fight.outcome !== "fighting") return "The fight is over";
   const wait = fight.cooldowns[index] ?? 0;
   if (wait === Number.POSITIVE_INFINITY) return "Used up for this fight";
   if (wait > 0) return `Ready in ${wait} ${wait === 1 ? "turn" : "turns"}`;

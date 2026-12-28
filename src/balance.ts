@@ -295,6 +295,20 @@ export function powerOf(effects: readonly Effect[]): number {
   );
 }
 
+/** From here on, a skill looks strong, and then very strong. */
+const STRONG = BASE_POWER * 2;
+const VERY_STRONG = BASE_POWER * 3.3;
+
+/**
+ * How impressive effects should look. Base skills are 1, most skills for two energy
+ * are 2, and those for three are 3. The level doesn't count, because enemies grow too.
+ */
+export function strengthOf(effects: readonly Effect[]): 1 | 2 | 3 {
+  const power = powerOf(effects);
+  if (power >= VERY_STRONG) return 3;
+  return power >= STRONG ? 2 : 1;
+}
+
 /**
  * Splits the power budget between effects by weight. Core effects get one unit
  * first. Another effect whose share is too small to matter is dropped, and its share

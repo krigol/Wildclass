@@ -1035,7 +1035,39 @@ describe("what there is to see", () => {
     const twice = useSkill(once, FIRST);
     expect(twice.log).toHaveLength(2);
     expect(twice.happenings).toEqual([
-      { kind: "hit", who: "enemy", from: 93, to: 86, blocked: 0 },
+      {
+        kind: "hit",
+        who: "enemy",
+        from: 93,
+        to: 86,
+        blocked: 0,
+        skill: strike,
+      },
+    ]);
+  });
+
+  it("says which skill did it, also when one waited for another", () => {
+    const thorns = special([{ type: "shield", amount: 4, when: "attack" }]);
+    const ready = useSkill(fightWith([strike, thorns]), 1);
+    expect(ready.happenings).toMatchObject([{ kind: "boost", skill: thorns }]);
+    expect(useSkill(ready, FIRST).happenings).toMatchObject([
+      { kind: "hit", who: "enemy", skill: strike },
+      { kind: "gain", who: "hero", skill: thorns },
+    ]);
+  });
+
+  it("shows an echo as the skill that it repeats", () => {
+    const echo = skill(["echo", 1]);
+    const once = useSkill(fightWith([strike, echo]), FIRST);
+    const [again] = useSkill(once, 1).happenings;
+    expect(again?.skill).toBe(strike);
+
+    const { physical } = BASE_SKILLS;
+    const boosted = useSkill(fightWith([physical, echo]), FIRST);
+    // The echo has another type, so a bonus for mixing follows.
+    expect(useSkill(boosted, 1).happenings.slice(0, 2)).toMatchObject([
+      { kind: "boost", skill: physical },
+      { kind: "hit", skill: physical },
     ]);
   });
 

@@ -31,12 +31,13 @@ import {
   SPARK_ENERGY,
   UNDYING_HEALTH,
 } from "./gear";
-import type { Happening } from "./happenings";
+import type { Fighter, Happening } from "./happenings";
 import {
   type Boost,
   type Effect,
   type EffectType,
   isAttack,
+  isBoost,
   type Skill,
   type Trigger,
 } from "./skill";
@@ -287,6 +288,38 @@ function happen(fight: Fight, happening: Happening): Fight {
   return { ...fight, happenings: [...fight.happenings, happening] };
 }
 
+/** What to show if these effects of the skill make the hero stronger, before they happen. */
+function boostBy(
+  { health }: Fight,
+  skill: Skill,
+  effects: readonly Effect[],
+): Happening[] {
+  return effects.some(isBoost)
+    ? [{ kind: "boost", who: "hero", from: health, to: health, skill }]
+    : [];
+}
+
+/** Says which skill did everything new that has no other cause yet. */
+function castBy(before: Fight, after: Fight, skill: Skill): Fight {
+  const known = before.happenings.length;
+  const target: Record<Happening["kind"], Fighter> = {
+    hit: "enemy",
+    gain: "hero",
+    boost: "hero",
+  };
+  return {
+    ...after,
+    happenings: after.happenings.map((happening, index) =>
+      index < known ||
+      happening.skill ||
+      happening.who !== target[happening.kind] ||
+      (happening.kind === "hit" && happening.cause)
+        ? happening
+        : { ...happening, skill },
+    ),
+  };
+}
+
 /** Takes damage from the shield first, then from health. */
 function hit<T extends { readonly health: number; readonly shield: number }>(
   target: T,
@@ -482,12 +515,19 @@ function echo(fight: Fight, source: string): Fight {
   if (repeated.length === 0) {
     return say(fight, `${source}: ${skill.name} has nothing to repeat.`);
   }
-  return applyAll(
-    fight,
+  const { happenings } = fight;
+  const begun = {
+    ...fight,
+    happenings: [...happenings, ...boostBy(fight, skill, repeated)],
+  };
+  const done = applyAll(
+    begun,
     repeated,
     `${source} repeats ${skill.name}`,
     skill.name,
   );
+  // It should look like the skill that it repeats.
+  return castBy(fight, done, skill);
 }
 
 /**
@@ -525,7 +565,8 @@ function trigger(
         )
       : fight.waiting;
   return due.reduce(
-    (state, { skill, effect }) => applyEffect(state, effect, skill.name, state),
+    (state, { skill, effect }) =>
+      castBy(state, applyEffect(state, effect, skill.name, state), skill),
     { ...fight, waiting: rest },
   );
 }
@@ -811,9 +852,11 @@ export function useSkill(fight: Fight, index: number): Fight {
     drawback === "health"
       ? Math.min(fight.health - 1, drawbackHealth(skill, fight.level))
       : 0;
+  const { health } = fight;
+  const boost = boostBy(fight, skill, skill.effects);
   const paid: Fight = {
     ...fight,
-    health: fight.health - price,
+    health: health - price,
     energy: fight.energy - skill.cost,
     cooldowns: fight.cooldowns.map((turns, other) =>
       other === index ? cooldownAfterUse(skill, fight.gear) : turns,
@@ -825,16 +868,17 @@ export function useSkill(fight: Fight, index: number): Fight {
     happenings:
       price > 0
         ? [
+            ...boost,
             {
               kind: "hit",
               who: "hero",
-              from: fight.health,
-              to: fight.health - price,
+              from: health,
+              to: health - price,
               blocked: 0,
               cause: skill.name,
             },
           ]
-        : [],
+        : boost,
   };
   const effects = effectsAt(skill, fight.level);
   // Using a skill again makes what lasts the whole fight stronger, and starts its
@@ -881,9 +925,10 @@ export function useSkill(fight: Fight, index: number): Fight {
   );
   const repeated = echoes.length > 0 ? skillToRepeat(fight) : undefined;
   // Once for each use, however often it hits.
+  const done = castBy(paid, followed, skill);
   return isAttack(skill) || (repeated && isAttack(repeated))
-    ? trigger(followed, "attack", (other) => other.skill !== skill)
-    : followed;
+    ? trigger(done, "attack", (other) => other.skill !== skill)
+    : done;
 }
 
 /** Like an echo, it never makes skills ready, or there could be no end. */
