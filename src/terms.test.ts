@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readTerms, termsPrompt, withoutTerms } from "./terms";
+import { readTerms, termsPrompt } from "./terms";
 
 const answer = {
   cost_words: "cheap",
@@ -55,19 +55,4 @@ it("refuses an answer that breaks the rules", () => {
   for (const field of ["asked_cost", "asked_cooldown"]) {
     expect(() => readTerms({ ...answer, [field]: "free" }, "x")).toThrow();
   }
-});
-
-it("leaves the rest of the wish for the design", () => {
-  const rest = (wish: string, cost_words: string, cooldown_words: string) =>
-    withoutTerms({ ...answer, cost_words, cooldown_words }, wish);
-  expect(rest("Big cooldown big shield", "", "big cooldown")).toBe(
-    "big shield",
-  );
-  expect(rest("Stun him for 1 energy.", "1 energy", "")).toBe("Stun him.");
-  expect(rest("cheap shield with no cooldown", "cheap", "no cooldown")).toBe(
-    "shield",
-  );
-  // Words that aren't there change nothing, and something always stays.
-  expect(rest("a dart", "cheap", "")).toBe("a dart");
-  expect(rest("low cost", "low cost", "")).toBe("low cost");
 });

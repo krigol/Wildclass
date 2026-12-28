@@ -39,7 +39,7 @@ The small model misreads some wishes, and a wish for something outside the list 
 
 ### Fusion
 
-Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two and gets three options: both skills added up, and two new skills by the AI. The one they take takes one place, so there is room for a new skill at the next level.
+Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two and gets three options: both skills added up, and two new skills by the AI. The result needs only one place, so there is room for a new skill at the next level.
 
 1. `src/fusionView.ts` shows the skills to pick from, and the options for the picked two above them. A pair keeps its options for the whole level-up.
 2. `src/fusion.ts` adds the two skills up into the first option, with all effects of both and higher numbers. This needs no AI.

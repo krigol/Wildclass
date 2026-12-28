@@ -37,9 +37,6 @@ const COST_WORDS = Object.keys(COSTS) as CostWord[];
 const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
-/** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
-const LOOSE_END = /[\s,.;:]*\b(?:for|with|and|but|at|has|have|a|of)[\s,.;:]*$/i;
-
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
   type: "object",
@@ -150,28 +147,4 @@ export function readTerms(answer: unknown, wish: string): Terms {
         : { cooldown }
       : {}),
   };
-}
-
-/**
- * What the wish says about the skill itself. The cost and the cooldown are settled
- * before the skill is designed, and "big cooldown" only makes a small model add effects
- * that have to do with waiting.
- */
-export function withoutTerms(answer: unknown, wish: string): string {
-  const { cost, cooldown } = readTerms(answer, wish);
-  if (!isRecord(answer)) return wish;
-  const settled = [
-    cost === undefined ? "" : answer.cost_words,
-    cooldown === undefined ? "" : answer.cooldown_words,
-  ];
-  let rest = wish;
-  for (const words of settled) {
-    if (typeof words !== "string" || words === "") continue;
-    const start = rest.toLowerCase().indexOf(words.toLowerCase());
-    if (start < 0) continue;
-    const before = rest.slice(0, start).replace(LOOSE_END, "");
-    rest = `${before} ${rest.slice(start + words.length)}`.trim();
-  }
-  rest = rest.replace(LOOSE_END, "").replace(/^[\s,.;:]+|\s+(?=[\s,.;:])/g, "");
-  return /\p{L}/u.test(rest) ? rest : wish;
 }
