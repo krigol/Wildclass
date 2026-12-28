@@ -1,6 +1,6 @@
 # Wildclass
 
-A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. A run has three acts. Each one is a branching path of fights, elites, rests and events, up to a boss, with its own monsters and tricks. At each level-up you wish for a skill in your own words, or choose one of three offers. Powerful monsters have a core, which your slime consumes for good.
+A turn-based RPG where AI learns your style and offers new skills built around it. The design is in progress. A run has three acts. Each one is a branching path of fights, elites, rests and events, up to a boss, with its own monsters and tricks. At each level-up you wish for a skill in your own words, or choose one of three offers. Later you can also fuse two skills into one. Powerful monsters have a core, which your slime consumes for good.
 
     npm install
     npm run dev      # play locally
@@ -36,6 +36,18 @@ At a level-up the player can also describe the skill they want, and gets three t
 5. A skill is always worth its cost. If the wish is too weak for it, the cost goes down as long as nothing gets weaker. If that isn't enough, or the player asked for that cost, the skill gets one more simple effect. The model picks one that suits the wish, and code uses damage instead if that one can't take all the power.
 
 The small model misreads some wishes, and a wish for something outside the list becomes the nearest effect in it. The card always shows what the skill really does.
+
+### Fusion
+
+Once every skill place was taken, a level-up can also fuse two skills into one. The player picks the two and gets three options: both skills added up, and two new skills by the AI. The result needs only one place, so there is room for a new skill at the next level.
+
+1. `src/fusionView.ts` shows the skills to pick from, and the options for the picked two above them. A pair keeps its options for the whole level-up.
+2. `src/fusion.ts` adds the two skills up into the first option, with all effects of both and higher numbers. This needs no AI.
+3. For the other two, the same file works out what each skill could set off or strengthen in the other, and asks the model to pick one of those links and build a skill around it. A link is something that neither skill did before, such as a shield that bites whoever hits it. It can also wait for the hero's other attacks or skills, because a skill never sets off its own. There are no recipes. The second version has to use another link than the first.
+4. The same file refuses an answer that only adds the two skills up, loses one of them, or brings in something that neither had. The model is then asked again.
+5. A fused skill has at least 1.5 times the usual power for its cost, and 2 times if one of the two was fused already. The numbers of the first option are always at least 1.2 times what they were, and the versions by the AI keep up with it, to at most 2.5 times the usual power. The most that one skill may have of an effect still counts, so two very strong skills can gain less. A fused skill is trained if one of the two was.
+
+A hero always keeps a basic attack, so the last one can't be fused.
 
 ### Monster cores
 

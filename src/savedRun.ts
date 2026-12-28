@@ -8,6 +8,8 @@ import type { Stop } from "./path";
 import {
   type Choice,
   currentStop,
+  type Fusion,
+  fusionProblem,
   isActDone,
   type Position,
   type Run,
@@ -33,6 +35,8 @@ export type Action = number | "end";
 export interface Offers {
   readonly choices: readonly Choice[];
   readonly wished: readonly Skill[];
+  /** Missing in runs from before there was fusion. */
+  readonly fusions?: readonly Fusion[];
 }
 
 /** Where in the run the player is, for the parts that the run itself doesn't say. */
@@ -187,6 +191,7 @@ export function isSkill(value: unknown): value is Skill {
     isOneOf(value.drawback, [undefined, ...DRAWBACKS]) &&
     isMissingOr(value.idea, isText) &&
     isMissingOr(value.wish, isText) &&
+    isOneOf(value.fused, [undefined, 1, 2]) &&
     isListOf(value.effects, isEffect)
   );
 }
@@ -244,7 +249,7 @@ function isPosition(value: unknown): value is Position {
 
 function isRun(value: unknown): value is Run {
   if (!isRecord(value)) return false;
-  const { act, hero, usage, experience, path, route } = value;
+  const { act, hero, usage, experience, path, route, fusing } = value;
   return (
     isIndex(act) &&
     act >= 1 &&
@@ -252,6 +257,7 @@ function isRun(value: unknown): value is Run {
     isHero(hero) &&
     isUsage(usage) &&
     isCount(experience) &&
+    isOneOf(fusing, [undefined, true]) &&
     isListOf(path, (step) => isListOf(step, isStop)) &&
     path.length > 0 &&
     path.every((step, index) =>
@@ -299,11 +305,26 @@ function isChoice(value: unknown): value is Choice {
   );
 }
 
-function isOffers(value: unknown): value is Offers {
+function isFusion(value: unknown, run: Run): value is Fusion {
+  if (!isRecord(value) || !isListOf(value.pair, isIndex)) return false;
+  const [first, second, ...more] = value.pair;
+  return (
+    first !== undefined &&
+    second !== undefined &&
+    more.length === 0 &&
+    !fusionProblem(run, [first, second]) &&
+    isSkill(value.skill)
+  );
+}
+
+function isOffers(value: unknown, run: Run): value is Offers {
   return (
     isRecord(value) &&
     isListOf(value.choices, isChoice) &&
-    isListOf(value.wished, isSkill)
+    isListOf(value.wished, isSkill) &&
+    isMissingOr(value.fusions, (all) =>
+      isListOf(all, (one) => isFusion(one, run)),
+    )
   );
 }
 
@@ -332,7 +353,7 @@ function isStage(value: unknown, run: Run): value is Stage {
     default:
       return (
         value.at === "done" &&
-        isMissingOr(value.offers, isOffers) &&
+        isMissingOr(value.offers, (offers) => isOffers(offers, run)) &&
         (value.kept === undefined || (value.kept === true && isActDone(run)))
       );
   }

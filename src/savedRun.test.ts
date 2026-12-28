@@ -104,6 +104,26 @@ describe("a saved run", () => {
     }
   });
 
+  it("comes back with its fusions, and still loads without any", async () => {
+    const choices = await levelUpChoices(afterFight, model, random, NO_RESCUE);
+    const [skill] = afterFight.hero.skills;
+    const [third] = choices.map(({ made }) => made.skill);
+    if (!skill || !third) throw new Error("There are too few skills");
+    const three = levelUp(afterFight, third);
+    const run: Run = { ...three, fusing: true };
+    const fused = { ...third, name: "Steam", fused: 1 } as const;
+    const stageWith = (first: number, second: number): Stage => {
+      const fusions = [{ pair: [first, second], skill: fused } as const];
+      return { at: "done", offers: { choices, wished: [], fusions } };
+    };
+    const before = saved(run, stageWith(1, 2));
+    expect(readRun(writeRun(before))).toMatchObject(before);
+    // A pair that the hero doesn't have.
+    expect(readRun(writeRun(saved(run, stageWith(1, 9))))).toBeUndefined();
+    const old = saved(three, { at: "done", offers: { choices, wished: [] } });
+    expect(readRun(writeRun(old))).toMatchObject(old);
+  });
+
   it("goes on in the middle of a fight", () => {
     const { fight, actions } = play(fighting);
     expect(fight.outcome).toBe("fighting");

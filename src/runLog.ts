@@ -72,15 +72,37 @@ function describeWish(skill: Skill): string {
   return `. Wished "${skill.wish}", got ${skill.name} (${types}): ${describeSkill(skill, 1).join(". ")}`;
 }
 
+/** The two skills are gone after the level-up, so the line has to name them. */
+function describeFusion({ parts, skill }: NamedFusion): string {
+  const types = skill.types.map(capitalise).join("/");
+  return `. ${parts.join(" + ")} could become ${skill.name} (${types}, ${skill.cost} energy): ${describeSkill(skill, 1).join(". ")}`;
+}
+
+export interface NamedFusion {
+  /** The names of the two skills. */
+  readonly parts: readonly string[];
+  readonly skill: Skill;
+}
+
+interface LevelUpStory {
+  readonly choices: readonly Choice[];
+  readonly taken?: Skill | undefined;
+  readonly forgotten?: Skill | undefined;
+  readonly wished?: readonly Skill[];
+  readonly fusions?: readonly NamedFusion[];
+}
+
 /** What was offered matters as much as what was taken. */
 export function levelUpLine(
   level: number,
-  choices: readonly Choice[],
-  taken?: Skill,
-  forgotten?: Skill,
-  wished: readonly Skill[] = [],
+  { choices, taken, forgotten, wished = [], fusions = [] }: LevelUpStory,
 ): string {
-  const result = taken ? `took ${taken.name}` : "took nothing";
+  const fusion = fusions.find(({ skill }) => skill === taken);
+  const how = fusion ? `fused ${fusion.parts.join(" + ")} into` : "took";
+  const result = taken ? `${how} ${taken.name}` : "took nothing";
   const swap = forgotten ? `, forgot ${forgotten.name}` : "";
-  return `Level ${level}: ${result}${swap}. Offered ${choices.map(describeOffer).join(", ")}${wished.map(describeWish).join("")}`;
+  const tried = [...wished.map(describeWish), ...fusions.map(describeFusion)];
+  // A fusion can be quicker than the offers.
+  const offered = choices.map(describeOffer).join(", ") || "nothing yet";
+  return `Level ${level}: ${result}${swap}. Offered ${offered}${tried.join("")}`;
 }

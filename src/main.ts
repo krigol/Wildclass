@@ -25,6 +25,8 @@ import { runReport } from "./feedback";
 import { endTurn, type Fight, useSkill } from "./fight";
 import { fightView } from "./fightView";
 import { type ForgedGear, forgeGear, type GearGoal } from "./forge";
+import { fuseAllWays } from "./fusion";
+import { fusionInvite, fusionPanels } from "./fusionView";
 import { paintedGearRow } from "./gearView";
 import { keepView } from "./keepView";
 import { knownSkillsButton } from "./knownSkillsView";
@@ -47,7 +49,12 @@ import {
   canReplace,
   currentStop,
   dropsGear,
+  type Fusion,
   finishFight,
+  fuse,
+  fusionProblem,
+  fusionRequest,
+  hasFusion,
   isActDone,
   levelUp,
   levelUpChoices,
@@ -452,9 +459,12 @@ function rescue<Goal extends string>(
   level: number,
   titles: Readonly<Record<Goal, string>>,
   place: (panel: HTMLElement) => void,
+  /** False once the player moved on, because this may then be another run. */
+  isWanted: () => boolean = () => true,
 ): Rescue<Goal> {
   return {
     onFailure: ({ goal, problem, timing }) => {
+      if (!isWanted()) return;
       timedSkills.push({
         ...timing,
         name: titles[goal],
@@ -557,12 +567,22 @@ async function showLevelUp(
   const wished: Skill[] = [...(offers?.wished ?? [])];
   let choices: readonly Choice[] = offers?.choices ?? [];
   let isFinished = false;
-  const finish = (skill?: Skill, replaced?: number): void => {
+  const fusions: Fusion[] = [...(offers?.fusions ?? [])];
+  const goOn = (after: Run, taken?: Skill, forgotten?: Skill): void => {
     isFinished = true;
+    const named = fusions.map(({ pair, skill }) => ({
+      parts: pair.map((index) => run.hero.skills[index]?.name ?? ""),
+      skill,
+    }));
+    story.push(
+      levelUpLine(level, { choices, taken, forgotten, wished, fusions: named }),
+    );
+    continueRun(after, []);
+  };
+  const finish = (skill?: Skill, replaced?: number): void => {
     const forgotten =
       replaced === undefined ? undefined : run.hero.skills[replaced];
-    story.push(levelUpLine(level, choices, skill, forgotten, wished));
-    continueRun(levelUp(run, skill, replaced), []);
+    goOn(levelUp(run, skill, replaced), skill, forgotten);
   };
   const isFull = run.hero.skills.length >= MAX_SKILLS;
   const area = create("div", "");
@@ -586,7 +606,7 @@ async function showLevelUp(
     );
   };
   const saveOffers = () =>
-    save(run, { at: "done", offers: { choices, wished } });
+    save(run, { at: "done", offers: { choices, wished, fusions } });
   let offersReady = (): void => {};
   const offered = new Promise<void>((resolve) => {
     offersReady = resolve;
@@ -626,9 +646,53 @@ async function showLevelUp(
     granted: wished,
     lookUp: lookUp(),
   });
+  const fusing = hasFusion(run)
+    ? fusionPanels(run.hero.skills, level, {
+        problemWith: (pair) => fusionProblem(run, pair),
+        // It doesn't wait for the offers. If the AI needs help with those, the player
+        // wouldn't see it from here.
+        onFuse: (pair, made, onMade) => {
+          const request = fusionRequest(run, pair);
+          if (!request) throw new RangeError("There is no such pair");
+          return fuseAllWays(request, ollamaModel, {
+            made,
+            onMade: (skill, timing) => {
+              if (timing) {
+                timedSkills.push({
+                  ...timing,
+                  name: skill.name,
+                  level,
+                  used: true,
+                });
+              }
+              fusions.push({ pair, skill });
+              saveOffers();
+              onMade(skill);
+            },
+            onFailure: ({ problem, timing }) => {
+              if (isFinished) return;
+              const name = "Fusion";
+              timedSkills.push({
+                ...timing,
+                name,
+                level,
+                used: false,
+                problem,
+              });
+            },
+            // The player can move on, and then this may already be another run.
+            isWanted: () => !isFinished,
+          });
+        },
+        onChoose: ({ pair, skill }) => goOn(fuse(run, pair, skill), skill),
+        onBack: () => showAll(),
+        made: fusions,
+      })
+    : undefined;
   // The screen stays while the offers arrive, so a wish can be typed meanwhile.
   const everything = () => [
     ...paintedGearRow(run.hero.gear, level),
+    ...(fusing ? [fusionInvite(() => show(levelUpPage(...fusing)))] : []),
     wishes,
     area,
     // The offers can be a long way below the first button.
@@ -650,13 +714,17 @@ async function showLevelUp(
     title.tabIndex = -1;
     title.focus();
   });
-  if (!offers) {
+  // A fusion can be saved before the offers are there.
+  if (choices.length === 0) {
     choices = await levelUpChoices(
       run,
       ollamaModel,
       Math.random,
-      rescue(level, CHOICE_TITLES, showNote),
+      rescue(level, CHOICE_TITLES, showNote, () => !isFinished),
+      () => !isFinished,
     );
+    // The player already took a fusion, so the run went on.
+    if (isFinished) return;
     for (const { made } of choices) {
       const { skill, timing } = made;
       if (timing) {
@@ -666,7 +734,13 @@ async function showLevelUp(
     saveOffers();
   }
   area.replaceChildren(
-    ...offersView(choices, level, choose, isFull ? () => finish() : undefined),
+    ...offersView(
+      choices,
+      level,
+      choose,
+      isFull,
+      isFull || fusing ? () => finish() : undefined,
+    ),
   );
   offersReady();
 }
