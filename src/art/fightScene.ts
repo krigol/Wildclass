@@ -4,6 +4,7 @@ import type { Happening } from "../happenings";
 import {
   type ColorStop,
   type Context,
+  DEGREE,
   isolated,
   newLayer,
   type Point,
@@ -97,7 +98,8 @@ function clear(layer: Context, { canvas }: Context): void {
 function drawLit(
   { context, width, height, place }: Stage,
   paint: (layer: Context) => void,
-  { shade, flash = 0 }: { shade?: string; flash?: number } = {},
+  { flash, opacity }: Motion,
+  shade?: string,
 ): void {
   fighterLayers ??= { fighter: newLayer(1, 1), rim: newLayer(1, 1) };
   const { fighter, rim } = fighterLayers;
@@ -140,12 +142,16 @@ function drawLit(
     fighter.fillStyle = "#fff0d0";
     fighter.fillRect(0, 0, canvas.width, canvas.height);
   }
-  context.drawImage(canvas, 0, 0, width, height);
+  isolated(context, () => {
+    context.globalAlpha = opacity;
+    context.drawImage(canvas, 0, 0, width, height);
+  });
 }
 
-/** Moves and squeezes a fighter that stands on the point. */
-function pose(layer: Context, [x, y]: Point, { stretch }: Motion): void {
+/** Tilts and squeezes a fighter that stands on the point. */
+function pose(layer: Context, [x, y]: Point, { stretch, tilt }: Motion): void {
   layer.translate(x, y);
+  layer.rotate(tilt * DEGREE);
   // What it loses in height it gains in width.
   layer.scale(1 / Math.sqrt(stretch), stretch);
   layer.translate(-x, -y);
@@ -236,7 +242,7 @@ export function drawEnemy(
   const height = (unit * plan.height) / plan.feet;
   const width = (height * image.width) / image.height;
   const breath = Math.sin(time * 1.9) * 0.008;
-  drawShadow(stage, [x + width * 0.03, y], width * 0.56, 0.5);
+  drawShadow(stage, [x + width * 0.03, y], width * 0.56, 0.5 * motion.opacity);
   drawLit(
     stage,
     (layer) => {
@@ -247,7 +253,8 @@ export function drawEnemy(
       layer.drawImage(image, -width / 2, -height * plan.feet, width, height);
       layer.restore();
     },
-    { shade: stage.place.shade, flash: motion.flash },
+    motion,
+    stage.place.shade,
   );
 }
 
@@ -281,7 +288,7 @@ export function drawHero(
   time: number,
   motion: Motion = AT_REST,
 ): void {
-  const { lift, flash } = motion;
+  const { lift } = motion;
   drawShadow(stage, [x, y - size * 0.011], size * 0.38, 0.42 * (1 - lift));
   const feet: Point = [x, y - lift * size];
   drawLit(
@@ -291,7 +298,7 @@ export function drawHero(
         pose(layer, feet, motion);
         drawSlime(layer, feet, size, look, time);
       }),
-    { flash },
+    motion,
   );
 }
 
