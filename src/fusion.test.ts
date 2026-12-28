@@ -173,6 +173,17 @@ describe("a fused skill", () => {
     }
     const price = { ...answer, drawback: "once" };
     expect(() => buildFusion(price, request)).toThrow("drawback");
+    // Only the bite's own attack is left of it, and that isn't something it does.
+    const lonely = proposal(
+      effect("weaken_enemy", "each_time_hero_attacks"),
+      [],
+      {
+        types: ["shadow"],
+        extra: "weaken_enemy",
+      },
+    );
+    const hexed = { ...request, parts: [hex, bite] } as const;
+    expect(() => buildFusion(lonely, hexed)).toThrow("skills got lost");
     const copy = { ...answer, name: "stone wall" };
     expect(() => buildFusion(copy, request)).toThrow("name of an old skill");
   });
