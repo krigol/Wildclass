@@ -73,11 +73,14 @@ function propose(
       []
     );
   });
+  const effects = [...new Set<EffectType>(["damage", ...special])].filter(
+    (type) => direction.effects.includes(type),
+  );
   return {
     name: `${PARTS[second].first[first]} ${PARTS[main].last[last]}`,
     flavour: "An old technique of the frontier, made your own.",
     shape: direction.shapes[last] ?? direction.shapes[0],
-    effects: [...new Set<EffectType>(["damage", ...special])]
+    effects: (effects.length > 0 ? effects : direction.effects)
       .slice(0, effectsToAdd(direction))
       .map((type) => ({ type, weight: 1 })),
   };

@@ -120,6 +120,8 @@ const DRAWBACK_POWER: Readonly<Record<Drawback, number>> = {
 };
 /** An effect worth less than this many points only clutters the skill. */
 export const SMALLEST_EFFECT = 3;
+/** Lower for repeatable skills, because a small effect adds up when used again. */
+export const SMALLEST_REPEATED_EFFECT = 1;
 const DRAWBACK_HEALTH_PER_ENERGY = 4;
 /** Lower, because a base skill can be used several times a turn. */
 const BASE_DRAWBACK_HEALTH = 2;
@@ -140,7 +142,23 @@ const FIXED_EFFECTS: readonly EffectType[] = [
   "refresh",
 ];
 
-/** Power points for a skill. Only a wish can have another cooldown than usual. */
+/** Used several times a turn, these would lock the enemy or grow without end. */
+const COOLDOWN_EFFECTS: ReadonlySet<EffectType> = new Set([
+  "freeze",
+  "curse",
+  "energy",
+  "echo",
+  "refresh",
+  "stoke",
+  "momentum",
+]);
+
+/** Whether a skill with this effect can't go without a cooldown. */
+export function needsCooldown({ type, boost }: EffectPlan): boolean {
+  return COOLDOWN_EFFECTS.has(type) || boost === "ramp";
+}
+
+/** Power points for a skill. Wishes and repeatable skills have another cooldown than usual. */
 export function budgetFor(
   cost: number,
   drawback?: Drawback,
@@ -247,6 +265,7 @@ export function balance(
   wanted: readonly WeightedEffect[],
   budget: number,
   addsDamage = true,
+  smallest = SMALLEST_EFFECT,
 ): Effect[] {
   const core = wanted.filter((effect) => effect.core);
   const shared =
@@ -267,15 +286,14 @@ export function balance(
   });
   const tooSmall = effects
     .map((effect, index) => ({ index, power: powerOf([effect]) }))
-    .filter(
-      ({ index, power }) => !wanted[index]?.core && power < SMALLEST_EFFECT,
-    )
+    .filter(({ index, power }) => !wanted[index]?.core && power < smallest)
     .at(-1);
   if (tooSmall) {
     return balance(
       wanted.filter((_, index) => index !== tooSmall.index),
       budget,
       addsDamage,
+      smallest,
     );
   }
   return spendLeftover(effects, budget, addsDamage);

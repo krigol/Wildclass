@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { budgetFor, effectsAt, powerOf } from "./balance";
 import { type Direction, directionFor } from "./direction";
-import { IDEAS, type Idea } from "./ideas";
+import { IDEAS, type Idea, pickIdea } from "./ideas";
 import {
   buildSkill,
   DRAWBACKS,
@@ -37,6 +37,28 @@ describe("buildSkill", () => {
       { type: "freeze", amount: 1 },
       { type: "damage", amount: 8 },
     ]);
+  });
+
+  it("gives a repeatable skill no cooldown and less power", () => {
+    const idea = pickIdea(
+      { mix: ["fire"], known: [], repeatable: true },
+      () => 0.99,
+    );
+    const effects = [{ type: "burn", weight: 2 }];
+    const [skill, usual] = [true, false].map((repeatable) =>
+      buildSkill(
+        { ...proposal, effects },
+        directionFor(["fire"], { idea, repeatable }),
+      ),
+    );
+    expect(skill?.cooldown).toBe(0);
+    expect(skill?.effects).toEqual([
+      { type: "damage", amount: 4 },
+      { type: "burn", amount: 1 },
+    ]);
+    expect(usual?.cooldown).toBe(1);
+    expect(powerOf(skill?.effects ?? [])).toBe(6);
+    expect(powerOf(usual?.effects ?? [])).toBe(8);
   });
 
   it("ignores a cost the model tries to set itself", () => {

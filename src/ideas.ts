@@ -1,11 +1,13 @@
+import { needsCooldown } from "./balance";
 import { ENERGY_PER_TURN } from "./fight";
 import type { Random, TypeMix } from "./levelUp";
-import type {
-  Drawback,
-  EffectPlan,
-  EffectType,
-  Skill,
-  SpellClass,
+import {
+  type Drawback,
+  type EffectPlan,
+  type EffectType,
+  isAttack,
+  type Skill,
+  type SpellClass,
 } from "./skill";
 
 /**
@@ -277,6 +279,29 @@ export const IDEAS: readonly Idea[] = [
   },
 ];
 
+/** For repeatable skills of every type, because some types have no other idea for one. */
+const QUICK_ATTACK: Idea = {
+  id: "quick-attack",
+  types: [],
+  pitch: "strikes fast, and is ready to strike again at once",
+  effects: [{ type: "damage" }],
+  minCost: 1,
+  maxCost: 1,
+};
+
+/**
+ * Whether the idea still works when it is used several times a turn. What waits for
+ * something would only start over. It has to attack, because attacks set off the
+ * most of what waits for another skill.
+ */
+function canRepeat({ effects, minCost }: Idea): boolean {
+  return (
+    minCost === 1 &&
+    isAttack({ effects }) &&
+    effects.every((effect) => !effect.when && !needsCooldown(effect))
+  );
+}
+
 interface IdeaRequest {
   readonly mix: TypeMix;
   /** The hero's skills. */
@@ -285,6 +310,8 @@ interface IdeaRequest {
   readonly offered?: readonly Skill[];
   /** Types that the idea should come from, if possible. */
   readonly focus?: readonly SpellClass[];
+  /** Whether the skill will have no cooldown. */
+  readonly repeatable?: boolean;
 }
 
 /**
@@ -308,10 +335,11 @@ function setsUp(
 
 /** Returns nothing for types that have no ideas yet. */
 export function pickIdea(
-  { mix, known, offered = [], focus = [] }: IdeaRequest,
+  { mix, known, offered = [], focus = [], repeatable = false }: IdeaRequest,
   random: Random,
 ): Idea | undefined {
-  const fitting = IDEAS.filter(
+  const all = repeatable ? [...IDEAS.filter(canRepeat), QUICK_ATTACK] : IDEAS;
+  const fitting = all.filter(
     ({ types, needs, minCost }) =>
       types.every((type) => mix.includes(type)) &&
       (!needs || known.some((skill) => setsUp(skill, needs, minCost))),
@@ -322,8 +350,9 @@ export function pickIdea(
   const fresh = others.filter(
     ({ id }) => !known.some((skill) => skill.idea === id),
   );
-  const focused = fresh.filter(({ types }) =>
-    types.some((type) => focus.includes(type)),
+  const focused = fresh.filter(
+    ({ types }) =>
+      types.length === 0 || types.some((type) => focus.includes(type)),
   );
   // A known idea may come back, but two choices never share one if they can differ.
   const pool = [focused, fresh, others, fitting].find(

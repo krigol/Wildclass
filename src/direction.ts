@@ -1,3 +1,4 @@
+import { needsCooldown } from "./balance";
 import type { Idea } from "./ideas";
 import type { TypeMix } from "./levelUp";
 import {
@@ -20,6 +21,8 @@ export interface Direction {
   readonly drawbacks: readonly Drawback[];
   /** Energy to use the skill. */
   readonly cost: number;
+  /** Set if the skill has no cooldown, so it can be used several times a turn. */
+  readonly repeatable?: true;
   /** What the skill is about. */
   readonly idea?: Idea;
 }
@@ -101,6 +104,15 @@ interface DirectionOptions {
   readonly idea?: Idea | undefined;
   /** That skill's shape and special effects are left out. */
   readonly differentFrom?: Skill | undefined;
+  readonly repeatable?: boolean;
+}
+
+/** Used again, an effect that waits would only start over. Seeds each bloom. */
+const REPEATABLE_TRIGGERS: readonly Trigger[] = ["bloom"];
+
+/** A repeatable skill's idea always brings the damage, and an ally is too big for it. */
+function fitsRepeatable(type: EffectType): boolean {
+  return type !== "damage" && type !== "summon" && !needsCooldown({ type });
 }
 
 /** Allows what any of the types can do. The strongest type sets the shapes. */
@@ -111,6 +123,7 @@ export function directionFor(
     idea,
     cost = idea?.minCost ?? 1,
     differentFrom,
+    repeatable = false,
   }: DirectionOptions = {},
 ): Direction {
   const { minCost = 1, maxCost = MAX_COST } = idea ?? {};
@@ -118,7 +131,11 @@ export function directionFor(
     throw new RangeError(`The skill can't cost ${cost} energy`);
   }
   const rules = types.map((type) => TYPE_RULES[type]);
-  const effects = new Set(rules.flatMap((rule) => rule.effects));
+  const effects = new Set(
+    rules
+      .flatMap((rule) => rule.effects)
+      .filter((type) => !repeatable || fitsRepeatable(type)),
+  );
   for (const { type } of differentFrom?.effects ?? []) {
     // Damage and one special effect must stay, or there is nothing to design.
     if (type !== "damage" && effects.size > 2) effects.delete(type);
@@ -131,11 +148,15 @@ export function directionFor(
         shape !== differentFrom?.shape,
     ),
     effects: [...effects],
-    triggers: [...new Set(rules.flatMap((rule) => rule.triggers))],
+    triggers: [...new Set(rules.flatMap((rule) => rule.triggers))].filter(
+      (trigger) => !repeatable || REPEATABLE_TRIGGERS.includes(trigger),
+    ),
     drawbacks: [...new Set(rules.flatMap((rule) => rule.drawbacks))].filter(
-      (drawback) => drawback !== "health" || mayCostHealth(types, known),
+      (drawback) =>
+        drawback === "health" ? mayCostHealth(types, known) : !repeatable,
     ),
     cost,
+    ...(repeatable ? { repeatable } : {}),
     ...(idea ? { idea } : {}),
   };
 }
