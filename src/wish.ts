@@ -369,10 +369,11 @@ const OWNERS: Readonly<Partial<Record<EffectType, readonly SpellClass[]>>> = {
   echo: ["storm"],
 };
 
-function readTypes(
+export function readTypes(
   value: unknown,
   effects: readonly EffectPlan[],
-  skills: readonly Skill[],
+  /** The types of the hero's other skills. */
+  known: readonly SpellClass[],
 ): SpellClass[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new InvalidSkillError("The skill has no type");
@@ -389,7 +390,7 @@ function readTypes(
   // The model is told that this effect works with every skill of the hero, so the
   // hero's types join those of the wish.
   const waits = effects.some(({ when }) => when === "skill");
-  const shared = waits ? skills.flatMap(({ types }) => types) : [];
+  const shared = waits ? known : [];
   const possible = [...new Set([...wanted, ...needed, ...shared])];
   const choose = (important: readonly SpellClass[]): SpellClass[] => {
     const chosen = [...new Set([...important, ...possible])].slice(
@@ -1076,11 +1077,13 @@ function noteOn(
 }
 
 /** A skill that works once per fight can't get stronger with each use. */
-function withoutGrowth(effects: readonly WeightedEffect[]): WeightedEffect[] {
+export function withoutGrowth<Plan extends EffectPlan>(
+  effects: readonly Plan[],
+): Plan[] {
   return effects.map((effect) => {
     if (effect.boost !== "ramp") return effect;
     const { boost: _, ...plain } = effect;
-    return plain;
+    return plain as Plan;
   });
 }
 
@@ -1144,7 +1147,11 @@ export function buildDesign(
   const skill: Skill = {
     name,
     flavour: isHonest(flavour, effects) ? flavour : plainFlavour,
-    types: readTypes(proposal.types, effects, skills),
+    types: readTypes(
+      proposal.types,
+      effects,
+      skills.flatMap((known) => known.types),
+    ),
     shape: summons ? "summon" : otherShape,
     cost,
     cooldown,

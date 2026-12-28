@@ -471,6 +471,8 @@ export async function levelUpChoices(
   model: SkillModel,
   random: Random,
   rescue: Rescue<Goal>,
+  /** The player can leave with a fusion while the model still designs. */
+  isWanted: () => boolean = () => true,
 ): Promise<Choice[]> {
   const { strengthen, twist, somethingNew } = levelUpTypes(
     usage,
@@ -529,6 +531,7 @@ export async function levelUpChoices(
     strengthen,
     sameMix ? [strengthen[0]] : [],
   );
+  if (!isWanted()) return choices;
   if (sameMix) {
     await design("twist", twist, [twist[0]], first);
   } else {
@@ -537,6 +540,8 @@ export async function levelUpChoices(
     await design("twist", twist, rare);
   }
   // The new type has to show how it plays, so the idea comes from it.
-  if (somethingNew) await design("new", somethingNew, [somethingNew[0]]);
+  if (somethingNew && isWanted()) {
+    await design("new", somethingNew, [somethingNew[0]]);
+  }
   return choices;
 }

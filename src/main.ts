@@ -459,9 +459,12 @@ function rescue<Goal extends string>(
   level: number,
   titles: Readonly<Record<Goal, string>>,
   place: (panel: HTMLElement) => void,
+  /** False once the player moved on, because this may then be another run. */
+  isWanted: () => boolean = () => true,
 ): Rescue<Goal> {
   return {
     onFailure: ({ goal, problem, timing }) => {
+      if (!isWanted()) return;
       timedSkills.push({
         ...timing,
         name: titles[goal],
@@ -717,7 +720,8 @@ async function showLevelUp(
       run,
       ollamaModel,
       Math.random,
-      rescue(level, CHOICE_TITLES, showNote),
+      rescue(level, CHOICE_TITLES, showNote, () => !isFinished),
+      () => !isFinished,
     );
     // The player already took a fusion, so the run went on.
     if (isFinished) return;

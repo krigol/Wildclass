@@ -150,6 +150,28 @@ describe("a fused skill", () => {
     expect(() => buildFusion(copy, request)).toThrow("name of an old skill");
   });
 
+  it("is refused if it works only once and neither skill did", () => {
+    const energy = made("Tinder", [
+      { type: "energy", amount: 1, when: "burn" },
+      { type: "burn", amount: 3 },
+    ]);
+    const jab = made("Jab", [
+      { type: "damage", amount: 4 },
+      { type: "weaken", amount: 1 },
+    ]);
+    const energyFor = (when: string) => ({
+      ...effect("give_energy", when),
+      lasts: "whole_fight",
+    });
+    const huge = proposal(
+      energyFor("each_time_enemy_hits_hero"),
+      [energyFor("each_time_enemy_burns")],
+      { types: ["shadow"] },
+    );
+    const asked = { ...request, parts: [jab, energy] } as const;
+    expect(() => buildFusion(huge, asked)).toThrow("neither skill had");
+  });
+
   it("has another link than the version before it", () => {
     const again = { ...request, differentFrom: buildFusion(answer, request) };
     const renamed = { ...answer, name: "The Gnawing Wall" };
@@ -184,7 +206,7 @@ describe("a fused skill", () => {
 
 describe("two skills added up", () => {
   it("do everything that both did, with higher numbers", () => {
-    const sum = combineSkills([wall, bite]);
+    const sum = combineSkills({ parts: [wall, bite], others: [] });
     expect(sum).toMatchObject({ types: ["physical", "nature"], cost: 2 });
     expect(sum.effects.map(({ type }) => type)).toEqual(["shield", "damage"]);
     expect(sum.effects[0]?.amount).toBeGreaterThan(9);
@@ -195,7 +217,10 @@ describe("two skills added up", () => {
 
   it("put the same effect together, and keep the price and the practice", () => {
     const oath = { ...bite, drawback: "once", trained: true } as const;
-    const sum = combineSkills([oath, made("Claw", bite.effects)]);
+    const sum = combineSkills({
+      parts: [oath, made("Claw", bite.effects)],
+      others: [],
+    });
     expect(sum.effects).toHaveLength(1);
     expect(sum.effects[0]?.amount).toBeGreaterThan(16);
     expect(sum).toMatchObject({ drawback: "once", trained: true });
@@ -203,15 +228,45 @@ describe("two skills added up", () => {
 
   it("wait as long as the slower one, but no longer than any new skill", () => {
     const slow = { ...bite, cooldown: 4 };
-    expect(combineSkills([wall, slow]).cooldown).toBe(4);
-    expect(combineSkills([wall, { ...bite, cooldown: 6 }]).cooldown).toBe(4);
+    expect(combineSkills({ parts: [wall, slow], others: [] }).cooldown).toBe(4);
+    expect(
+      combineSkills({ parts: [wall, { ...bite, cooldown: 6 }], others: [] })
+        .cooldown,
+    ).toBe(4);
+  });
+
+  it("don't promise growth to a skill that works once", () => {
+    const blade = made("Rising Blade", [
+      { type: "damage", amount: 5, boost: "ramp" },
+    ]);
+    const oath = made("Last Oath", [{ type: "heal", amount: 14 }], {
+      drawback: "once",
+    });
+    const sum = combineSkills({ parts: [blade, oath], others: [] });
+    expect(sum.effects.map(({ boost }) => boost)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("keep a type that another skill of the hero can set off", () => {
+    const gale = made("Cold Gale", bite.effects, { types: ["frost", "storm"] });
+    const echoes = made(
+      "Dark Echoes",
+      [{ type: "damage", amount: 3, when: "skill" }],
+      { types: ["shadow", "fire"] },
+    );
+    const others = [BASE_SKILLS.fire];
+    const sum = combineSkills({ parts: [gale, echoes], others });
+    expect(sum.types).toContain("fire");
+    expect(sum.types).toHaveLength(3);
   });
 
   it("get cheaper if there is no number to raise", () => {
-    const call = combineSkills([
-      wolves,
-      made("Echo", [{ type: "echo", amount: 1 }]),
-    ]);
+    const call = combineSkills({
+      parts: [wolves, made("Echo", [{ type: "echo", amount: 1 }])],
+      others: [],
+    });
     expect(call).toMatchObject({ cost: 1, shape: "summon" });
   });
 });
@@ -245,7 +300,7 @@ describe("the three options", () => {
     );
     return { problem, options, names: options.map(({ name }) => name) };
   };
-  const sum = combineSkills(request.parts).name;
+  const sum = combineSkills(request).name;
 
   it("are both added up, and two different versions by the model", async () => {
     // The second answer repeats the first link, so the model is asked again.

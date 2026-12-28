@@ -36,6 +36,7 @@ import {
   MAX_TYPES,
   meanings,
   readEffects,
+  readTypes,
   SKILL_BOOST_WORDS,
   SKILL_WHEN_WORDS,
   setupFor,
@@ -43,6 +44,7 @@ import {
   WHEN_WORDS,
   WISH_SCHEMA,
   type Words,
+  withoutGrowth,
 } from "./wish";
 
 /**
@@ -87,10 +89,10 @@ function marksOf(
   };
 }
 
-/** All effects of both. What both do at the same time becomes one effect. */
-function addedUp([one, other]: FusionRequest["parts"]): Effect[] {
+/** What both do at the same time becomes one effect. */
+function addedUp(all: readonly Effect[]): Effect[] {
   const effects = new Map<string, Effect>();
-  for (const { amount, ...plan } of [...one.effects, ...other.effects]) {
+  for (const { amount, ...plan } of all) {
     const key = [plan.type, plan.when, plan.boost, plan.lasts].join();
     const sum = amount + (effects.get(key)?.amount ?? 0);
     effects.set(key, { ...plan, amount: Math.min(sum, maxOf(plan)) });
@@ -106,12 +108,16 @@ function combinedName([one, other]: FusionRequest["parts"]): string {
 }
 
 /** Both skills at once, with higher numbers. It needs no model, so it always works. */
-export function combineSkills(parts: FusionRequest["parts"]): Skill {
+export function combineSkills({
+  parts,
+  others,
+}: Pick<FusionRequest, "parts" | "others">): Skill {
   const [one, other] = parts;
   const drawback = (["once", "health"] as const).find((price) =>
     parts.some((part) => part.drawback === price),
   );
-  const effects = addedUp(parts);
+  const all = parts.flatMap((part) => part.effects);
+  const effects = addedUp(drawback === "once" ? withoutGrowth(all) : all);
   const growing = effects.filter(growsWithTraining);
   const energy = Math.min(MAX_COST, one.cost + other.cost);
   // Without a number to raise, it gets cheaper instead.
@@ -125,11 +131,14 @@ export function combineSkills(parts: FusionRequest["parts"]): Skill {
   const types = [0, 1, 2].flatMap((place) =>
     parts.flatMap((part) => part.types[place] ?? []),
   );
+  const known = others
+    .flatMap((skill) => skill.types)
+    .filter((type) => types.includes(type));
   const isSummon = effects.some(({ type }) => type === "summon");
   return {
     name: combinedName(parts),
     flavour: `${one.name} and ${other.name}, in one breath.`,
-    types: [...new Set(types)].slice(0, MAX_TYPES),
+    types: readTypes(types, effects, known),
     shape: isSummon ? "summon" : one.shape,
     cost,
     // Skills from before there was a longest cooldown can have even more.
@@ -154,10 +163,13 @@ export function combineSkills(parts: FusionRequest["parts"]): Skill {
 }
 
 /** The model's versions should never be weaker than simply adding the skills up. */
-function powerFor(parts: FusionRequest["parts"]): number {
-  const { effects, cost, drawback } = combineSkills(parts);
+function powerFor(request: FusionRequest): number {
+  const { effects, cost, drawback } = combineSkills(request);
   const rate = powerOf(effects) / budgetFor(cost, drawback);
-  return Math.min(MOST_POWER, Math.max(FUSION_POWER[rankOf(parts)], rate));
+  return Math.min(
+    MOST_POWER,
+    Math.max(FUSION_POWER[rankOf(request.parts)], rate),
+  );
 }
 
 interface Gifts {
@@ -535,10 +547,17 @@ export function buildFusion(proposal: unknown, request: FusionRequest): Skill {
     },
     {
       skills: others,
-      power: powerFor(parts),
+      power: powerFor(request),
       plainFlavour: "Two old tricks become a new one.",
     },
   );
+  // Too much for its cost makes a skill work only once, whatever the model wanted.
+  if (
+    skill.drawback &&
+    !parts.some((part) => part.drawback === skill.drawback)
+  ) {
+    throw new InvalidSkillError("It has a price that neither skill had");
+  }
   if (!skill.effects.some((effect) => isLink(effect, parts))) {
     throw new InvalidSkillError("The link got lost");
   }
@@ -604,7 +623,7 @@ export async function fuseAllWays(
   model: FusionModel,
   { made, onMade, onFailure, isWanted }: FusionWork,
 ): Promise<string | undefined> {
-  if (made.every(({ byAi }) => byAi)) onMade(combineSkills(request.parts));
+  if (made.every(({ byAi }) => byAi)) onMade(combineSkills(request));
   let last = made.findLast(({ byAi }) => byAi);
   let missing = MODEL_VERSIONS - made.filter(({ byAi }) => byAi).length;
   for (; missing > 0 && isWanted(); missing--) {
