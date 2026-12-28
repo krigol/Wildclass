@@ -288,8 +288,13 @@ export function drawHero(
   time: number,
   motion: Motion = AT_REST,
 ): void {
-  const { lift } = motion;
-  drawShadow(stage, [x, y - size * 0.011], size * 0.38, 0.42 * (1 - lift));
+  const { lift, opacity } = motion;
+  drawShadow(
+    stage,
+    [x, y - size * 0.011],
+    size * 0.38,
+    0.42 * (1 - lift) * opacity,
+  );
   const feet: Point = [x, y - lift * size];
   drawLit(
     stage,
