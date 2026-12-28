@@ -196,6 +196,18 @@ main:has(.fighting) #log {
     0 0 0.3em #0b2b33,
     0 0 0.4em #0b2b33;
 }
+/* The key that uses the skill. It is square, so that it doesn't look like a cost. */
+.fighting .icon .key {
+  top: -0.4em;
+  right: -0.4em;
+  min-width: 1.4em;
+  border: 0.1em solid #2b1a22;
+  border-bottom-width: 0.2em;
+  border-radius: 0.3em;
+  background: #f0dcb4;
+  color: #3a1c14;
+  line-height: 1.25;
+}
 .fighting .icon .wait {
   display: grid;
   place-content: center;
