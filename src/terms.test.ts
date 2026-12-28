@@ -57,40 +57,42 @@ it("refuses an answer that breaks the rules", () => {
   }
 });
 
-it("leaves the rest of the wish for the design", () => {
-  const rest = (wish: string, cost_words: string, cooldown_words: string) =>
-    withoutTerms({ ...answer, cost_words, cooldown_words }, wish);
-  expect(rest("Big cooldown big shield", "", "big cooldown")).toBe(
-    "big shield",
-  );
-  expect(rest("Stun him for 1 energy.", "1 energy", "")).toBe("Stun him.");
-  expect(rest("cheap shield with no cooldown", "cheap", "no cooldown")).toBe(
-    "shield",
-  );
-  expect(rest("big cooldown, a wall of ice", "", "big cooldown")).toBe(
-    "a wall of ice",
-  );
-  expect(rest("Stun him for 1 energy and burn him", "1 energy", "")).toBe(
-    "Stun him and burn him",
-  );
-  // Only whole words count, and the end of a wish stays if it isn't about the terms.
-  expect(rest("cheapest trick, but cheap", "cheap", "")).toBe("cheapest trick");
-  expect(rest("a cheap wolf to hunt with", "cheap", "")).toBe(
-    "wolf to hunt with",
-  );
-  expect(rest("a dart with a long cooldown", "", "long cooldown")).toBe(
-    "a dart",
-  );
-  expect(
-    rest(
-      "a wall that has a low cost and a long cooldown",
-      "low cost",
-      "long cooldown",
-    ),
-  ).toBe("a wall");
-  const twice = "burn him every turn, and I can use it every turn";
-  expect(rest(twice, "", "every turn")).toBe(twice);
+it.each([
+  // [wish, cost words, cooldown words, what is left]
+  ["Big cooldown big shield", "", "big cooldown", "big shield"],
+  ["big cooldown, a wall of ice", "", "big cooldown", "a wall of ice"],
+  ["Stun him for 1 energy.", "1 energy", "", "Stun him."],
+  ["cheap shield with no cooldown", "cheap", "no cooldown", "shield"],
+  ["a dart with a long cooldown", "", "long cooldown", "a dart"],
+  ["deal damage, cooldown of 3 turns", "", "3 turns", "deal damage"],
+  ["It costs 1 energy and burns him", "1 energy", "", "burns him"],
+  ["I want a big cooldown and a wall", "", "big cooldown", "a wall"],
+  [
+    "a wall that has a low cost and a long cooldown",
+    "low cost",
+    "long cooldown",
+    "a wall",
+  ],
+  // Only whole words count.
+  ["cheapest trick, but cheap", "cheap", "", "cheapest trick"],
+])("leaves only the skill itself of %j", (wish, cost, cooldown, rest) => {
+  const quotes = { cost_words: cost, cooldown_words: cooldown };
+  expect(withoutTerms({ ...answer, ...quotes }, wish)).toBe(rest);
+});
+
+it.each([
+  // In the middle, the words can belong to something that stays.
+  ["hit him with a cheap wolf", "cheap", ""],
+  ["call a bear and a cheap wolf", "cheap", ""],
+  ["trade my health for a cheap shield", "cheap", ""],
+  ["for a cheap shield, hurt me", "cheap", ""],
+  ["Stun him for 1 energy and burn him", "1 energy", ""],
+  // The first "every turn" is about the burn.
+  ["burn him every turn, and I can use it every turn", "", "every turn"],
   // Words that aren't there change nothing, and something always stays.
-  expect(rest("a dart", "cheap", "")).toBe("a dart");
-  expect(rest("low cost", "low cost", "")).toBe("low cost");
+  ["a dart", "cheap", ""],
+  ["low cost", "low cost", ""],
+])("leaves %j whole", (wish, cost, cooldown) => {
+  const quotes = { cost_words: cost, cooldown_words: cooldown };
+  expect(withoutTerms({ ...answer, ...quotes }, wish)).toBe(wish);
 });

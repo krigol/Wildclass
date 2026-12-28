@@ -38,8 +38,11 @@ const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
 /** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
-const LOOSE_END =
-  /(?:[\s,.;:]*\b(?:for|with|and|but|at|that has|has|have|a|of))+[\s,.;:]*$/i;
+const LEAD_UP =
+  /(?:[\s,.;:]*\b(?:(?:it |that )?ha(?:s|ve)|for|with|and|but|at|of|an?))*(?:[\s,.;:]*\b(?:(?:it |that )?costs?|cooldown)(?: of)?)?[\s,.;:]*$/i;
+
+/** What can come before the words at the start of a wish without saying anything. */
+const OPENING = /^\s*(?:i want\s+|it (?:has|costs)\s+)?(?:an?\s+|the\s+)?$/i;
 
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
@@ -160,6 +163,24 @@ export function readTerms(answer: unknown, wish: string): Terms {
 }
 
 /**
+ * Takes the words out only at the start or the end of a wish. In the middle they can
+ * belong to something that stays, as in "hit him with a cheap wolf", so it stays whole.
+ */
+function withoutPart(wish: string, part: readonly string[]): string {
+  const found = finder(part).exec(wish);
+  if (!found) return wish;
+  const before = wish.slice(0, found.index);
+  const after = wish.slice(found.index + found[0].length);
+  // Said twice, the words may be about the effect in one of the two places.
+  if (finder(part).test(after)) return wish;
+  if (!/[\p{L}\p{N}]/u.test(after)) {
+    return `${before.replace(LEAD_UP, "").trimEnd()}${after.trim()}`;
+  }
+  if (!OPENING.test(before)) return wish;
+  return after.replace(/^[\s,.;:]*(?:(?:and|but)\s+)?/i, "");
+}
+
+/**
  * What the wish says about the skill itself. The cost and the cooldown are settled
  * before the skill is designed, and "big cooldown" only makes a small model add effects
  * that have to do with waiting.
@@ -171,16 +192,7 @@ export function withoutTerms(answer: unknown, wish: string): string {
     ...(cost === undefined ? [] : quotedParts(answer.cost_words)),
     ...(cooldown === undefined ? [] : quotedParts(answer.cooldown_words)),
   ];
-  const rest = settled.reduce((left, part) => {
-    const found = finder(part).exec(left);
-    if (!found) return left;
-    const before = left.slice(0, found.index).replace(LOOSE_END, "");
-    const after = left.slice(found.index + found[0].length);
-    // Said twice, the words may be about the effect in one of the two places.
-    if (finder(part).test(after)) return left;
-    return `${before}${/^\p{P}/u.test(after) ? "" : " "}${after.trim()}`
-      .replace(/^[\s,.;:]+/, "")
-      .trim();
-  }, wish);
+  // Twice, because one of them can stand between the other and the end of the wish.
+  const rest = [...settled, ...settled].reduce(withoutPart, wish);
   return /\p{L}/u.test(rest) ? rest : wish;
 }
