@@ -173,6 +173,17 @@ describe("a fused skill", () => {
     }
     const price = { ...answer, drawback: "once" };
     expect(() => buildFusion(price, request)).toThrow("drawback");
+    // Only the bite's own attack is left of it, and that isn't something it does.
+    const lonely = proposal(
+      effect("weaken_enemy", "each_time_hero_attacks"),
+      [],
+      {
+        types: ["shadow"],
+        extra: "weaken_enemy",
+      },
+    );
+    const hexed = { ...request, parts: [hex, bite] } as const;
+    expect(() => buildFusion(lonely, hexed)).toThrow("skills got lost");
     const copy = { ...answer, name: "stone wall" };
     expect(() => buildFusion(copy, request)).toThrow("name of an old skill");
   });
@@ -197,6 +208,20 @@ describe("a fused skill", () => {
     );
     const asked = { ...request, parts: [jab, energy] } as const;
     expect(() => buildFusion(huge, asked)).toThrow("neither skill had");
+  });
+
+  it("has a boost from pain as its link only if it costs health", () => {
+    const pact = { ...bite, name: "Shadow Pact", drawback: "health" } as const;
+    const asked = { ...request, parts: [wall, pact] } as const;
+    const brace = effect(
+      "shield_hero",
+      "at_once",
+      "double_if_hero_nearly_dead",
+    );
+    const free = proposal(brace, [effect("hurt_enemy")]);
+    expect(() => buildFusion(free, asked)).toThrow("link got lost");
+    const paid = buildFusion({ ...free, drawback: "health" }, asked);
+    expect(paid.drawback).toBe("health");
   });
 
   it("is refused if its own allies or fire are gone too early", () => {
