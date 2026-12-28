@@ -217,12 +217,14 @@ function skillSlot(
       ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
       : []),
     ...(bonus > 0 ? [create("span", "bonus", `+${bonus}`)] : []),
+    create("span", "key", `${index + 1}`),
   );
   icon.type = "button";
   // A disabled button gets no focus, so the keyboard couldn't open its card.
   icon.ariaDisabled = String(!usable);
   icon.dataset.key = `use-${index}`;
   icon.ariaLabel = `${label}: ${skill.name}`;
+  icon.ariaKeyShortcuts = `${index + 1}`;
   icon.setAttribute("aria-describedby", card.id);
   const [main, accent = main] = skill.types;
   if (main) icon.dataset.class = main;

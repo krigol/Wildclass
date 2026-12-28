@@ -77,6 +77,7 @@ import {
   type Stage,
 } from "./savedRun";
 import type { Skill } from "./skill";
+import { skillOfKey } from "./skillKeys";
 import { slimeLook } from "./slimeLook";
 import { startView } from "./startView";
 import { stayAwake } from "./stayAwake";
@@ -135,6 +136,19 @@ function show(...content: HTMLElement[]): void {
   heading.tabIndex = -1;
   heading.focus();
 }
+
+/** The number keys use the skills of a fight. Other screens have none of these buttons. */
+document.addEventListener("keydown", (event) => {
+  const index = skillOfKey(event);
+  const icon = screen.querySelector<HTMLElement>(`[data-key="use-${index}"]`);
+  if (!icon || icon.ariaDisabled === "true") return;
+  event.preventDefault();
+  // Enter then ends the turn, instead of using whichever skill was clicked last.
+  screen
+    .querySelector<HTMLElement>('[data-key="end-turn"]')
+    ?.focus({ preventScroll: true });
+  icon.click();
+});
 
 /** Keeps the run in the browser, so that it survives closing the page. */
 function save(run: Run, stage: Stage): void {
