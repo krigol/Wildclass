@@ -44,7 +44,7 @@ it("leaves the rest of the wish for the design", () => {
   expect(rest("Big cooldown big shield", "", "big cooldown")).toBe(
     "big shield",
   );
-  expect(rest("Stun him for 1 energy.", "1 energy", "")).toBe("Stun him");
+  expect(rest("Stun him for 1 energy.", "1 energy", "")).toBe("Stun him.");
   expect(rest("cheap shield with no cooldown", "cheap", "no cooldown")).toBe(
     "shield",
   );

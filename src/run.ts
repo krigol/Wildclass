@@ -5,7 +5,7 @@ import { BASE_SKILLS } from "./baseSkills";
 import { pickCost } from "./cost";
 import { directionFor } from "./direction";
 import { enemyAt } from "./enemies";
-import { type EventChoice, type Result, shareOf } from "./events";
+import { EVENTS, type EventChoice, type Result, shareOf } from "./events";
 import { type Fight, type Hero, maxHealth, startFight } from "./fight";
 import type { FusionRequest } from "./fusion";
 import type { Gear } from "./gear";
@@ -16,6 +16,7 @@ import {
   EXPERIENCE,
   makePath,
   type Path,
+  type Plan,
   type Stop,
 } from "./path";
 import { isBasic, type Skill, type SpellClass } from "./skill";
@@ -104,9 +105,45 @@ export function startRun(picks: readonly StartingPick[], random: Random): Run {
     },
     usage: NO_USAGE,
     experience: 0,
-    path: makePath(actPlan(1), random),
+    path: makePath(actPlan(1), random, hasQuietFights),
     route: [],
   };
+}
+
+/** What an event can give, depending on the choice and on luck. */
+const EVENT_EXPERIENCE = [
+  ...new Set(
+    Object.values(EVENTS).flatMap(({ choices }) =>
+      choices.flatMap(({ results }) =>
+        results.map(({ experience = 0 }: Result) => experience),
+      ),
+    ),
+  ),
+];
+
+/**
+ * Whether every route through the first act has a normal fight that brings no
+ * level, whatever its events give. That fight brings the first gear.
+ */
+export function hasQuietFights(plan: Plan): boolean {
+  const isSure = (step: number, index: number, before: number): boolean => {
+    const stop = plan[step]?.[index];
+    if (!stop) return false;
+    const gains =
+      stop.place === "event" ? EVENT_EXPERIENCE : [EXPERIENCE[stop.place]];
+    return gains.every((gain) => {
+      const after = before + gain;
+      const limit = experienceLimit(1);
+      const isQuiet =
+        levelFor(Math.min(after, limit)) === levelFor(Math.min(before, limit));
+      if (stop.place === "fight" && isQuiet) return true;
+      return (
+        stop.next.length > 0 &&
+        stop.next.every((next) => isSure(step + 1, next, after))
+      );
+    });
+  };
+  return (plan[0] ?? []).every((_, index) => isSure(0, index, 0));
 }
 
 function stopAt(path: Path, { step, index }: Position): Stop {
@@ -163,16 +200,33 @@ export function finishFight(run: Run, fight: Fight): Run {
   };
 }
 
-/** The step whose fight always drops gear, so that every act has some early. */
-const FIRST_GEAR_STEP = 2;
+/** The step whose fight drops gear in every act after the first. */
+const GEAR_STEP = 2;
 
-/** Whether winning here brings a piece of gear. After the last boss, there is no use for it. */
+/**
+ * Whether a normal fight brings gear, once in each act. In the first act, all early
+ * fights bring a level, so the gear waits for the first one that doesn't. Every
+ * route has one, because of `hasQuietFights`.
+ */
+function fightDropsGear(run: Run): boolean {
+  if (run.act > 1) return run.route.length === GEAR_STEP;
+  const elites = run.route.filter(
+    (position) => stopAt(run.path, position).place === "elite",
+  );
+  const hasDropped = run.hero.gear.length > elites.length;
+  return !hasDropped && !canLevelUp(run);
+}
+
+/**
+ * Whether the fight that was just won brings a piece of gear. The run must already
+ * have its experience. After the last boss, there is no use for gear.
+ */
 export function dropsGear(run: Run): boolean {
   const place = currentStop(run)?.place;
   return (
     place === "elite" ||
     (place === "boss" && run.act < LAST_ACT) ||
-    (place === "fight" && run.route.length === FIRST_GEAR_STEP)
+    (place === "fight" && fightDropsGear(run))
   );
 }
 

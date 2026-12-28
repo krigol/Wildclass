@@ -156,6 +156,6 @@ export function withoutTerms(answer: unknown, wish: string): string {
     const before = rest.slice(0, start).replace(LOOSE_END, "");
     rest = `${before} ${rest.slice(start + words.length)}`.trim();
   }
-  rest = rest.replace(LOOSE_END, "").replace(/^[\s,.;:]+|\s+(?=\s)/g, "");
+  rest = rest.replace(LOOSE_END, "").replace(/^[\s,.;:]+|\s+(?=[\s,.;:])/g, "");
   return /\p{L}/u.test(rest) ? rest : wish;
 }

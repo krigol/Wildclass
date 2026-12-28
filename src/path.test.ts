@@ -6,6 +6,7 @@ import {
   makePath,
   type Path,
 } from "./path";
+import { hasQuietFights } from "./run";
 
 /** Random numbers that are the same in every test run. */
 function seeded(seed: number): () => number {
@@ -17,7 +18,11 @@ function seeded(seed: number): () => number {
 }
 
 const pathsOf = (act: Act): readonly Path[] =>
-  Array.from({ length: 300 }, (_, index) => makePath(act, seeded(index + 1)));
+  Array.from({ length: 300 }, (_, index) =>
+    act === ACTS[0]
+      ? makePath(act, seeded(index + 1), hasQuietFights)
+      : makePath(act, seeded(index + 1)),
+  );
 const placesIn = (path: Path) => path.flat().map(({ place }) => place);
 
 describe.each(ACTS)("a path through $name", (act) => {

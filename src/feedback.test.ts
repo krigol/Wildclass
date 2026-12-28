@@ -81,7 +81,8 @@ describe("the run report", () => {
       `${iceSpike.name} (Frost, 1 energy, no cooldown, by AI)`,
     );
     expect(report).toContain("AI: 1 of 2 answers were usable");
-    expect(report).toContain("AI time at level 2, Frozen Echo: 2.0 s");
+    expect(report).toContain("AI answer not usable at level 2, Twist");
+    expect(report).not.toContain("Frozen Echo");
   });
 });
 

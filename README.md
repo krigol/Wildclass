@@ -45,7 +45,7 @@ A hero always keeps a basic attack, so the last one can't be fused.
 
 ### Monster cores
 
-The fight in step 2, every elite and the bosses of the first two acts have a monster core, and the slime consumes it in one of two forms. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
+Every elite, the bosses of the first two acts and one normal fight in each act have a monster core, and the slime consumes it in one of two forms. In Act 1, that is the first normal fight without a level-up, so the two don't come at once. Every route has one. In Acts 2 and 3, it is the fight in step 2. A core works by itself, has no slot and stacks for the whole run. One form builds on the hero's skills, and the other bends a rule of the game, such as "your shield no longer fades". The code calls cores "gear".
 
 1. `src/gear.ts` holds what a core is and the rules it can bend. `src/fight.ts` makes them true.
 2. `src/forge.ts` picks which options the AI sees, asks it to make a core from the beaten monster, the fight and the hero's skills, then checks the answer and sets the numbers. Every core is worth about the same.
@@ -67,7 +67,7 @@ The game saves the run in the browser after every step, so it goes on exactly wh
 
 ## Playtest feedback
 
-Every run ends with one report: the result, the game version, the hero's skills, a line for each stop and level-up, and how long the AI took. `src/runLog.ts` writes the lines during the run and `src/feedback.ts` puts the report together.
+Every run ends with one report: the result, the game version, the hero's skills, a line for each stop and level-up, how long the AI took on average, and why any of its answers couldn't be used. `src/runLog.ts` writes the lines during the run and `src/feedback.ts` puts the report together.
 
 - **Give feedback** opens a Google Form in the owner's account with the report filled in. The report is part of the link, so opening the form already sends it to Google. No answer is saved until the player submits it, and they don't need an account.
 - **Copy the report** copies the same text, to paste into a chat.
