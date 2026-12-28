@@ -96,9 +96,7 @@ function roads(from: number, to: number, random: Random): number[][] {
 }
 
 /** The least experience that any route gives before the boss. */
-export function leastExperience(
-  path: readonly (readonly Pick<Stop, "place" | "next">[])[],
-): number {
+export function leastExperience(path: Plan): number {
   let after: number[] = [];
   for (const stops of [...path].reverse()) {
     after = stops.map(({ place, next }) => {
@@ -109,11 +107,18 @@ export function leastExperience(
   return Math.min(...after);
 }
 
+/** Places by step, before it is decided who or what waits there. */
+export type Plan = readonly (readonly Pick<Stop, "place" | "next">[])[];
+
 /**
- * Turns fights into other places, as long as every route keeps enough experience
- * and each step still offers different places where it can.
+ * Turns fights into other places, as long as every route keeps enough experience,
+ * the plan stays fair, and each step still offers different places where it can.
  */
-function addPlaces(steps: Draft[][], random: Random): void {
+function addPlaces(
+  steps: Draft[][],
+  isFair: (plan: Plan) => boolean,
+  random: Random,
+): void {
   const middle = steps.slice(START_STEPS, START_STEPS + MIDDLE_STEPS);
   for (const place of SPECIAL_PLACES) {
     const options = middle.flatMap((stops, step) => {
@@ -128,14 +133,21 @@ function addPlaces(steps: Draft[][], random: Random): void {
     });
     for (const stop of shuffled(options, random)) {
       stop.place = place;
-      if (leastExperience(steps) >= ENOUGH_EXPERIENCE) break;
+      if (leastExperience(steps) >= ENOUGH_EXPERIENCE && isFair(steps)) break;
       stop.place = "fight";
     }
   }
 }
 
-/** A new random path through an act. Every route is fair, but no two are the same. */
-export function makePath(act: Act, random: Random): Path {
+/**
+ * A new random path through an act. Every route is fair, but no two are the same.
+ * An act can have its own rule for what is fair, which a plan of only fights must pass.
+ */
+export function makePath(
+  act: Act,
+  random: Random,
+  isFair: (plan: Plan) => boolean = () => true,
+): Path {
   const sizes = [
     ...Array.from({ length: START_STEPS }, () => 2),
     ...Array.from({ length: MIDDLE_STEPS }, () => 2 + pickIndex(2, random)),
@@ -151,7 +163,7 @@ export function makePath(act: Act, random: Random): Path {
       next: next[index] ?? [],
     }));
   });
-  addPlaces(steps, random);
+  addPlaces(steps, isFair, random);
 
   const events = shuffled(act.events, random);
   const dealEnemy = dealer(act.enemies, random);
