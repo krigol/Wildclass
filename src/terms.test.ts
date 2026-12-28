@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readTerms, termsPrompt, withoutTerms } from "./terms";
+import { readTerms, termsPrompt, withoutRemarks } from "./terms";
 
 const answer = {
   cost_words: "cheap",
@@ -58,59 +58,35 @@ it("refuses an answer that breaks the rules", () => {
 });
 
 it.each([
-  // [wish, cost words, cooldown words, what is left]
-  ["Big cooldown big shield", "", "big cooldown", "big shield"],
-  ["big cooldown, a wall of ice", "", "big cooldown", "a wall of ice"],
-  ["Stun him for 1 energy.", "1 energy", "", "Stun him."],
-  ["cheap shield with no cooldown", "cheap", "no cooldown", "shield"],
-  ["a dart with a long cooldown", "", "long cooldown", "a dart"],
-  ["deal damage, cooldown of 3 turns", "", "3 turns", "deal damage"],
-  ["Stun him, 1 energy.", "1 energy", "", "Stun him."],
-  ["It costs 1 energy and burns him", "1 energy", "", "burns him"],
-  ["I want a big cooldown and a wall", "", "big cooldown", "a wall"],
-  [
-    "a wall that has a low cost and a long cooldown",
-    "low cost",
-    "long cooldown",
-    "a wall",
-  ],
-  // What comes before a comma is about the skill, even if it names a cost or a cooldown.
-  [
-    "great power at a cost, long cooldown",
-    "",
-    "long cooldown",
-    "great power at a cost",
-  ],
-  ["reset my cooldown, cheap", "cheap", "", "reset my cooldown"],
-  ["big shield big cooldown", "", "big cooldown", "big shield"],
-  ["an explosion (long cooldown)", "", "long cooldown", "an explosion"],
-  // Only whole words count.
-  ["cheapest trick, but cheap", "cheap", "", "cheapest trick"],
-])("leaves only the skill itself of %j", (wish, cost, cooldown, rest) => {
-  const quotes = { cost_words: cost, cooldown_words: cooldown };
-  expect(withoutTerms({ ...answer, ...quotes }, wish)).toBe(rest);
+  ["Big cooldown big shield", "big shield"],
+  ["big cooldown, a wall of ice", "a wall of ice"],
+  ["3 turn cooldown, ice wall", "ice wall"],
+  ["a big cooldown and a big shield", "a big shield"],
+  ["a dart with a very long cooldown.", "a dart"],
+  ["an explosion (long cooldown)", "an explosion"],
+  ["a wall that has a low cost and a long cooldown", "a wall"],
+  ["low cost, long cooldown, a wall", "a wall"],
+  ["great power at a cost, long cooldown", "great power at a cost"],
+])("leaves the remarks about cost and cooldown out of %j", (wish, rest) => {
+  expect(withoutRemarks(wish, { cost: 1, cooldown: 4 })).toBe(rest);
 });
 
 it.each([
-  // In the middle, the words can belong to something that stays.
-  ["hit him with a cheap wolf", "cheap", ""],
-  ["call a bear and a cheap wolf", "cheap", ""],
-  ["trade my health for a cheap shield", "cheap", ""],
-  ["for a cheap shield, hurt me", "cheap", ""],
-  ["Stun him for 1 energy and burn him", "1 energy", ""],
-  // Without them, the last sentence would be unfinished.
-  ["a fireball that is cheap", "cheap", ""],
-  ["a wall of ice, make it cheap", "cheap", ""],
-  ["a storm I can use often", "", "use often"],
-  ["long cooldown for a huge explosion", "", "long cooldown"],
-  // The first "every turn" is about the burn.
-  ["burn him every turn, and I can use it every turn", "", "every turn"],
-  // A quote with a gap could point at the wrong "big".
-  ["big sword, big cooldown", "", "big... cooldown"],
-  // Words that aren't there change nothing, and something always stays.
-  ["a dart", "cheap", ""],
-  ["low cost", "low cost", ""],
-])("leaves %j whole", (wish, cost, cooldown) => {
-  const quotes = { cost_words: cost, cooldown_words: cooldown };
-  expect(withoutTerms({ ...answer, ...quotes }, wish)).toBe(wish);
+  "hit him with a cheap wolf",
+  "take everything he has for 1 energy",
+  "burn him every turn",
+  "give me 2 energy",
+  "reset a long cooldown",
+  "big cooldown reduction for my skills",
+  "a long cooldown is worth a huge shield",
+  "a fireball that takes 2 energy",
+  "a skill with a low cost that burns",
+  "long cooldown",
+])("leaves %j whole", (wish) => {
+  expect(withoutRemarks(wish, { cost: 1, cooldown: 4 })).toBe(wish);
+});
+
+it("leaves a remark in the wish if nothing was settled from it", () => {
+  const wish = "big cooldown big shield";
+  expect(withoutRemarks(wish, { cost: 1 })).toBe(wish);
 });

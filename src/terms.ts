@@ -37,19 +37,18 @@ const COST_WORDS = Object.keys(COSTS) as CostWord[];
 const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
-/** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
-const LEAD_UP =
-  /[\s\p{P}]*(?:\b(?:(?:it |that )?ha(?:s|ve)|for|with|and|but|at|of|an?)\s+)*(?:\b(?:(?:it |that )?cost(?:s|ing)?|cooldown)(?: of)?[\s:]+)?$/iu;
+const SIZE =
+  "(?:(?:very|really) )?(?:no|zero|low|small|tiny|short|medium|big|large|huge|high|long|\\d+[- ](?:energy|turns?))";
+const NOT_A_REMARK = "reduc|reset|refund|is\\b|for\\b|to\\b|of\\b";
 
-/** A wish can't end like this, so the words that went belonged to its last sentence. */
-const UNFINISHED =
-  /\b(?:is|it|its|it's|be|are|make|i|you|can|could|should|must|will|to|use|used|usable|cast|only|very|really|quite|so|too|as|that|which|this|the|my|his|or|in|on|no|not)$/i;
-
-/** A wish can't start like this either. */
-const HEADLESS = /^(?:is|are|to|for|with|of|in|on|at|so|or|because|if|when)\b/i;
-
-/** What can come before the words at the start of a wish without saying anything. */
-const OPENING = /^\s*(?:i want\s+|it (?:has|costs)\s+)?(?:an?\s+|the\s+)?$/i;
+/** The remarks "big cooldown" at the start and "with a big cooldown" at the end of a wish. */
+function remarks(noun: "cost" | "cooldown"): RegExp {
+  const remark = `(?:an? )?${SIZE} ${noun}`;
+  const start = `^\\s*${remark}\\b[\\s,.;:]*(?:(?:and|but) )?(?!${NOT_A_REMARK})(?=[^\\s,.;:])`;
+  const lead =
+    "(?:\\s*[,.;:(]\\s*(?:(?:and|but|with) )?|\\s+(?:with|and|but|that has) )";
+  return new RegExp(`${start}|${lead}${remark}[\\s,.;:!)]*$`, "i");
+}
 
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
@@ -126,28 +125,22 @@ export function termsPrompt(wish: string): string {
 }
 
 /**
- * The quoted words, without what is between them. The model sometimes leaves out the
- * middle, as in "once... the whole fight".
+ * Whether the words are really in the wish, and not only in an example. The model
+ * sometimes leaves out the middle, as in "once... the whole fight".
  */
-function quotedParts(words: unknown): string[][] {
-  if (typeof words !== "string") return [];
-  return words
-    .split(/\.{2,}|…/)
-    .map((part) => part.match(/[\p{L}\p{N}]+/gu) ?? [])
-    .filter((part) => part.length > 0);
-}
-
-/** Finds these words in a wish, but not as a part of another word. */
-function finder(part: readonly string[]): RegExp {
-  const letter = "[\\p{L}\\p{N}]";
-  const between = "[^\\p{L}\\p{N}]+";
-  return new RegExp(`(?<!${letter})${part.join(between)}(?!${letter})`, "iu");
-}
-
-/** Whether the words are really in the wish, and not only in an example. */
 function isQuoted(words: unknown, wish: string): boolean {
-  const parts = quotedParts(words);
-  return parts.length > 0 && parts.every((part) => finder(part).test(wish));
+  if (typeof words !== "string") return false;
+  const plain = (text: string) =>
+    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  const parts = words
+    .split(/\.{2,}|…/)
+    .map(plain)
+    .filter(Boolean);
+  // The spaces keep a part of a word from counting.
+  return (
+    parts.length > 0 &&
+    parts.every((part) => ` ${plain(wish)} `.includes(` ${part} `))
+  );
 }
 
 export function readTerms(answer: unknown, wish: string): Terms {
@@ -170,40 +163,22 @@ export function readTerms(answer: unknown, wish: string): Terms {
 }
 
 /**
- * Takes the words out only at the start or the end of a wish. In the middle they can
- * belong to something that stays, as in "hit him with a cheap wolf", so it stays whole.
+ * The wish without plain remarks such as "big cooldown". The cost and the cooldown are
+ * settled before the skill is designed, and such a remark only makes a small model add
+ * effects that have to do with waiting. All other wording stays, because code can't tell
+ * what it belongs to.
  */
-function withoutPart(wish: string, part: readonly string[]): string {
-  const found = finder(part).exec(wish);
-  if (!found) return wish;
-  const before = wish.slice(0, found.index);
-  const after = wish.slice(found.index + found[0].length);
-  // Said twice, the words may be about the effect in one of the two places.
-  if (finder(part).test(after)) return wish;
-  if (!/[\p{L}\p{N}]/u.test(after)) {
-    const rest = before.replace(LEAD_UP, "");
-    return UNFINISHED.test(rest) ? wish : `${rest}${/[.!?]/.exec(after) ?? ""}`;
-  }
-  if (!OPENING.test(before)) return wish;
-  const rest = after.replace(/^[\s\p{P}]*(?:(?:and|but)\s+)?/iu, "");
-  return HEADLESS.test(rest) ? wish : rest;
-}
-
-/**
- * What the wish says about the skill itself. The cost and the cooldown are settled
- * before the skill is designed, and "big cooldown" only makes a small model add effects
- * that have to do with waiting.
- */
-export function withoutTerms(answer: unknown, wish: string): string {
-  const { cost, cooldown } = readTerms(answer, wish);
-  if (!isRecord(answer)) return wish;
+export function withoutRemarks(
+  wish: string,
+  { cost, cooldown }: Terms,
+): string {
   const settled = [
-    ...(cost === undefined ? [] : [quotedParts(answer.cost_words)]),
-    ...(cooldown === undefined ? [] : [quotedParts(answer.cooldown_words)]),
+    ...(cost === undefined ? [] : [remarks("cost")]),
+    ...(cooldown === undefined ? [] : [remarks("cooldown")]),
   ];
-  // The words of a quote with a gap could each match in the wrong place.
-  const whole = settled.filter((parts) => parts.length === 1).flat();
-  // Twice, because one of them can stand between the other and the end of the wish.
-  const rest = [...whole, ...whole].reduce(withoutPart, wish);
-  return /\p{L}/u.test(rest) ? rest : wish;
+  // Twice, because one remark can stand between the other and the end of the wish.
+  return [...settled, ...settled].reduce(
+    (left, remark) => left.replace(remark, ""),
+    wish,
+  );
 }
