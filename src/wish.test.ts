@@ -818,6 +818,27 @@ describe("grantWish", () => {
     });
   });
 
+  it("asks for the design without the words about the cooldown", async () => {
+    const slow = {
+      ...noTerms,
+      cooldown_words: "big cooldown",
+      asked_cooldown: "4_turns",
+    };
+    const asked: string[] = [];
+    const model: WishModel = {
+      findTerms: async () => ({ answer: slow }),
+      grant: async ({ wish }) => {
+        asked.push(wish);
+        return { answer: proposal([effect("shield_hero")]) };
+      },
+    };
+    const wish = "big cooldown big shield";
+    expect(await grantWish({ ...request, wish }, model)).toMatchObject({
+      skill: { wish, cooldown: 4 },
+    });
+    expect(asked).toEqual(["big shield"]);
+  });
+
   it("reports a bad answer", async () => {
     const good = proposal([effect("hurt_enemy")]);
     for (const model of [modelWith({}), modelWith(good, {})]) {

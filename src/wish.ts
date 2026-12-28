@@ -41,7 +41,7 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import { readTerms, type Terms } from "./terms";
+import { readTerms, type Terms, withoutTerms } from "./terms";
 import type { SkillTiming } from "./timing";
 
 /**
@@ -1210,7 +1210,8 @@ export async function grantWish(
   try {
     const found = await model.findTerms(request.wish);
     const terms = readTerms(found.answer, request.wish);
-    const proposal = await model.grant(request);
+    const wish = withoutTerms(found.answer, request.wish);
+    const proposal = await model.grant({ ...request, wish });
     const { answer } = proposal;
     const built = buildWish(answer, request, terms);
     const plan =

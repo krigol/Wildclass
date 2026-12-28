@@ -37,6 +37,9 @@ const COST_WORDS = Object.keys(COSTS) as CostWord[];
 const COOLDOWN_WORDS = Object.keys(COOLDOWNS) as CooldownWord[];
 const MAX_QUOTE_LENGTH = 60;
 
+/** Words that only led to the cost or the cooldown, such as "for" in "for 1 energy". */
+const LOOSE_END = /[\s,.;:]*\b(?:for|with|and|but|at|has|have|a|of)[\s,.;:]*$/i;
+
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
   type: "object",
@@ -112,22 +115,28 @@ export function termsPrompt(wish: string): string {
 }
 
 /**
- * Whether the words are really in the wish, and not only in an example. The model
- * sometimes leaves out the middle, as in "once... the whole fight".
+ * The quoted words, without what is between them. The model sometimes leaves out the
+ * middle, as in "once... the whole fight".
  */
-function isQuoted(words: unknown, wish: string): boolean {
-  if (typeof words !== "string") return false;
-  const plain = (text: string) =>
-    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
-  const parts = words
+function quotedParts(words: unknown): string[][] {
+  if (typeof words !== "string") return [];
+  return words
     .split(/\.{2,}|…/)
-    .map(plain)
-    .filter(Boolean);
-  // The spaces keep a part of a word from counting.
-  return (
-    parts.length > 0 &&
-    parts.every((part) => ` ${plain(wish)} `.includes(` ${part} `))
-  );
+    .map((part) => part.match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter((part) => part.length > 0);
+}
+
+/** Finds these words in a wish, but not as a part of another word. */
+function finder(part: readonly string[]): RegExp {
+  const letter = "[\\p{L}\\p{N}]";
+  const between = "[^\\p{L}\\p{N}]+";
+  return new RegExp(`(?<!${letter})${part.join(between)}(?!${letter})`, "iu");
+}
+
+/** Whether the words are really in the wish, and not only in an example. */
+function isQuoted(words: unknown, wish: string): boolean {
+  const parts = quotedParts(words);
+  return parts.length > 0 && parts.every((part) => finder(part).test(wish));
 }
 
 export function readTerms(answer: unknown, wish: string): Terms {
@@ -147,4 +156,28 @@ export function readTerms(answer: unknown, wish: string): Terms {
         : { cooldown }
       : {}),
   };
+}
+
+/**
+ * What the wish says about the skill itself. The cost and the cooldown are settled
+ * before the skill is designed, and "big cooldown" only makes a small model add effects
+ * that have to do with waiting.
+ */
+export function withoutTerms(answer: unknown, wish: string): string {
+  const { cost, cooldown } = readTerms(answer, wish);
+  if (!isRecord(answer)) return wish;
+  const settled = [
+    ...(cost === undefined ? [] : quotedParts(answer.cost_words)),
+    ...(cooldown === undefined ? [] : quotedParts(answer.cooldown_words)),
+  ];
+  const rest = settled.reduce((left, part) => {
+    const found = finder(part).exec(left);
+    if (!found) return left;
+    const before = left.slice(0, found.index).replace(LOOSE_END, "");
+    const after = left.slice(found.index + found[0].length);
+    return `${before}${/^\p{P}/u.test(after) ? "" : " "}${after.trim()}`
+      .replace(/^[\s,.;:]+/, "")
+      .trim();
+  }, wish);
+  return /\p{L}/u.test(rest) ? rest : wish;
 }
