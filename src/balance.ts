@@ -96,6 +96,10 @@ const TRIGGER_PRICES: Readonly<Record<Trigger, number>> = {
 
 /** How much more often a waiting effect happens if it lasts the whole fight. */
 const FIGHT_PRICE = 2.2;
+/** So many uses of a skill add up in what it does for the rest of the fight. */
+export const MAX_STACKS = 3;
+/** What each use after the first adds, as a share of the first. */
+const STACK_GROWTH = 0.5;
 
 /** How much a boost is expected to add. */
 const BOOST_PRICES: Readonly<Record<Boost, number>> = {
@@ -174,6 +178,29 @@ export function scaled(amount: number, level: number): number {
 /** Whether training makes this effect stronger. */
 export function growsWithTraining({ type }: EffectPlan): boolean {
   return !FIXED_EFFECTS.includes(type);
+}
+
+/**
+ * Whether using the skill again makes this effect stronger. "ramp" already grows with
+ * each use, and what counts turns or happens once has no half.
+ */
+function canStack(effect: EffectPlan): boolean {
+  return (
+    effect.lasts === "fight" &&
+    effect.boost !== "ramp" &&
+    growsWithTraining(effect)
+  );
+}
+
+export function stacksUp({ effects, drawback }: Skill): boolean {
+  return drawback !== "once" && effects.some(canStack);
+}
+
+/** The effect after so many uses of its skill in one fight. */
+export function stacked(effect: Effect, stacks: number): Effect {
+  if (!canStack(effect)) return effect;
+  const factor = 1 + STACK_GROWTH * (stacks - 1);
+  return { ...effect, amount: Math.round(effect.amount * factor) };
 }
 
 /** What an ally deals in its first attack. */

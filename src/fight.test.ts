@@ -238,6 +238,56 @@ describe("effects that wait", () => {
     expect(endTurn(twice).enemy.health).toBe(95);
   });
 
+  it("adds half for each use to what lasts the whole fight, up to three", () => {
+    const wall = special([
+      { type: "damage", amount: 10, when: "turn", lasts: "fight" },
+    ]);
+    const start = fightWith([wall]);
+    const dealt = [1, 2, 3, 4].map((uses) => {
+      let fight = start;
+      for (let use = 0; use < uses; use++) fight = useSkill(fight, FIRST);
+      return 100 - endTurn(fight).enemy.health;
+    });
+    expect(dealt).toEqual([10, 15, 20, 20]);
+  });
+
+  it("keeps its stacks from turn to turn", () => {
+    const wall = special([
+      { type: "damage", amount: 10, when: "turn", lasts: "fight" },
+    ]);
+    const once = endTurns(useSkill(fightWith([wall]), FIRST), 2);
+    expect(once.enemy.health).toBe(80);
+    expect(endTurn(useSkill(once, FIRST)).enemy.health).toBe(65);
+  });
+
+  it("starts the short effects of a skill over while the long ones stack", () => {
+    const both = special([
+      { type: "damage", amount: 10, when: "turn", lasts: "fight" },
+      { type: "damage", amount: 4, when: "turn" },
+    ]);
+    const twice = useSkill(useSkill(fightWith([both]), FIRST), FIRST);
+    expect(endTurn(twice).enemy.health).toBe(100 - 15 - 4);
+  });
+
+  it("stacks no effect that counts turns or already grows with each use", () => {
+    const energy = special([
+      { type: "energy", amount: 1, when: "turn", lasts: "fight" },
+    ]);
+    const charged = useSkill(useSkill(fightWith([energy]), FIRST), FIRST);
+    expect(endTurn(charged).energy).toBe(4);
+    const growing = special([
+      {
+        type: "damage",
+        amount: 10,
+        when: "turn",
+        lasts: "fight",
+        boost: "ramp",
+      },
+    ]);
+    const twice = useSkill(useSkill(fightWith([growing]), FIRST), FIRST);
+    expect(endTurn(twice).enemy.health).toBe(85);
+  });
+
   it("follows other skills of the same type, but not itself", () => {
     const charge = special([{ type: "damage", amount: 5, when: "skill" }]);
     const fire = { ...skill(["damage", 1]), name: "Fire" };
