@@ -68,16 +68,20 @@ describe("energy and cooldowns", () => {
   });
 
   it.each([
-    [1, 2],
-    [2, 3],
-  ])("makes a cooldown of %i ready again every %i turns", (cooldown, every) => {
+    [1, "every turn"],
+    [2, "every other turn"],
+    [3, "after two more turns"],
+    [4, "after three more turns"],
+  ])("makes a cooldown of %i ready again %s", (cooldown) => {
     const start = useSkill(
       fightWith([{ ...skill(["damage", 1]), cooldown }]),
       FIRST,
     );
     expect(canUse(start, FIRST)).toBe(false);
-    expect(canUse(endTurns(start, every - 1), FIRST)).toBe(false);
-    expect(canUse(endTurns(start, every), FIRST)).toBe(true);
+    // The badge on the icon shows this, so it agrees with the card.
+    expect(start.cooldowns[FIRST]).toBe(cooldown);
+    expect(canUse(endTurns(start, cooldown - 1), FIRST)).toBe(false);
+    expect(canUse(endTurns(start, cooldown), FIRST)).toBe(true);
   });
 });
 
@@ -207,7 +211,7 @@ describe("how a fight goes", () => {
   });
 
   it("records which skills were ready and used each turn", () => {
-    const slow = { ...skill(["damage", 1]), cooldown: 1 };
+    const slow = { ...skill(["damage", 1]), cooldown: 2 };
     const { turns } = endTurn(useSkill(fightWith([slow]), FIRST));
     expect(turns[0]?.used).toEqual([slow]);
     expect(turns[0]?.ready).toContain(slow);
@@ -452,7 +456,7 @@ describe("drawbacks", () => {
   it("costs health, but never the last point", () => {
     const pact = special([{ type: "damage", amount: 1 }], {
       cost: 2,
-      cooldown: 1,
+      cooldown: 2,
       drawback: "health",
     });
     const fight = fightWith([pact]);

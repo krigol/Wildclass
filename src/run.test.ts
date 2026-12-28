@@ -86,8 +86,8 @@ describe("a run", () => {
   });
 
   it("can start with skills from earlier runs", () => {
-    const quick: Skill = { ...strike, name: "Quick", cooldown: 1 };
-    const slow: Skill = { ...iceSpike, name: "Slow", cooldown: 2 };
+    const quick: Skill = { ...strike, name: "Quick", cooldown: 2 };
+    const slow: Skill = { ...iceSpike, name: "Slow", cooldown: 3 };
     const random = () => 0;
     expect(startRun([quick, "holy"], random).hero.skills).toEqual([
       quick,
@@ -229,7 +229,7 @@ describe("levelling up", () => {
   });
 
   it("replaces a skill when all slots are full", () => {
-    const slow: Skill = { ...holy, cooldown: 1 };
+    const slow: Skill = { ...holy, cooldown: 2 };
     const skills = [strike, ...Array(MAX_SKILLS - 1).fill(slow)];
     const full: Run = { ...start, hero: { ...start.hero, skills } };
     expect(() => levelUp(full, iceSpike)).toThrow(RangeError);
@@ -327,7 +327,7 @@ describe("level-up choices", () => {
   });
 
   it("offers a hero with expensive skills cheap ones", async () => {
-    const heavy: Skill = { ...strike, cost: 3, cooldown: 2 };
+    const heavy: Skill = { ...strike, cost: 3, cooldown: 3 };
     const { hero, usage } = onlyStrikes;
     const run = {
       hero: { ...hero, skills: [...hero.skills, heavy, { ...heavy, cost: 2 }] },
@@ -386,7 +386,7 @@ describe("level-up choices", () => {
   describe("without a cooldown", () => {
     const waiting = (when: Trigger, type: SpellClass = "storm"): Skill => ({
       ...BASE_SKILLS[type],
-      cooldown: 1,
+      cooldown: 2,
       effects: [{ type: "damage", amount: 3, when }],
     });
     const mixes: TypeMix[] = [["fire"], ["fire", "storm"], ["frost", "fire"]];

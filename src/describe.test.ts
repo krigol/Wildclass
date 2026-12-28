@@ -10,7 +10,7 @@ const skill: Skill = {
   types: ["fire", "storm"],
   shape: "burst",
   cost: 2,
-  cooldown: 1,
+  cooldown: 2,
   drawback: "health",
   effects: [
     { type: "damage", amount: 10, boost: "burning" },

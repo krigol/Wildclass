@@ -19,6 +19,18 @@ it("reads the cost and the cooldown", () => {
   expect(readTerms(often, wish)).toEqual({ cost: 1, cooldown: 0 });
 });
 
+it("reads that the skill should work once per fight", () => {
+  const single = {
+    ...answer,
+    cooldown_words: "used once",
+    asked_cooldown: "once_per_fight",
+  };
+  expect(readTerms(single, "something that is used once")).toEqual({
+    once: true,
+  });
+  expect(readTerms(single, "something else")).toEqual({});
+});
+
 it("ignores what the wish doesn't say", () => {
   expect(readTerms(answer, "a dart")).toEqual({});
   const part = { ...answer, cost_words: "e", cooldown_words: "," };

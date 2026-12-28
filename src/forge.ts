@@ -223,7 +223,7 @@ function usefulLaws(hero: Hero): Law[] {
     if (law === "pack") return does("summon");
     if (law === "haste") {
       return hero.skills.some(
-        ({ cooldown, drawback }) => cooldown > 0 && drawback !== "once",
+        ({ cooldown, drawback }) => cooldown > 1 && drawback !== "once",
       );
     }
     return true;

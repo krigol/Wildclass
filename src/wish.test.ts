@@ -279,6 +279,8 @@ describe("buildWish", () => {
         { cost: 2 },
         { cost: 3 },
         { cooldown: 1 },
+        { cooldown: 2 },
+        { once: true },
         { cost: 2, cooldown: 4 },
       ];
       const isRight = (
@@ -416,7 +418,7 @@ describe("buildWish", () => {
       });
       const { skill } = buildWish(answer, request, {
         ...(seed % 4 > 0 ? { cost: seed % 4 } : {}),
-        ...(seed % 7 > 0 ? { cooldown: (seed % 7) - 1 } : {}),
+        ...(seed % 6 > 0 ? { cooldown: (seed % 6) - 1 } : {}),
       });
       let fight = fightWith(skill, BASE_SKILLS.frost, BASE_SKILLS.fire);
       for (let turn = 0; turn < 8 && fight.outcome === "fighting"; turn++) {
@@ -462,49 +464,75 @@ describe("a cost or a cooldown that the wish asks for", () => {
         ?.amount ?? 0;
     expect(damage(1, 1)).toBeLessThan(damage(3, 1));
     expect(damage(2, 0)).toBeLessThan(damage(2, 1));
-    expect(damage(2, 1)).toBeLessThan(damage(2, 5));
+    expect(damage(2, 1)).toBeLessThan(damage(2, 2));
+    expect(damage(2, 2)).toBeLessThan(damage(2, MAX_COOLDOWN));
   });
 
   it("gives a cheap skill a longer cooldown if it needs more power", () => {
     const { skill, note } = ask(
-      [
-        effect("freeze_enemy"),
-        effect("summon_ally", { when: "when_ice_breaks", weight: 3 }),
-      ],
+      [effect("freeze_enemy"), effect("hurt_enemy")],
       { cost: 1 },
     );
     expect(skill.effects).toHaveLength(2);
-    expect(skill.cost).toBe(1);
-    expect(skill.cooldown).toBeGreaterThan(1);
+    expect(skill).toMatchObject({ cost: 1, cooldown: 3 });
+    expect(skill.drawback).toBeUndefined();
     expect(note).toBe("");
+    const wolves = effect("summon_ally", { when: "when_ice_breaks" });
+    const bigger = ask([effect("freeze_enemy"), wolves], { cost: 1 }).skill;
+    expect(bigger.effects).toHaveLength(2);
+    expect(bigger).toMatchObject({ cost: 1, drawback: "once" });
   });
 
   it("raises only the cost if only the cooldown was asked for", () => {
     const lasting = [effect("freeze_enemy", { when: "every_turn" })];
-    const { skill } = ask(lasting, { cooldown: 1 }, { cost: 1 });
-    expect(skill).toMatchObject({ cost: 2, cooldown: 1 });
+    const { skill } = ask(lasting, { cooldown: 2 }, { cost: 1 });
+    expect(skill).toMatchObject({ cost: 2, cooldown: 2 });
     expect(skill.drawback).toBeUndefined();
   });
 
   it("never makes a skill with an asked cooldown work only once", () => {
     const once = { drawback: "once" };
-    const { skill } = ask([effect("hurt_enemy")], { cooldown: 5 }, once);
-    expect(skill.cooldown).toBe(5);
+    const { skill } = ask([effect("hurt_enemy")], { cooldown: 4 }, once);
+    expect(skill.cooldown).toBe(4);
     expect(skill.drawback).toBeUndefined();
+  });
+
+  it("works once per fight if the wish says so, whatever the model proposes", () => {
+    for (const drawback of ["none", ...DRAWBACKS]) {
+      const wished = effect("hurt_enemy", {
+        boost: "more_each_time_it_is_used",
+      });
+      const { skill, note } = ask([wished], { once: true }, { drawback });
+      expect(skill.drawback).toBe("once");
+      expect(skill.effects[0]?.boost).toBeUndefined();
+      expect(note).not.toContain("asked");
+    }
+  });
+
+  it("never brings the longest cooldown without being asked for it", () => {
+    for (const wished of EVERY_EFFECT) {
+      for (const terms of [{}, { cost: 1 }, { cooldown: 0 }, { cooldown: 2 }]) {
+        const { skill } = ask([wished], terms);
+        expect(skill.cooldown).toBeLessThan(MAX_COOLDOWN);
+      }
+    }
   });
 
   it("tells the player when it is impossible", () => {
     const freeze = ask([effect("freeze_enemy")], { cooldown: 0 });
-    expect(freeze.skill.cooldown).toBe(1);
+    expect(freeze.skill.cooldown).toBe(2);
+    expect(ask([effect("freeze_enemy")], { cooldown: 1 }).skill.cooldown).toBe(
+      2,
+    );
     expect(freeze.note).toContain("cooldown");
     const lasting = [effect("freeze_enemy", { when: "every_turn" })];
-    expect(ask(lasting, { cost: 1, cooldown: 1 }).note).not.toBe("");
+    expect(ask(lasting, { cost: 1, cooldown: 2 }).note).not.toBe("");
   });
 
   it("stays close to what was asked for when it is impossible", () => {
     const wolves = [effect("summon_ally", { when: "when_ice_breaks" })];
     const { skill } = ask(wolves, { cost: 1, cooldown: 0 });
-    expect(skill).toMatchObject({ cost: 2, cooldown: 1 });
+    expect(skill).toMatchObject({ cost: 2, cooldown: 2 });
   });
 
   it("never keeps only what prepares the point of the wish", () => {
@@ -518,7 +546,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       [freeze, wolves],
       [freeze, crack, effect("shield_hero")],
     ]) {
-      const { skill, note } = ask(effects, { cost: 1, cooldown: 1 });
+      const { skill, note } = ask(effects, { cost: 1, cooldown: 2 });
       expect(skill.effects.some(({ when }) => when === "thaw")).toBe(true);
       expect(note).not.toBe("");
     }
@@ -550,7 +578,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
     const lost = buildWish(
       proposal([effect("give_energy"), effect("summon_ally")]),
       request,
-      { cost: 1, cooldown: 1 },
+      { cost: 1, cooldown: 2 },
     );
     expect(lost.note).toBe(
       "Not everything you wished for fits into this skill. What fits can't use all of its power, so it does a bit more.",
@@ -562,7 +590,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
   it("says when an effect didn't fit", () => {
     const { skill, note } = ask(
       [effect("freeze_enemy", { weight: 3 }), effect("heal_hero")],
-      { cost: 1, cooldown: 1 },
+      { cost: 1, cooldown: 2 },
     );
     expect(skill.effects).toMatchObject([{ type: "freeze" }]);
     expect(note).toContain("Not everything");
@@ -575,11 +603,11 @@ describe("a cost or a cooldown that the wish asks for", () => {
         lasts: "whole_fight",
       }),
     ];
-    const short = ask(thorns, { cost: 2, cooldown: 1 }).skill.effects;
-    expect(ask(thorns, { cost: 2, cooldown: 5 }).skill.effects).toEqual(short);
+    const short = ask(thorns, { cost: 2, cooldown: 2 }).skill.effects;
+    expect(ask(thorns, { cost: 2, cooldown: 4 }).skill.effects).toEqual(short);
   });
 
-  it("never lets a skill without a cooldown lock the enemy or grow", () => {
+  it("never lets a skill for every turn lock the enemy or grow", () => {
     const risky = [
       "momentum",
       "freeze",
@@ -590,11 +618,13 @@ describe("a cost or a cooldown that the wish asks for", () => {
       "stoke",
     ];
     for (const wished of EVERY_EFFECT) {
-      const { skill } = ask([wished], { cooldown: 0 });
-      if (skill.cooldown > 0) continue;
-      for (const { type, boost: kept } of skill.effects) {
-        expect(risky).not.toContain(type);
-        expect(kept).not.toBe("ramp");
+      for (const cooldown of [0, 1]) {
+        const { skill } = ask([wished], { cooldown });
+        if (skill.cooldown > 1) continue;
+        for (const { type, boost: kept } of skill.effects) {
+          expect(risky).not.toContain(type);
+          expect(kept).not.toBe("ramp");
+        }
       }
     }
   });

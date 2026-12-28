@@ -197,3 +197,53 @@ describe("a saved run", () => {
     }
   });
 });
+
+describe("a save from when cooldowns were counted lower", () => {
+  /** Endless Ember is a real skill that got a longer cooldown than any does now. */
+  const lower = (
+    name: string,
+    cooldown: number,
+  ): Run["hero"]["skills"][number] => ({
+    name,
+    flavour: "It glows.",
+    types: ["fire"],
+    shape: "bolt",
+    cost: 1,
+    cooldown,
+    byAi: true,
+    effects: [{ type: "damage", amount: 1 }],
+  });
+
+  it("keeps the timing of every skill", () => {
+    const skills = [lower("Rising Inferno", 1), lower("Endless Ember", 5)];
+    const run: Run = {
+      ...fighting,
+      hero: { ...fighting.hero, skills: [...fighting.hero.skills, ...skills] },
+    };
+    const [offered, wished] = [lower("Offered", 2), lower("Wished", 0)];
+    const old = JSON.stringify({
+      format: 1,
+      run,
+      stage: {
+        at: "done",
+        offers: {
+          choices: [{ kind: "new", made: { skill: offered } }],
+          wished: [wished],
+        },
+      },
+      story: [],
+      timedSkills: [],
+    });
+    const read = readRun(old);
+    const cooldowns = read?.run.hero.skills.map(({ cooldown }) => cooldown);
+    expect(cooldowns).toEqual([0, 0, 2, 6]);
+    expect(read?.stage).toMatchObject({
+      offers: {
+        choices: [{ made: { skill: { cooldown: 3 } } }],
+        wished: [{ cooldown: 0 }],
+      },
+    });
+    // Once written, they aren't counted up again.
+    expect(read && readRun(writeRun(read))).toEqual(read);
+  });
+});

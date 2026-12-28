@@ -113,7 +113,10 @@ export interface Skill {
   readonly types: readonly SpellClass[];
   readonly shape: Shape;
   readonly cost: number;
-  /** Turns to wait before using it again. */
+  /**
+   * The turns from one use to the next: 0 is again in the same turn, 1 is once per
+   * turn, 2 is every other turn.
+   */
   readonly cooldown: number;
   readonly drawback?: Drawback;
   /** The id of the idea it is built on, if any. */
