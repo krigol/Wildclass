@@ -29,6 +29,13 @@ it("reads that the skill should work once per fight", () => {
     once: true,
   });
   expect(readTerms(single, "something else")).toEqual({});
+  // What the real model answered. It left out the middle of the wish.
+  const wish = "something that is used once and lasts the whole fight";
+  const quote = (cooldown_words: string) =>
+    readTerms({ ...single, cooldown_words }, wish);
+  expect(quote("once... lasts the whole fight")).toEqual({ once: true });
+  expect(quote("once... per turn")).toEqual({});
+  expect(quote("...")).toEqual({});
 });
 
 it("ignores what the wish doesn't say", () => {

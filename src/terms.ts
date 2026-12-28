@@ -111,14 +111,22 @@ export function termsPrompt(wish: string): string {
   ].join("\n");
 }
 
-/** Whether the words are really in the wish, and not only in an example. */
+/**
+ * Whether the words are really in the wish, and not only in an example. The model
+ * sometimes leaves out the middle, as in "once... the whole fight".
+ */
 function isQuoted(words: unknown, wish: string): boolean {
   if (typeof words !== "string") return false;
   const plain = (text: string) =>
     (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  const parts = words
+    .split(/\.{2,}|…/)
+    .map(plain)
+    .filter(Boolean);
   // The spaces keep a part of a word from counting.
   return (
-    plain(words) !== "" && ` ${plain(wish)} `.includes(` ${plain(words)} `)
+    parts.length > 0 &&
+    parts.every((part) => ` ${plain(wish)} `.includes(` ${part} `))
   );
 }
 
