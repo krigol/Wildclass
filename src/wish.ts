@@ -1092,37 +1092,70 @@ export function withoutGrowth<Plan extends EffectPlan>(
 
 /** The words with which a wish asks for growth, such as "gets stronger with each use". */
 const GROWTH_WORDS =
-  /\b(?:grow(?:s|ing|th)?|ramp(?:s|ing)?|stack(?:s|ing)?|escalat\w*|snowball\w*|build(?:s|ing)? up|(?:gets?|getting|becom(?:es?|ing)) (?:\w+ ){0,2}(?:stronger|bigger|harder|better|thicker|more)|(?:more|stronger|bigger|harder|better|thicker)\b.*\b(?:each|every) (?:time|use|cast)|(?:each|every) (?:time|use|cast)\b.*\b(?:more|stronger|bigger|harder|better|thicker))\b/i;
-/** The words with which a wish says when its shield comes, or that it lasts. */
-const TIMING_WORDS =
-  /\b(?:when(?:ever)?|while|if|each|every|after|later|delay\w*|until|during|fight|battle|combat|forever|permanent\w*|always|constant\w*|last(?:s|ing)?|endless\w*|eternal\w*|turns?|rounds?|renew\w*|regenerat\w*|keeps?|stays?|(?:attack|hit|strik|heal|burn|thaw|break|freez|summon)\w*|all(?:y|ies))\b/i;
-/** "I can use every turn" is about the cooldown, not about when the shield comes. */
-const COOLDOWN_TURNS =
-  /\b(?:(?:us(?:e|ed|able)|cast|play) (?:\w+ ){0,3}|once (?:per|an?|each|every) |cooldown (?:of |is )?(?:\w+ )?)turns?\b|\b(?:\w+[- ])?turn cooldown\b/gi;
+  /\b(?:grow(?:s|ing|th)?|ramp(?:s|ing)?|stack(?:s|ing)?|scal(?:es?|ing)|increas\w*|doubl(?:es?|ing)|escalat\w*|snowball\w*|build(?:s|ing)? up|the more|more and more|(\w+er) and \1|gain(?:s|ing)? (?:\w+ )?(?:power|strength|damage)|(?:gets?|getting|becom(?:es?|ing)) (?:\w+ ){0,2}(?:\w+er|more)|(?:each|every|per) (?:use|cast)|(?:each|every) time (?:i|it|you)(?: is|'s)? (?:use|cast|play)d?|(?:more|\w+er) (?:each|every) time)\b/i;
+
+const wordSet = (words: string) => new Set(words.split(/\s+/));
+/** All that a wish for a plain shield says. Any other word may give it a condition. */
+const PLAIN_SHIELD_WORDS = wordSet(`
+  shield shields shielding armour armor barrier protection guard block
+  a an the my me i want need would like please just some it that which with and but is has
+  can could be give gives gain get gets skill spell simple plain basic normal
+  small big large huge strong good great solid tiny holy magic magical iron steel
+  no zero without low short cooldown cooldowns cost cheap energy
+  use used using usable reuse cast play raise spam ready available repeatedly
+  always again often as many times all time
+`);
+/** These are about the cooldown if it is one turn, and otherwise about the shield. */
+const EACH_TURN_WORDS = wordSet(
+  "once per each every one 1 single turn turns round rounds of",
+);
+/** What every shield does, so it is no condition. */
+const BLOCKS_HITS =
+  /\b(?:against|blocks?|stops?|absorbs?) (?:\w+ )?(?:hits?|attacks?|blows?|damage)\b/gi;
+
+/** Whether the wish says nothing about its shield, except how often it can be used. */
+function isPlainShield(wish: string, cooldown: number): boolean {
+  const words =
+    wish
+      .toLowerCase()
+      .replace(BLOCKS_HITS, "")
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.every(
+    (word) =>
+      PLAIN_SHIELD_WORDS.has(word) ||
+      (cooldown === 1 && EACH_TURN_WORDS.has(word)),
+  );
+}
 
 /**
- * A small model sometimes adds growth, or lets a plain shield wait for something or
- * last the whole fight. Growth forces a cooldown, and such a shield has little use for
- * being ready again. So if the wish asks to use the skill every turn or more often,
- * they stay only if the wish asks for them too.
+ * A small model sometimes adds more than the wish asks for. That is a problem if the
+ * wish asks to use the skill every turn or more often: growth forces a cooldown, and a
+ * shield that waits or lasts has little use for being ready again. So a plain shield
+ * is only a shield at once, and growth stays only if the wish asks for it.
  */
 function fitForOftenUse(
   effects: readonly WeightedEffect[],
   wish: string,
   { cooldown }: Terms,
-): WeightedEffect[] {
-  if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) {
-    return [...effects];
+): { readonly effects: WeightedEffect[]; readonly lostGrowth: boolean } {
+  const same = { effects: [...effects], lostGrowth: false };
+  if (cooldown === undefined || cooldown >= EVERY_OTHER_TURN) return same;
+  const shields = effects.filter(({ type }) => type === "shield");
+  if (shields.length > 0 && isPlainShield(wish, cooldown)) {
+    const plain = shields.map(({ type, weight, core }) => ({
+      type,
+      weight,
+      ...(core ? { core } : {}),
+    }));
+    return { effects: withoutTwins(plain), lostGrowth: false };
   }
-  const plain = GROWTH_WORDS.test(wish) ? [...effects] : withoutGrowth(effects);
-  if (TIMING_WORDS.test(wish.replace(COOLDOWN_TURNS, ""))) return plain;
-  return withoutTwins(
-    plain.map((effect) => {
-      if (effect.type !== "shield") return effect;
-      const { when: _, lasts: __, ...atOnce } = effect;
-      return atOnce;
-    }),
-  );
+  const steady = withoutGrowth(effects);
+  // Losing the growth doesn't help if something else needs the cooldown as well.
+  return !effects.some(({ boost }) => boost === "ramp") ||
+    GROWTH_WORDS.test(wish) ||
+    steady.some(needsCooldown)
+    ? same
+    : { effects: steady, lostGrowth: true };
 }
 
 /** A skill that works once has no cooldown, so asking for one rules that out. */
@@ -1166,10 +1199,11 @@ export function buildDesign(
       : pick(proposal.drawback, DRAWBACKS, "drawback");
   const drawback = drawbackFor(wanted, asked);
   const chosen = readEffects(proposal.effects);
-  const read = withoutDeadBoosts(
-    wish === undefined ? chosen : fitForOftenUse(chosen, wish, asked),
-    skills,
-  );
+  const fit =
+    wish === undefined
+      ? { effects: chosen, lostGrowth: false }
+      : fitForOftenUse(chosen, wish, asked);
+  const read = withoutDeadBoosts(fit.effects, skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),
     drawback,
@@ -1203,7 +1237,13 @@ export function buildDesign(
     byAi: true,
     effects,
   };
-  return { skill, note: noteOn(asked, read, priced) };
+  const notes = [
+    fit.lostGrowth
+      ? "It doesn't grow with each use, because that needs a longer cooldown."
+      : "",
+    noteOn(asked, read, priced),
+  ];
+  return { skill, note: notes.filter(Boolean).join(" ") };
 }
 
 /** Turns the model's reading of a wish into a balanced skill. */
