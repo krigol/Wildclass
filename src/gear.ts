@@ -77,6 +77,11 @@ function changedBy(law: Law | undefined): Changes {
   return law === "bulwark" ? { shieldStays: true } : {};
 }
 
+/** What all the pieces together change. */
+export function changesFrom(gear: readonly Gear[]): Changes {
+  return Object.assign({}, ...gear.map(({ law }) => changedBy(law)));
+}
+
 /** Everything the piece does at this level, one line each. */
 export function describeGear(gear: Gear, level: number): string[] {
   return [

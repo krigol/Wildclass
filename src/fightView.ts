@@ -1,3 +1,4 @@
+import { type ActiveSkill, activeSkills } from "./activeSkills";
 import { asPlank, asSign, onParchment } from "./art/painted";
 import { skillIcon } from "./art/skillIcon";
 import { button, create } from "./dom";
@@ -17,7 +18,7 @@ import type { Skill } from "./skill";
 import { skillCard } from "./skillCard";
 
 /** Which sheets of parchment they are. */
-const PAPERS = { hero: 60_000, enemy: 61_000, skills: 62_000 };
+const PAPERS = { hero: 60_000, enemy: 61_000, skills: 62_000, active: 70_000 };
 
 interface FightActions {
   readonly onUse: (index: number) => void;
@@ -36,9 +37,54 @@ function total(effects: readonly { readonly amount: number }[]): number {
   return effects.reduce((sum, effect) => sum + effect.amount, 0);
 }
 
-function statusLine(statuses: readonly (string | false)[]): HTMLElement {
+function statusLine(
+  statuses: readonly (string | false)[],
+  ifNone = "No effects",
+): HTMLElement {
   const active = statuses.filter((status) => status !== false);
-  return create("p", "statuses", active.join(" · ") || "No effects");
+  return create("p", "statuses", active.join(" · ") || ifNone);
+}
+
+/** The name of a skill that still does something. Pointing at it shows the exact numbers. */
+function activeSlot(
+  { skill, stacks, stackNote, lines }: ActiveSkill,
+  index: number,
+): HTMLElement {
+  const [main, accent = main] = skill.types;
+  const card = create(
+    "article",
+    "skill",
+    create("h3", "", skill.name),
+    ...(stackNote ? [create("p", "kind", stackNote)] : []),
+    create("ul", "", ...lines.map((line) => create("li", "", line))),
+    create("p", "flavour", "This is what it would do right now."),
+  );
+  if (main) card.dataset.class = main;
+  if (accent) card.dataset.accent = accent;
+  paintedCard(card, skill.types, PAPERS.active + index * 700);
+  card.id = `active-card-${index}`;
+
+  const name = create(
+    "button",
+    "active-name",
+    stacks > 1 ? `${skill.name} ×${stacks}` : skill.name,
+  );
+  name.type = "button";
+  name.dataset.key = `active-${skill.name}`;
+  name.setAttribute("aria-describedby", card.id);
+  return create("div", "active-slot", name, card);
+}
+
+function activeRow(active: readonly ActiveSkill[]): HTMLElement[] {
+  if (active.length === 0) return [];
+  return [
+    create(
+      "div",
+      "active-row",
+      create("span", "", "Active:"),
+      ...active.map(activeSlot),
+    ),
+  ];
 }
 
 function enemyPanel(fight: Fight): HTMLElement {
@@ -66,6 +112,7 @@ function enemyPanel(fight: Fight): HTMLElement {
 }
 
 function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
+  const active = activeSkills(fight);
   return create(
     "section",
     "hero",
@@ -82,19 +129,18 @@ function heroPanel(fight: Fight, experience: HTMLElement): HTMLElement {
       create(
         "div",
         "",
-        statusLine([
-          fight.shield > 0 &&
-            `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
-          fight.momentum > 0 && `Momentum +${fight.momentum}`,
-          fight.empower > 0 && `Next hit +${fight.empower}`,
-          ...describeTroubles(fight),
-          fight.allies.length > 0 && `Allies hit for ${total(fight.allies)}`,
-          ...new Set(
-            fight.waiting
-              .filter(({ fromGear }) => !fromGear)
-              .map(({ skill }) => `${skill.name} is active`),
-          ),
-        ]),
+        statusLine(
+          [
+            fight.shield > 0 &&
+              `${fight.shield} shield${fight.keepsShield ? " that holds" : ""}`,
+            fight.momentum > 0 && `Momentum +${fight.momentum}`,
+            fight.empower > 0 && `Next hit +${fight.empower}`,
+            ...describeTroubles(fight),
+            fight.allies.length > 0 && `Allies hit for ${total(fight.allies)}`,
+          ],
+          active.length > 0 ? "" : undefined,
+        ),
+        ...activeRow(active),
       ),
       ...paintedGearRow(fight.gear, fight.level),
     ),
