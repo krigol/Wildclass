@@ -4,15 +4,18 @@ import {
   BLOOM_TURNS,
   BURN_TURNS,
   COMBO_DAMAGE,
+  canStack,
   DETONATE_BONUS,
   DOUBLED,
   drawbackHealth,
   effectsAt,
   FROZEN_BONUS,
+  MAX_STACKS,
   mixDamage,
   RAMP_GROWTH,
   SPEND_BONUS,
   scaled,
+  stacked,
   TRIGGER_TURNS,
   WEAKEN_TURNS,
 } from "./balance";
@@ -90,6 +93,7 @@ export interface Ailment extends Lasting {
 /** An effect that waits for something to happen. */
 export interface Waiting {
   readonly skill: Skill;
+  /** With the strength of all its stacks. */
   readonly effect: Effect;
   readonly when: Trigger;
   /**
@@ -97,6 +101,8 @@ export interface Waiting {
    * and a seed blooms at the end of its last turn. It can last the whole fight.
    */
   readonly turns: number;
+  /** How many uses of the skill add up in it. Always 1 if it can't stack. */
+  readonly stacks: number;
   /** Set if it comes from gear, which waits in every fight. */
   readonly fromGear?: boolean;
 }
@@ -176,6 +182,7 @@ export function startFight(hero: Hero, kind: EnemyKind): Fight {
               effect,
               when: effect.when,
               turns: Number.POSITIVE_INFINITY,
+              stacks: 1,
               fromGear: true,
             },
           ]
@@ -495,13 +502,38 @@ function trigger(
   );
 }
 
+/** What a hit deals with everything that changes all hits of the hero. */
+function hitDamage({ momentum, sappedTurns }: Fight, damage: number): number {
+  const full = damage + momentum;
+  return sappedTurns > 0 ? Math.round(full * (1 - SAP_SHARE)) : full;
+}
+
+/**
+ * What a waiting effect would do if it happened now, with one number for each hit.
+ * Empower is left out, because only the next hit gets it, whichever that is.
+ */
+export function amountsNow(
+  fight: Fight,
+  { skill, effect, when }: Waiting,
+): number[] {
+  // The skill that sets these off already counts as used. Any other skill will do.
+  const before =
+    when === "skill" || when === "attack" ? recordUse(fight, GUARD) : fight;
+  if (effect.type === "damage") {
+    return boosted(effect, before, skill.name).map((damage) =>
+      hitDamage(fight, damage),
+    );
+  }
+  const amount = boostedAmount(effect, before, skill.name);
+  return [effect.type === "drain" ? hitDamage(fight, amount) : amount];
+}
+
 /** One hit by the hero. The first one uses up empower. */
 function attack(fight: Fight, damage: number, source: string): Fight {
   if (fight.outcome !== "fighting") return fight;
-  const full = damage + fight.empower + fight.momentum;
   return hitEnemy(
     { ...fight, empower: 0, attacked: true },
-    fight.sappedTurns > 0 ? Math.round(full * (1 - SAP_SHARE)) : full,
+    hitDamage(fight, damage + fight.empower),
     source,
   );
 }
@@ -744,8 +776,10 @@ export function useSkill(fight: Fight, index: number): Fight {
         : fight.log,
   };
   const effects = effectsAt(skill, fight.level);
-  // Using a skill again starts its waiting effects over instead of adding more.
-  // Seeds that are already planted stay, because each one blooms only once.
+  // Using a skill again makes what lasts the whole fight stronger, and starts its
+  // other waiting effects over. Seeds that are already planted stay, because each one
+  // blooms only once.
+  const stacks = Math.min(MAX_STACKS, stacksOf(fight, skill) + 1);
   const waiting = [
     ...paid.waiting.filter(
       (other) => other.skill !== skill || other.when === "bloom",
@@ -756,9 +790,10 @@ export function useSkill(fight: Fight, index: number): Fight {
         : [
             {
               skill,
-              effect,
+              effect: stacked(effect, stacks),
               when: effect.when,
               turns: waitingTurns(effect),
+              stacks: canStack(effect) ? stacks : 1,
             },
           ],
     ),
@@ -798,6 +833,14 @@ function happensAgain(
 ): Fight {
   const again = effects.filter(({ type }) => type !== "refresh");
   return applyAll(fight, again, `${name} again`, name);
+}
+
+/** How many uses of the skill already add up. */
+function stacksOf({ waiting }: Fight, skill: Skill): number {
+  const stacking = waiting.find(
+    (other) => other.skill === skill && canStack(other.effect),
+  );
+  return stacking?.stacks ?? 0;
 }
 
 function waitingTurns({ when, lasts }: Effect): number {
