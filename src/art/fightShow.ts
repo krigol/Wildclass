@@ -164,6 +164,23 @@ export function linesFor(happening: Happening): Line[] {
   ];
 }
 
+/**
+ * Adds the next beats. Whatever hasn't landed yet lands now. Without it, an enemy
+ * that is about to stand up again would look beaten.
+ */
+export function withBeats(
+  before: readonly Beat[],
+  beats: readonly Beat[],
+  now: number,
+): Beat[] {
+  return [
+    ...before
+      .filter(({ at }) => at > now - FLINCH)
+      .map((beat) => ({ ...beat, at: Math.min(beat.at, now) })),
+    ...beats,
+  ];
+}
+
 /** Adds the numbers of the next beats, each beside the ones that can still be seen. */
 export function withNumbers(
   before: readonly Popup[],
@@ -202,10 +219,7 @@ export class FightShow {
       happening,
       at: now + at,
     }));
-    this.#beats = [
-      ...this.#beats.filter(({ at }) => at <= now && at > now - FLINCH),
-      ...next,
-    ];
+    this.#beats = withBeats(this.#beats, next, now);
     this.#popups = withNumbers(this.#popups, next, now);
   }
 

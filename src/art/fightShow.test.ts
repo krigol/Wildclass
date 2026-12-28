@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { FALL_SECONDS, type Happening, type Hit } from "../happenings";
-import { AT_REST, linesFor, motionAt, withNumbers } from "./fightShow";
+import {
+  AT_REST,
+  linesFor,
+  motionAt,
+  withBeats,
+  withNumbers,
+} from "./fightShow";
 
 const bite: Hit = { kind: "hit", who: "hero", from: 60, to: 50, blocked: 3 };
 const texts = (...args: Parameters<typeof linesFor>) =>
@@ -64,6 +70,37 @@ describe("a last blow", () => {
     ];
     expect(motionAt(beats, "hero", 9)).toEqual(AT_REST);
   });
+});
+
+describe("withBeats", () => {
+  const fall: Happening = { ...bite, who: "enemy", to: 0 };
+  const rise: Happening = {
+    kind: "gain",
+    who: "enemy",
+    from: 0,
+    to: 40,
+    shield: 0,
+  };
+  const guard: Happening = {
+    kind: "gain",
+    who: "hero",
+    from: 60,
+    to: 60,
+    shield: 5,
+  };
+
+  it.each([0.1, 0.2, 0.3, 0.4, 0.5])(
+    "lets an enemy stand up again if the next skill comes after %f s",
+    (now) => {
+      const first = [
+        { happening: fall, at: 0.18 },
+        { happening: rise, at: 0.42 },
+      ];
+      const next = [{ happening: guard, at: now + 0.18 }];
+      const beats = withBeats(first, next, now);
+      expect(motionAt(beats, "enemy", 5)).toEqual(AT_REST);
+    },
+  );
 });
 
 describe("withNumbers", () => {
