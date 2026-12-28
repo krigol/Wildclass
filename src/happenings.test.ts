@@ -38,6 +38,7 @@ describe("beatsOf", () => {
   it("stays quick, however much happens", () => {
     const beats = beatsOf(Array.from({ length: 30 }, () => onHero));
     expect(beats.at(-1)?.at).toBeCloseTo(LONGEST);
+    expect(beats[0]?.at).toBe(beatsOf([onHero])[0]?.at);
   });
 
   it("has nothing to show when nothing happened", () => {

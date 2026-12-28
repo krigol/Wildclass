@@ -60,7 +60,8 @@ export function beatsOf(happenings: readonly Happening[]): Beat[] {
   const isSpell = happenings.some(
     ({ kind, skill }) => kind === "hit" && skill && skill.types.length > 0,
   );
-  let at = isSpell ? CAST_SECONDS : LEAP_SECONDS;
+  const lead = isSpell ? CAST_SECONDS : LEAP_SECONDS;
+  let at = lead;
   const beats = happenings.map((happening, index) => {
     const before = happenings[index - 1];
     // The glow of a skill begins together with what the skill does.
@@ -68,8 +69,13 @@ export function beatsOf(happenings: readonly Happening[]): Beat[] {
       at += before.who === happening.who ? SHORT_GAP : LONG_GAP;
     return { happening, at };
   });
-  const hurry = Math.min(1, LONGEST / at);
-  return beats.map((beat) => ({ ...beat, at: beat.at * hurry }));
+  if (at <= LONGEST) return beats;
+  // The first one keeps its time, or its fighter would start in the middle of a jump.
+  const hurry = (LONGEST - lead) / (at - lead);
+  return beats.map((beat) => ({
+    ...beat,
+    at: lead + (beat.at - lead) * hurry,
+  }));
 }
 
 /** How long the last action of a fight plays, until the loser lies on the ground. */

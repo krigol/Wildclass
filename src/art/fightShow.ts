@@ -270,13 +270,14 @@ export class FightShow {
   /** How dark the scene is behind a very strong spell, from 0 to 1. */
   gloom(now: number): number {
     if (this.#stillness.matches) return 0;
-    const great = this.#strikes.filter(({ strength }) => strength === 3);
-    const [first] = great;
-    const last = great.at(-1);
-    if (!first || !last) return 0;
+    // Two spells can overlap, so they aren't always in order.
+    const times = this.#strikes
+      .filter(({ strength }) => strength === 3)
+      .map(({ at }) => at);
+    if (times.length === 0) return 0;
     const share = Math.min(
-      (now - first.at) / 0.3 + 1,
-      (last.at + 0.6 - now) / 0.4,
+      (now - Math.min(...times)) / 0.3 + 1,
+      (Math.max(...times) + 0.6 - now) / 0.4,
     );
     return eased(Math.min(1, Math.max(0, share)));
   }
