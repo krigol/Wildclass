@@ -137,6 +137,17 @@ export function isBasic({ cooldown, wish }: Skill): boolean {
   return cooldown === 0 && wish === undefined;
 }
 
+/**
+ * Whether using it sets off "each time you use another Attack skill". Damage that
+ * waits doesn't count, or it could set itself off forever.
+ */
+export function isAttack({ effects }: Pick<Skill, "effects">): boolean {
+  return effects.some(
+    ({ type, when }) =>
+      when === undefined && (type === "damage" || type === "drain"),
+  );
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

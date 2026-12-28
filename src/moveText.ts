@@ -37,7 +37,7 @@ export function describeMove(move: EnemyMove): string {
       : []),
     ...(saps
       ? [
-          `your attacks deal ${Math.round(SAP_SHARE * 100)}% less for ${SAP_TURNS} turns`,
+          `your hits deal ${Math.round(SAP_SHARE * 100)}% less for ${SAP_TURNS} turns`,
         ]
       : []),
     ...(shield > 0 ? [`gains ${shield} shield`] : []),
@@ -66,7 +66,7 @@ export function describeTroubles({ ailments, sappedTurns }: Fight): string[] {
     }),
     ...(sappedTurns > 0
       ? [
-          `Attacks ${Math.round(SAP_SHARE * 100)}% weaker for ${sappedTurns} ${sappedTurns === 1 ? "turn" : "turns"}`,
+          `Hits ${Math.round(SAP_SHARE * 100)}% weaker for ${sappedTurns} ${sappedTurns === 1 ? "turn" : "turns"}`,
         ]
       : []),
   ];

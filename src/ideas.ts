@@ -134,7 +134,7 @@ export const IDEAS: readonly Idea[] = [
     id: "momentum",
     types: ["physical"],
     pitch:
-      "makes every later attack hit harder, for as long as the hero keeps attacking",
+      "makes every later hit stronger, for as long as the hero keeps hitting",
     effects: [{ type: "damage" }, { type: "momentum" }],
     minCost: 1,
     maxCost: 3,
@@ -143,7 +143,7 @@ export const IDEAS: readonly Idea[] = [
     id: "counterstance",
     types: ["physical"],
     pitch:
-      "raises a guard, and each attack it blocks makes the hero's next attack stronger",
+      "raises a guard, and each attack it blocks makes the hero's next hit stronger",
     effects: [{ type: "shield" }, { type: "empower", when: "block" }],
     minCost: 1,
     maxCost: 2,
@@ -260,7 +260,7 @@ export const IDEAS: readonly Idea[] = [
     id: "blessing",
     types: ["holy"],
     pitch:
-      "for a short time, every other skill the hero uses makes the next attack stronger",
+      "for a short time, every other skill the hero uses makes the next hit stronger",
     effects: [{ type: "empower", when: "skill" }],
     minCost: 1,
     maxCost: 2,

@@ -315,6 +315,45 @@ describe("boosts and combos", () => {
     expect(useSkill(repeated, 1).enemy.health).toBe(70);
   });
 
+  describe("each time you use another Attack skill", () => {
+    const listener = special([{ type: "weaken", amount: 1, when: "attack" }]);
+    const answers = (...skills: Skill[]) => {
+      const start = useSkill(fightWith([listener, ...skills]), FIRST);
+      const used = skills.reduce(
+        (fight, _, index) => useSkill(fight, index + 1),
+        start,
+      );
+      return used.enemy.weakens.length;
+    };
+
+    it("answers direct damage once, whatever the skill looks like", () => {
+      const strike = special([{ type: "damage", amount: 2 }], {
+        shape: "shield",
+      });
+      const chain = special([{ type: "damage", amount: 2, boost: "chain" }]);
+      expect(answers(strike)).toBe(1);
+      expect(answers(chain)).toBe(1);
+      expect(answers(skill(["drain", 2]))).toBe(1);
+      expect(answers(skill(["damage", 2], ["summon", 2]))).toBe(1);
+    });
+
+    it("ignores burn, allies and damage that waits", () => {
+      const late = special([{ type: "damage", amount: 2, when: "bloom" }]);
+      const thorns = special([{ type: "damage", amount: 2, when: "block" }]);
+      expect(answers(skill(["burn", 2], ["detonate", 1]))).toBe(0);
+      expect(answers(skill(["summon", 2]))).toBe(0);
+      expect(answers(late)).toBe(0);
+      expect(answers(thorns)).toBe(0);
+    });
+
+    it("counts a repeated attack, but no other repeat", () => {
+      const echo = skill(["echo", 1]);
+      expect(answers(skill(["damage", 2]), echo)).toBe(2);
+      expect(answers(skill(["shield", 2]), echo)).toBe(0);
+      expect(answers(echo)).toBe(0);
+    });
+  });
+
   it("never lets a waiting skill boost its own damage", () => {
     const blessing = special([
       { type: "empower", amount: 4, when: "skill" },

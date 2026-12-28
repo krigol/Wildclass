@@ -1,4 +1,4 @@
-import { describeCooldown, describeSkill } from "./describe";
+import { describeCooldown, describeKind, describeSkill } from "./describe";
 import { isCount, isSkill } from "./savedRun";
 import { isBasic, isRecord, type Skill } from "./skill";
 
@@ -65,8 +65,7 @@ function searchable(text: string): string {
 function textOf(skill: Skill): string {
   const parts = [
     skill.name,
-    ...skill.types,
-    skill.shape,
+    describeKind(skill),
     `${skill.cost} energy`,
     describeCooldown(skill),
     ...describeSkill(skill, 1),
