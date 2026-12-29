@@ -79,14 +79,6 @@ body:has(.leveling) {
   min-height: 0;
   overflow-y: auto;
 }
-/* Some cores only help skills with a cooldown, so it is easy to spot. */
-.known .cooldown {
-  padding: 0 0.4em;
-  border-radius: 0.3em;
-  background: #6d3b2a;
-  color: #ffdc82;
-  white-space: nowrap;
-}
 .leveling .full {
   display: flex;
   flex-wrap: wrap;
