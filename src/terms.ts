@@ -50,6 +50,28 @@ function remarks(noun: "cost" | "cooldown"): RegExp {
   return new RegExp(`${start}|${lead}${remark}[\\s,.;:!)]*$`, "i");
 }
 
+const ENERGY: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+/** Words that can stand before what a skill is without changing it. */
+export const SIZE_WORDS =
+  "simple plain basic normal medium small big large huge strong good great solid tiny holy magic magical iron steel";
+const SIZES = SIZE_WORDS.replaceAll(" ", "|");
+/** What a skill can be, and what stands between it and its cost. */
+export const BEFORE_SKILL = `(?=(?:(?:${SIZES}|no[- ]cooldown) )*(?:attack|hit|punch|kick|strike|slash|stab|blow|shot|bolt|blast|fireball|shield|barrier|heal|skill|spell)\\b)`;
+/**
+ * The cost in "a one energy attack". The model that designs the skill reads it as energy
+ * to gain. It counts only where the wish starts by naming its skill. Later on it can be
+ * about another skill, as in "when I play a one energy attack".
+ */
+const ENERGY_COST = new RegExp(
+  `^(\\s*(?:i (?:want|need|would like) |i['’]d like |give me )?(?:(?:an?|${SIZES}|no[- ]cooldown),? )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
+  "i",
+);
+
+function costBefore(wish: string): number | undefined {
+  const amount = ENERGY_COST.exec(wish)?.[2]?.toLowerCase();
+  return amount === undefined ? undefined : (ENERGY[amount] ?? Number(amount));
+}
+
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
   type: "object",
@@ -147,13 +169,13 @@ export function readTerms(answer: unknown, wish: string): Terms {
   if (!isRecord(answer)) {
     throw new InvalidSkillError("The answer about the cost is not an object");
   }
-  const [cost] = COSTS[pick(answer.asked_cost, COST_WORDS, "asked cost")];
+  const [read] = COSTS[pick(answer.asked_cost, COST_WORDS, "asked cost")];
+  const cost =
+    (isQuoted(answer.cost_words, wish) ? read : undefined) ?? costBefore(wish);
   const [cooldown] =
     COOLDOWNS[pick(answer.asked_cooldown, COOLDOWN_WORDS, "asked cooldown")];
   return {
-    ...(cost !== undefined && isQuoted(answer.cost_words, wish)
-      ? { cost }
-      : {}),
+    ...(cost !== undefined ? { cost } : {}),
     ...(cooldown !== undefined && isQuoted(answer.cooldown_words, wish)
       ? cooldown === "once"
         ? { once: true }
@@ -179,7 +201,9 @@ export function withoutRemarks(
   // Twice, because one remark can stand between the other and the end of the wish.
   const rest = [...settled, ...settled].reduce(
     (left, remark) => left.replace(remark, ""),
-    wish,
+    cost !== undefined && cost === costBefore(wish)
+      ? wish.replace(ENERGY_COST, "$1")
+      : wish,
   );
   return /[\p{L}\p{N}]/u.test(rest) ? rest : wish;
 }

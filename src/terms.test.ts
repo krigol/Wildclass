@@ -97,3 +97,47 @@ it("leaves a remark in the wish if nothing was settled from it", () => {
   const wish = "big cooldown big shield";
   expect(withoutRemarks(wish, { cost: 1 })).toBe(wish);
 });
+
+it("reads the energy right before an attack as its cost", () => {
+  const missed = {
+    cost_words: "",
+    asked_cost: "not_mentioned",
+    cooldown_words: "no cooldown",
+    asked_cooldown: "no_cooldown",
+  };
+  for (const [wish, cost, rest] of [
+    ["a no cooldown one energy attack", 1, "attack"],
+    ["a no-cooldown one-energy attack", 1, "a no-cooldown attack"],
+    ["a no cooldown attack for one energy", undefined, undefined],
+    ["Two energy fireball, no cooldown", 2, "fireball"],
+    ["a strong 3-energy hit with no cooldown", 3, "a strong hit"],
+    ["one energy each turn, no cooldown", undefined, undefined],
+    ["an attack that gives 1 energy now, no cooldown", undefined, undefined],
+    ["a no cooldown hit with a 1 energy refund", undefined, undefined],
+    ["a one energy no cooldown attack", 1, "attack"],
+    ["no cooldown, 1 energy gained when I block", undefined, undefined],
+    ["make my 1 energy skills stronger, no cooldown", undefined, undefined],
+    ["I'd like a one energy attack", 1, "I'd like a attack"],
+    ["no cooldown, a one energy attack", 1, "a attack"],
+    ["a sudden 2 energy surge, no cooldown", undefined, undefined],
+    ["when I play a one energy attack, burn", undefined, undefined],
+    ["repeat a one energy skill, no cooldown", undefined, undefined],
+  ] as const) {
+    const terms = readTerms(missed, wish);
+    expect(terms.cost, wish).toBe(cost);
+    if (rest) expect(withoutRemarks(wish, terms)).toBe(rest);
+  }
+});
+
+it("keeps the cost that the wish states over the cost of another skill", () => {
+  const answer = {
+    cost_words: "costs 3 energy",
+    asked_cost: "3_energy",
+    cooldown_words: "",
+    asked_cooldown: "not_mentioned",
+  };
+  const wish =
+    "when I play a one energy attack, burn the enemy, costs 3 energy";
+  expect(readTerms(answer, wish)).toEqual({ cost: 3 });
+  expect(withoutRemarks(wish, { cost: 3 })).toBe(wish);
+});

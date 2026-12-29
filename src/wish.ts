@@ -41,7 +41,13 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import { readTerms, type Terms, withoutRemarks } from "./terms";
+import {
+  BEFORE_SKILL,
+  readTerms,
+  SIZE_WORDS,
+  type Terms,
+  withoutRemarks,
+} from "./terms";
 import type { SkillTiming } from "./timing";
 
 /**
@@ -1108,7 +1114,7 @@ const TERMS_PHRASES = [
   "\\b(?:over and over|again and again)\\b",
   `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
   `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
-  `\\b${AMOUNT}[- ]energy (?=shield)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+  `\\b${AMOUNT}[- ]energy ${BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
 ].map((phrase) => new RegExp(phrase, "g"));
 
 function withoutTerms(wish: string): string {
@@ -1122,16 +1128,16 @@ const wordSet = (words: string) => new Set(words.split(" "));
 const SHIELD_WORDS = wordSet(
   "shield shields shielding armour armor barrier protection guard block blocks",
 );
+const ATTACK_WORDS = wordSet("attack hit punch kick strike slash stab blow");
 /** What else a wish can name in one word, without saying how it works. */
-const THING_WORDS = wordSet(
-  "hit hits attack attacks punch kick strike slash stab blow shot bolt blast fireball heal",
-);
+const THING_WORDS = wordSet("hits attacks shot bolt blast fireball heal");
 /** Words that say nothing about what a skill does. */
 const FILLER_WORDS = wordSet(
   [
     "a an the my me i want need would like please just some with and but is has",
-    "can could be give gives gain get gets simple plain basic normal",
-    "very really medium small big large huge strong good great solid tiny holy magic magical iron steel",
+    "can could be give gives gain get gets",
+    SIZE_WORDS,
+    "very really",
     "no zero 0 without low short cooldown cooldowns cheap",
     "use used using usable cast play raise spam repeatedly",
     "again often",
@@ -1140,12 +1146,15 @@ const FILLER_WORDS = wordSet(
 /** They stand for the skill, so what comes with them can describe it. */
 const SKILL_WORDS = wordSet("skill spell it that which");
 /** Every shield does this, so it is no condition. */
-const BLOCKS_HITS =
-  /\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy) )?(?:hits?|attacks?|blows?|damage)\b/g;
+const BLOCKS_HITS = new RegExp(
+  `\\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy|${SIZE_WORDS.replaceAll(" ", "|")}) )*(?:hits?|attacks?|blows?|damage)\\b`,
+  "g",
+);
 
 /** The words of a wish that say what the skill does, without how often it can be used. */
 function tellingWords(wish: string): string[] {
   const rest = withoutTerms(wish)
+    .replace(/^\s*give me\b/, " ")
     .replace(BLOCKS_HITS, " shield ")
     .replace(/['’](?:d|s|ll|m|ve|re)\b/g, "");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -1168,6 +1177,65 @@ function onlyNames(
     words.some(isThing) &&
     words.every((word) => isThing(word) || SKILL_WORDS.has(word))
   );
+}
+
+/**
+ * All that a wish can say around an attack and still only name it. "Raise my attack" and
+ * "attack again" ask for something else, so words like these aren't here.
+ */
+const PLAIN_WORDS = wordSet(
+  `a an and with but i d want need would like can please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
+);
+const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
+/** Only plain names, because a guard can also be an ally. */
+const NAMED_SHIELDS = wordSet("shield barrier");
+const ANY_SHIELD = `(?:${[...NAMED_SHIELDS].join("|")})`;
+const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
+/** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
+const ATTACK_AND_SHIELD = new RegExp(
+  `\\b(?:${ANY_ATTACK}${JOINED}${ANY_SHIELD}|${ANY_SHIELD}${JOINED}${ANY_ATTACK})\\b`,
+);
+
+/**
+ * A wish that only names an attack, or an attack and a shield, always gets them at once.
+ * If one is missing, or something else would force a cooldown that the wish rules out,
+ * the model misread it, so nothing else stays.
+ */
+function withNamedAttack(
+  effects: readonly WeightedEffect[],
+  wish: string,
+  { cooldown }: Terms,
+  skills: readonly Skill[],
+): WeightedEffect[] {
+  const rest = withoutTerms(wish)
+    .replace(/^\s*give me\b/, " ")
+    .replace(BLOCKS_HITS, " shield ")
+    .replace(/\b(?:no|zero|0|without)[ -](?:an? |any )?cooldown\b/g, " ");
+  const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const hasShield = words.some((word) => NAMED_SHIELDS.has(word));
+  const isPlain = words.every((word) =>
+    [ATTACK_WORDS, NAMED_SHIELDS, PLAIN_WORDS].some((known) => known.has(word)),
+  );
+  if (
+    !isPlain ||
+    !words.some((word) => ATTACK_WORDS.has(word)) ||
+    (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase()))
+  ) {
+    return [...effects];
+  }
+  const named: EffectType[] = hasShield ? ["damage", "shield"] : ["damage"];
+  const isThere = (type: EffectType) =>
+    effects.some((effect) => effect.type === type && !effect.when);
+  const isTooSlow =
+    cooldown !== undefined &&
+    cooldown < EVERY_OTHER_TURN &&
+    // With the ice that the game would add for a boost.
+    withSetup(withoutDeadBoosts(withoutGrowth(effects), skills), skills).some(
+      needsCooldown,
+    );
+  return named.every(isThere) && !isTooSlow
+    ? [...effects]
+    : named.map((type) => ({ type, weight: 2, core: true }));
 }
 
 /**
@@ -1198,7 +1266,7 @@ function fitForOftenUse(
   // the ice that the wish relies on.
   const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
   return !effects.some(({ boost }) => boost === "ramp") ||
-    !onlyNames([SHIELD_WORDS, THING_WORDS], wish) ||
+    !onlyNames([SHIELD_WORDS, ATTACK_WORDS, THING_WORDS], wish) ||
     complete.some(needsCooldown)
     ? same
     : { effects: steady, lostGrowth: true };
@@ -1248,7 +1316,12 @@ export function buildDesign(
   const fit =
     wish === undefined
       ? { effects: chosen, lostGrowth: false }
-      : fitForOftenUse(chosen, wish, asked, skills);
+      : fitForOftenUse(
+          withNamedAttack(chosen, wish, asked, skills),
+          wish,
+          asked,
+          skills,
+        );
   const read = withoutDeadBoosts(fit.effects, skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),

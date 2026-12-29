@@ -539,7 +539,6 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a hit I can use every turn", 1],
       ["a hit I can use over and over", 0],
       ["a medium cost hit with no cooldown", 0],
-      ["a no cooldown shield and a hit", 0],
       ["a strike, once per turn", 1],
     ] as const) {
       const hit = [effect("hurt_enemy", growing)];
@@ -599,11 +598,107 @@ describe("a cost or a cooldown that the wish asks for", () => {
       [effect("freeze_enemy"), effect("hurt_enemy", growing)],
       [late], // The game adds the ice.
     ]) {
-      const { skill, note } = askWith("a no cooldown hit", effects, 0);
+      const { skill, note } = askWith("a no cooldown blast", effects, 0);
       expect(skill.cooldown).toBe(2);
       expect(skill.effects.some(({ boost }) => boost === "ramp")).toBe(true);
       expect(note).not.toContain("grow");
     }
+  });
+
+  it("always gives a plain attack that deals damage at once", () => {
+    const energy = effect("give_energy");
+    const strip = effect("break_enemy_armour", {
+      when: "each_time_shield_blocks",
+    });
+    for (const [wish, effects, types] of [
+      ["a no cooldown one energy attack", [energy], ["damage"]],
+      ["a one energy no cooldown attack", [energy], ["damage"]],
+      ["a one energy strong attack, no cooldown", [energy], ["damage"]],
+      ["a one energy attack without a cooldown", [energy], ["damage"]],
+      [
+        "a no cooldown attack",
+        [effect("hurt_enemy", { boost: "triple_if_enemy_frozen" })],
+        ["damage"],
+      ],
+      ["give me a one energy attack, no cooldown", [energy], ["damage"]],
+      ["I'd like a one energy attack, no cooldown", [energy], ["damage"]],
+      ["a no-cooldown one-energy attack", [energy], ["damage"]],
+      [
+        "an attack with no cooldown and a strong shield",
+        [effect("shield_hero")],
+        ["damage", "shield"],
+      ],
+      [
+        "a no cooldown 1-energy hit",
+        [energy, effect("hurt_enemy")],
+        ["damage"],
+      ],
+      [
+        "a no cooldown attack with a shield",
+        [effect("shield_hero"), strip],
+        ["damage", "shield"],
+      ],
+    ] as const) {
+      const { skill, note } = askWith(wish, [...effects], 0);
+      expect(skill.cooldown, wish).toBe(0);
+      expect(skill.effects.map(({ type }) => type)).toEqual(types);
+      expect(skill.effects.every(({ when }) => !when)).toBe(true);
+      expect(note).toBe("");
+    }
+    const plain = buildWish(proposal([energy]), { ...request, wish: "a hit" });
+    expect(plain.skill.effects[0]?.type).toBe("damage");
+  });
+
+  it("adds no attack or shield that the wish only mentions", () => {
+    for (const [wish, word, type] of [
+      ["a shield that blocks a big hit", "shield_hero", "shield"],
+      ["block a strong attack", "shield_hero", "shield"],
+      ["a shield without an attack", "shield_hero", "shield"],
+      ["an attack without a shield", "hurt_enemy", "damage"],
+      ["a strong attack with no shield", "hurt_enemy", "damage"],
+      ["a shield attack", "hurt_enemy", "damage"],
+      ["a shield attack with no cooldown", "hurt_enemy", "damage"],
+      ["a shield attack, no cooldown", "hurt_enemy", "damage"],
+      ["attack with my shield", "hurt_enemy", "damage"],
+    ] as const) {
+      const answer = proposal([effect(word)]);
+      const { skill } = buildWish(answer, { ...request, wish });
+      expect(skill.effects, wish).toMatchObject([{ type }]);
+    }
+  });
+
+  it("leaves a wish that changes or repeats an attack to the model", () => {
+    for (const [wish, word, type] of [
+      ["raise my attack", "strengthen_all_attacks", "momentum"],
+      ["raise my attack", "strengthen_next_attack", "empower"],
+      ["use my attack again", "repeat_last_skill", "echo"],
+      ["a guard with a strong attack", "summon_ally", "summon"],
+      [
+        "a skill that can give me strong attack",
+        "strengthen_all_attacks",
+        "momentum",
+      ],
+    ] as const) {
+      const answer = proposal([effect(word)]);
+      const { skill } = buildWish(answer, { ...request, wish });
+      expect(
+        skill.effects.some((made) => made.type === type),
+        wish,
+      ).toBe(true);
+    }
+    const lasting = proposal([effect("hurt_enemy", { when: "every_turn" })]);
+    const wish = "attack repeatedly";
+    const { skill } = buildWish(lasting, { ...request, wish });
+    expect(skill.effects[0]?.when).toBeDefined();
+  });
+
+  it("keeps energy that an attack should give", () => {
+    const effects = [effect("hurt_enemy"), effect("give_energy")];
+    const wish = "a no cooldown attack that gives 1 energy";
+    expect(askWith(wish, effects, 0).skill.effects).toMatchObject([
+      { type: "damage" },
+      { type: "energy" },
+    ]);
   });
 
   it("keeps energy that a shield should give", () => {
