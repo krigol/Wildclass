@@ -615,6 +615,11 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a one energy no cooldown attack", [energy], ["damage"]],
       ["a one energy strong attack, no cooldown", [energy], ["damage"]],
       ["a one energy attack without a cooldown", [energy], ["damage"]],
+      [
+        "a no cooldown attack",
+        [effect("hurt_enemy", { boost: "triple_if_enemy_frozen" })],
+        ["damage"],
+      ],
       ["give me a one energy attack, no cooldown", [energy], ["damage"]],
       ["I'd like a one energy attack, no cooldown", [energy], ["damage"]],
       ["a no-cooldown one-energy attack", [energy], ["damage"]],

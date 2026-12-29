@@ -1205,6 +1205,7 @@ function withNamedAttack(
   effects: readonly WeightedEffect[],
   wish: string,
   { cooldown }: Terms,
+  skills: readonly Skill[],
 ): WeightedEffect[] {
   const rest = withoutTerms(wish)
     .replace(/^\s*give me\b/, " ")
@@ -1228,7 +1229,10 @@ function withNamedAttack(
   const isTooSlow =
     cooldown !== undefined &&
     cooldown < EVERY_OTHER_TURN &&
-    withoutGrowth(effects).some(needsCooldown);
+    // With the ice that the game would add for a boost.
+    withSetup(withoutDeadBoosts(withoutGrowth(effects), skills), skills).some(
+      needsCooldown,
+    );
   return named.every(isThere) && !isTooSlow
     ? [...effects]
     : named.map((type) => ({ type, weight: 2, core: true }));
@@ -1313,7 +1317,7 @@ export function buildDesign(
     wish === undefined
       ? { effects: chosen, lostGrowth: false }
       : fitForOftenUse(
-          withNamedAttack(chosen, wish, asked),
+          withNamedAttack(chosen, wish, asked, skills),
           wish,
           asked,
           skills,
