@@ -743,6 +743,8 @@ body:has(.landing) {
 /* How long a skill has to wait after it is used. */
 .fighting .clock,
 .skill .clock {
+  /* The button on top moves the middle of the clock down. */
+  --down: calc(var(--size) / 16);
   /* The button on top would lose its corners. */
   border-radius: 0;
   background: url("./art/images/clock.svg") center / contain no-repeat;
@@ -753,8 +755,26 @@ body:has(.landing) {
     url("./art/images/red-x.svg") center / contain no-repeat,
     url("./art/images/clock.svg") center / contain no-repeat;
 }
+.fighting .clock.once,
+.skill .clock.once {
+  background:
+    url("./art/images/infinity.svg") center / contain no-repeat,
+    url("./art/images/clock.svg") center / contain no-repeat;
+}
 .fighting .cost,
 .skill .cost {
+  --size: 1.6em;
+  width: var(--size);
+  height: var(--size);
+  /*
+   * Puts the middle of the digit in the middle of the picture. In a line, the font
+   * stands 0.314em below the middle, and a higher line moves it down by half of that.
+   */
+  line-height: calc(
+    var(--size) +
+    2 *
+    (var(--middle, 0.314em) - 0.314em + var(--down, 0em))
+  );
   color: #fff;
   text-shadow:
     0 0 0.15em #0b2b33,
@@ -763,12 +783,9 @@ body:has(.landing) {
 }
 .skill .cost {
   display: inline-block;
-  width: 1.6em;
-  height: 1.6em;
   margin-right: 0.4em;
   /* Without a number, it would stand on the line instead of in it. */
   vertical-align: middle;
-  line-height: 1.6em;
   text-align: center;
 }
 .flavour {
