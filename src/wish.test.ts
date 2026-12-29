@@ -619,6 +619,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["an attack with low cooldown", [energy], ["damage"]],
       ["an attack with a normal cooldown", [energy], ["damage"]],
       ["an attack with a cooldown", [energy], ["damage"]],
+      ["an attack with a short 1 turn cooldown", [energy], ["damage"]],
+      ["hit with a big shield", [energy], ["damage", "shield"]],
       ["an attack with low cost and cooldown", [energy], ["damage"]],
       [
         "a no cooldown attack",
@@ -663,6 +665,10 @@ describe("a cost or a cooldown that the wish asks for", () => {
     for (const wish of [
       "a cheap attack with a shield",
       "a low cost attack with a shield",
+      "attack with a shield, no cooldown",
+      "please attack with a shield",
+      "an attack, no cooldown, and a shield",
+      "an attack with low cost and no cooldown and a shield",
       "I want a cheap punch with a small shield",
       "no cooldown attack with a shield",
       "a shield and a short cooldown attack",
