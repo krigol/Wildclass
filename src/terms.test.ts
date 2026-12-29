@@ -119,6 +119,8 @@ it("reads the energy right before an attack as its cost", () => {
     ["make my 1 energy skills stronger, no cooldown", undefined, undefined],
     ["I'd like a one energy attack", 1, "I'd like a attack"],
     ["no cooldown, a one energy attack", 1, "a attack"],
+    ["a one energy, no cooldown attack", 1, "attack"],
+    ["one energy, heal and shield me", undefined, undefined],
     ["a sudden 2 energy surge, no cooldown", undefined, undefined],
     ["when I play a one energy attack, burn", undefined, undefined],
     ["repeat a one energy skill, no cooldown", undefined, undefined],

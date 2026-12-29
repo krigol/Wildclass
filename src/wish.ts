@@ -42,7 +42,7 @@ import {
   wholeNumber,
 } from "./skill";
 import {
-  BEFORE_SKILL,
+  ENERGY_BEFORE_SKILL,
   readTerms,
   SIZE_WORDS,
   type Terms,
@@ -1114,7 +1114,7 @@ const TERMS_PHRASES = [
   "\\b(?:over and over|again and again)\\b",
   `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
   `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
-  `\\b${AMOUNT}[- ]energy ${BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+  `\\b${AMOUNT}${ENERGY_BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
 ].map((phrase) => new RegExp(phrase, "g"));
 
 function withoutTerms(wish: string): string {
@@ -1179,21 +1179,35 @@ function onlyNames(
   );
 }
 
+/** Only the whole remark is plain, because "a short attack cooldown" is another wish. */
+const COOLDOWN_REMARK =
+  /\b(?:(?:no|zero|0|without)[ -](?:an? |any )?|(?:low|short|tiny|small|medium|big|large|huge)[ -])cooldown\b/g;
 /**
  * All that a wish can say around an attack and still only name it. "Raise my attack" and
  * "attack again" ask for something else, so words like these aren't here.
  */
 const PLAIN_WORDS = wordSet(
-  `a an and with but i d want need would like can please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
+  `a an and with but i d want need would like can please just that it skill cheap ${SIZE_WORDS}`,
 );
 const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
 /** Only plain names, because a guard can also be an ally. */
 const NAMED_SHIELDS = wordSet("shield barrier");
 const ANY_SHIELD = `(?:${[...NAMED_SHIELDS].join("|")})`;
-const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
-/** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
+const SIZES = SIZE_WORDS.replaceAll(" ", "|");
+const REMARK = "(?: (?:with|and) no[- ]cooldown)?";
+const ALSO = `${REMARK}(?:,| and|, and)`;
+const BEFORE_NAME = `(?:(?:an?|no[- ]cooldown|${SIZES}) )*`;
+/**
+ * An attack and a shield, unlike "a shield attack" or "attack with my shield". In "hit
+ * with a big shield" the shield is the weapon, so "with" counts only after "a hit" or
+ * the like.
+ */
 const ATTACK_AND_SHIELD = new RegExp(
-  `\\b(?:${ANY_ATTACK}${JOINED}${ANY_SHIELD}|${ANY_SHIELD}${JOINED}${ANY_ATTACK})\\b`,
+  [
+    `\\b${ANY_ATTACK}${ALSO} ${BEFORE_NAME}${ANY_SHIELD}\\b`,
+    `\\b(?:an?|want|need|like|give me|cooldown|energy|${SIZES}) ${ANY_ATTACK}${REMARK} with ${BEFORE_NAME}${ANY_SHIELD}\\b`,
+    `\\b${ANY_SHIELD}(?:${ALSO}| with) ${BEFORE_NAME}${ANY_ATTACK}\\b`,
+  ].join("|"),
 );
 
 /**
@@ -1210,7 +1224,7 @@ function withNamedAttack(
   const rest = withoutTerms(wish)
     .replace(/^\s*give me\b/, " ")
     .replace(BLOCKS_HITS, " shield ")
-    .replace(/\b(?:no|zero|0|without)[ -](?:an? |any )?cooldown\b/g, " ");
+    .replace(COOLDOWN_REMARK, " ");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
   const hasShield = words.some((word) => NAMED_SHIELDS.has(word));
   const isPlain = words.every((word) =>

@@ -615,6 +615,13 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a one energy no cooldown attack", [energy], ["damage"]],
       ["a one energy strong attack, no cooldown", [energy], ["damage"]],
       ["a one energy attack without a cooldown", [energy], ["damage"]],
+      ["a one energy, no cooldown attack", [energy], ["damage"]],
+      ["an attack with low cooldown", [energy], ["damage"]],
+      [
+        "a no cooldown attack",
+        [effect("hurt_enemy", { when: "two_turns_later" })],
+        ["damage"],
+      ],
       [
         "a no cooldown attack",
         [effect("hurt_enemy", { boost: "triple_if_enemy_frozen" })],
@@ -660,6 +667,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a shield attack with no cooldown", "hurt_enemy", "damage"],
       ["a shield attack, no cooldown", "hurt_enemy", "damage"],
       ["attack with my shield", "hurt_enemy", "damage"],
+      ["hit with a big shield", "hurt_enemy", "damage"],
     ] as const) {
       const answer = proposal([effect(word)]);
       const { skill } = buildWish(answer, { ...request, wish });
@@ -672,6 +680,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["raise my attack", "strengthen_all_attacks", "momentum"],
       ["raise my attack", "strengthen_next_attack", "empower"],
       ["use my attack again", "repeat_last_skill", "echo"],
+      ["I want a short attack cooldown", "ready_all_skills", "refresh"],
       ["a guard with a strong attack", "summon_ally", "summon"],
       [
         "a skill that can give me strong attack",
