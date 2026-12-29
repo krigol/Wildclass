@@ -88,25 +88,25 @@ export const CASTLE_ENEMIES = {
   /** The last boss. Without his crown he has nothing left to lose. */
   king: {
     name: "The Hollow King",
-    health: 4175,
+    health: 3340,
     moves: [
-      { name: "Royal decree", damage: 174, shield: 58, seals: true },
-      { name: "Kneel!", damage: 144, shield: 0, saps: true, tires: 1 },
-      { name: "Sword of winter", damage: 290, shield: 0 },
+      { name: "Royal decree", damage: 122, shield: 58, seals: true },
+      { name: "Kneel!", damage: 101, shield: 0, saps: true, tires: 1 },
+      { name: "Sword of winter", damage: 203, shield: 0 },
     ],
     secondPhase: {
       text: "The crown cracks, and the cold behind it looks straight at you!",
       moves: [
         {
           name: "Winter without end",
-          damage: 76,
+          damage: 53,
           hits: 4,
           shield: 0,
           tires: 1,
         },
-        { name: "Drink the light", damage: 204, shield: 58, drains: true },
-        { name: "Hollow blade", damage: 304, shield: 0, pierces: true },
-        { name: "Gather the dead", damage: 0, shield: 130, grows: 40 },
+        { name: "Drink the light", damage: 143, shield: 58, drains: true },
+        { name: "Hollow blade", damage: 213, shield: 0, pierces: true },
+        { name: "Gather the dead", damage: 0, shield: 130, grows: 28 },
       ],
     },
   },
