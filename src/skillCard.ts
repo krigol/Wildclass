@@ -44,6 +44,11 @@ function cardWith(
   extra: readonly Node[],
 ): HTMLElement {
   const [main, accent = main] = skill.types;
+  const cooldown = create("span", "", describeCooldown(skill));
+  // A skill that works once in a fight has no cooldown that anything could change.
+  if (skill.cooldown > 0 && skill.drawback !== "once") {
+    cooldown.className = "cooldown";
+  }
   const card = create(
     "article",
     "skill",
@@ -52,7 +57,9 @@ function cardWith(
     create(
       "p",
       "kind",
-      `${skill.cost} energy · ${describeCooldown(skill)}${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
+      `${skill.cost} energy · `,
+      cooldown,
+      `${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
     ),
     create(
       "ul",
