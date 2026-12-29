@@ -539,7 +539,6 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a hit I can use every turn", 1],
       ["a hit I can use over and over", 0],
       ["a medium cost hit with no cooldown", 0],
-      ["a no cooldown shield and a hit", 0],
       ["a strike, once per turn", 1],
     ] as const) {
       const hit = [effect("hurt_enemy", growing)];
@@ -599,11 +598,48 @@ describe("a cost or a cooldown that the wish asks for", () => {
       [effect("freeze_enemy"), effect("hurt_enemy", growing)],
       [late], // The game adds the ice.
     ]) {
-      const { skill, note } = askWith("a no cooldown hit", effects, 0);
+      const { skill, note } = askWith("a no cooldown blast", effects, 0);
       expect(skill.cooldown).toBe(2);
       expect(skill.effects.some(({ boost }) => boost === "ramp")).toBe(true);
       expect(note).not.toContain("grow");
     }
+  });
+
+  it("always gives a plain attack that deals damage at once", () => {
+    const energy = effect("give_energy");
+    const strip = effect("break_enemy_armour", {
+      when: "each_time_shield_blocks",
+    });
+    for (const [wish, effects, types] of [
+      ["a no cooldown one energy attack", [energy], ["damage"]],
+      [
+        "a no cooldown 1-energy hit",
+        [energy, effect("hurt_enemy")],
+        ["damage"],
+      ],
+      [
+        "a no cooldown attack with a shield",
+        [effect("shield_hero"), strip],
+        ["damage", "shield"],
+      ],
+    ] as const) {
+      const { skill, note } = askWith(wish, [...effects], 0);
+      expect(skill.cooldown, wish).toBe(0);
+      expect(skill.effects.map(({ type }) => type)).toEqual(types);
+      expect(skill.effects.every(({ when }) => !when)).toBe(true);
+      expect(note).toBe("");
+    }
+    const plain = buildWish(proposal([energy]), { ...request, wish: "a hit" });
+    expect(plain.skill.effects[0]?.type).toBe("damage");
+  });
+
+  it("keeps energy that an attack should give", () => {
+    const effects = [effect("hurt_enemy"), effect("give_energy")];
+    const wish = "a no cooldown attack that gives 1 energy";
+    expect(askWith(wish, effects, 0).skill.effects).toMatchObject([
+      { type: "damage" },
+      { type: "energy" },
+    ]);
   });
 
   it("keeps energy that a shield should give", () => {

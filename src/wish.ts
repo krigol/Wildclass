@@ -1108,7 +1108,7 @@ const TERMS_PHRASES = [
   "\\b(?:over and over|again and again)\\b",
   `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
   `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
-  `\\b${AMOUNT}[- ]energy (?=shield)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+  `\\b${AMOUNT}[- ]energy (?=(?:shield|attack|hit|punch|kick|strike|slash|stab|blow)\\b)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
 ].map((phrase) => new RegExp(phrase, "g"));
 
 function withoutTerms(wish: string): string {
@@ -1122,10 +1122,9 @@ const wordSet = (words: string) => new Set(words.split(" "));
 const SHIELD_WORDS = wordSet(
   "shield shields shielding armour armor barrier protection guard block blocks",
 );
+const ATTACK_WORDS = wordSet("attack hit punch kick strike slash stab blow");
 /** What else a wish can name in one word, without saying how it works. */
-const THING_WORDS = wordSet(
-  "hit hits attack attacks punch kick strike slash stab blow shot bolt blast fireball heal",
-);
+const THING_WORDS = wordSet("hits attacks shot bolt blast fireball heal");
 /** Words that say nothing about what a skill does. */
 const FILLER_WORDS = wordSet(
   [
@@ -1171,6 +1170,37 @@ function onlyNames(
 }
 
 /**
+ * A wish that only names an attack, or an attack and a shield, always gets them at once.
+ * If one is missing, or something else would force a cooldown that the wish rules out,
+ * the model misread it, so nothing else stays.
+ */
+function withNamedAttack(
+  effects: readonly WeightedEffect[],
+  wish: string,
+  { cooldown }: Terms,
+): WeightedEffect[] {
+  const words = tellingWords(wish);
+  if (
+    !words.some((word) => ATTACK_WORDS.has(word)) ||
+    !onlyNames([ATTACK_WORDS, SHIELD_WORDS], wish)
+  ) {
+    return [...effects];
+  }
+  const named: EffectType[] = words.some((word) => SHIELD_WORDS.has(word))
+    ? ["damage", "shield"]
+    : ["damage"];
+  const isThere = (type: EffectType) =>
+    effects.some((effect) => effect.type === type && !effect.when);
+  const isTooSlow =
+    cooldown !== undefined &&
+    cooldown < EVERY_OTHER_TURN &&
+    withoutGrowth(effects).some(needsCooldown);
+  return named.every(isThere) && !isTooSlow
+    ? [...effects]
+    : named.map((type) => ({ type, weight: 2, core: true }));
+}
+
+/**
  * A small model sometimes adds more than the wish asks for. That is a problem if the
  * wish asks to use the skill every turn or more often: growth forces a cooldown, and a
  * shield that waits or lasts has little use for being ready again. So a plain shield
@@ -1198,7 +1228,7 @@ function fitForOftenUse(
   // the ice that the wish relies on.
   const complete = withSetup(withoutDeadBoosts(steady, skills), skills);
   return !effects.some(({ boost }) => boost === "ramp") ||
-    !onlyNames([SHIELD_WORDS, THING_WORDS], wish) ||
+    !onlyNames([SHIELD_WORDS, ATTACK_WORDS, THING_WORDS], wish) ||
     complete.some(needsCooldown)
     ? same
     : { effects: steady, lostGrowth: true };
@@ -1248,7 +1278,12 @@ export function buildDesign(
   const fit =
     wish === undefined
       ? { effects: chosen, lostGrowth: false }
-      : fitForOftenUse(chosen, wish, asked, skills);
+      : fitForOftenUse(
+          withNamedAttack(chosen, wish, asked),
+          wish,
+          asked,
+          skills,
+        );
   const read = withoutDeadBoosts(fit.effects, skills);
   const priced = priceAsked(drawback === "once" ? withoutGrowth(read) : read, {
     cost: wholeNumber(proposal.cost, MAX_COST, "Cost"),

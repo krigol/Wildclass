@@ -97,3 +97,25 @@ it("leaves a remark in the wish if nothing was settled from it", () => {
   const wish = "big cooldown big shield";
   expect(withoutRemarks(wish, { cost: 1 })).toBe(wish);
 });
+
+it("reads the energy right before an attack as its cost", () => {
+  const missed = {
+    cost_words: "",
+    asked_cost: "not_mentioned",
+    cooldown_words: "no cooldown",
+    asked_cooldown: "no_cooldown",
+  };
+  for (const [wish, cost, rest] of [
+    ["a no cooldown one energy attack", 1, "attack"],
+    ["a no cooldown attack for one energy", undefined, undefined],
+    ["Two energy fireball, no cooldown", 2, "fireball"],
+    ["a strong 3-energy hit with no cooldown", 3, "a strong hit"],
+    ["one energy each turn, no cooldown", undefined, undefined],
+    ["an attack that gives 1 energy now, no cooldown", undefined, undefined],
+    ["a no cooldown hit with a 1 energy refund", undefined, undefined],
+  ] as const) {
+    const terms = readTerms(missed, wish);
+    expect(terms.cost, wish).toBe(cost);
+    if (rest) expect(withoutRemarks(wish, terms)).toBe(rest);
+  }
+});

@@ -50,6 +50,20 @@ function remarks(noun: "cost" | "cooldown"): RegExp {
   return new RegExp(`${start}|${lead}${remark}[\\s,.;:!)]*$`, "i");
 }
 
+const ENERGY: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+/**
+ * The cost in "a one energy attack". The model that designs the skill reads it as energy
+ * to gain. It counts only right before what the skill is, so not in "one energy each
+ * turn" or "gives 1 energy".
+ */
+const ENERGY_COST =
+  /(^\s*|[,;(]\s*|\b(?:an?|the|my|cooldown) |\ban? \w+ )(one|two|three|[1-3])[- ]energy (?!(?:each|every|per|when|whenever|while|until|after|once|if|now|instantly|immediately|back|at|on|in|to|from|for|and|or|with|that|which|is|no|more|extra|gain|boost|bonus|refund)\b)(?=\p{L})/iu;
+
+function costBefore(wish: string): number | undefined {
+  const amount = ENERGY_COST.exec(wish)?.[2]?.toLowerCase();
+  return amount === undefined ? undefined : (ENERGY[amount] ?? Number(amount));
+}
+
 /** The model copies the words first, so it can't miss them or make them up. */
 export const TERMS_SCHEMA = {
   type: "object",
@@ -147,13 +161,13 @@ export function readTerms(answer: unknown, wish: string): Terms {
   if (!isRecord(answer)) {
     throw new InvalidSkillError("The answer about the cost is not an object");
   }
-  const [cost] = COSTS[pick(answer.asked_cost, COST_WORDS, "asked cost")];
+  const [read] = COSTS[pick(answer.asked_cost, COST_WORDS, "asked cost")];
+  const cost =
+    costBefore(wish) ?? (isQuoted(answer.cost_words, wish) ? read : undefined);
   const [cooldown] =
     COOLDOWNS[pick(answer.asked_cooldown, COOLDOWN_WORDS, "asked cooldown")];
   return {
-    ...(cost !== undefined && isQuoted(answer.cost_words, wish)
-      ? { cost }
-      : {}),
+    ...(cost !== undefined ? { cost } : {}),
     ...(cooldown !== undefined && isQuoted(answer.cooldown_words, wish)
       ? cooldown === "once"
         ? { once: true }
@@ -179,7 +193,7 @@ export function withoutRemarks(
   // Twice, because one remark can stand between the other and the end of the wish.
   const rest = [...settled, ...settled].reduce(
     (left, remark) => left.replace(remark, ""),
-    wish,
+    cost === undefined ? wish : wish.replace(ENERGY_COST, "$1"),
   );
   return /[\p{L}\p{N}]/u.test(rest) ? rest : wish;
 }
