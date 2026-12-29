@@ -113,6 +113,10 @@ it("reads the energy right before an attack as its cost", () => {
     ["one energy each turn, no cooldown", undefined, undefined],
     ["an attack that gives 1 energy now, no cooldown", undefined, undefined],
     ["a no cooldown hit with a 1 energy refund", undefined, undefined],
+    ["a one energy no cooldown attack", 1, "attack"],
+    ["no cooldown, 1 energy gained when I block", undefined, undefined],
+    ["make my 1 energy skills stronger, no cooldown", undefined, undefined],
+    ["a sudden 2 energy surge, no cooldown", undefined, undefined],
   ] as const) {
     const terms = readTerms(missed, wish);
     expect(terms.cost, wish).toBe(cost);

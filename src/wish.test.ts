@@ -612,6 +612,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
     });
     for (const [wish, effects, types] of [
       ["a no cooldown one energy attack", [energy], ["damage"]],
+      ["a one energy no cooldown attack", [energy], ["damage"]],
+      ["a one energy strong attack, no cooldown", [energy], ["damage"]],
       [
         "a no cooldown 1-energy hit",
         [energy, effect("hurt_enemy")],
@@ -631,6 +633,21 @@ describe("a cost or a cooldown that the wish asks for", () => {
     }
     const plain = buildWish(proposal([energy]), { ...request, wish: "a hit" });
     expect(plain.skill.effects[0]?.type).toBe("damage");
+  });
+
+  it("adds no attack or shield that the wish only mentions", () => {
+    for (const [wish, word, type] of [
+      ["a shield that blocks a big hit", "shield_hero", "shield"],
+      ["block a strong attack", "shield_hero", "shield"],
+      ["a shield without an attack", "shield_hero", "shield"],
+      ["an attack without a shield", "hurt_enemy", "damage"],
+      ["a strong attack with no shield", "hurt_enemy", "damage"],
+      ["a shield attack", "hurt_enemy", "damage"],
+    ] as const) {
+      const answer = proposal([effect(word)]);
+      const { skill } = buildWish(answer, { ...request, wish });
+      expect(skill.effects, wish).toMatchObject([{ type }]);
+    }
   });
 
   it("keeps energy that an attack should give", () => {

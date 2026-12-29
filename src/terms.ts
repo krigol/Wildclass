@@ -51,13 +51,21 @@ function remarks(noun: "cost" | "cooldown"): RegExp {
 }
 
 const ENERGY: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3 };
+/** Words that can stand before what a skill is without changing it. */
+export const SIZE_WORDS =
+  "simple plain basic normal medium small big large huge strong good great solid tiny holy magic magical iron steel";
+const SIZES = SIZE_WORDS.replaceAll(" ", "|");
+/** What a skill can be, and what stands between it and its cost. */
+export const BEFORE_SKILL = `(?=(?:(?:${SIZES}|no cooldown) )*(?:attack|hit|punch|kick|strike|slash|stab|blow|shot|bolt|blast|fireball|shield|barrier|heal|skill|spell)\\b)`;
 /**
  * The cost in "a one energy attack". The model that designs the skill reads it as energy
- * to gain. It counts only right before what the skill is, so not in "one energy each
- * turn" or "gives 1 energy".
+ * to gain. It counts only right before what the skill is, because energy can also be
+ * what the wish wants, as in "1 energy gained each time I block".
  */
-const ENERGY_COST =
-  /(^\s*|[,;(]\s*|\b(?:an?|the|my|cooldown) |\ban? \w+ )(one|two|three|[1-3])[- ]energy (?!(?:each|every|per|when|whenever|while|until|after|once|if|now|instantly|immediately|back|at|on|in|to|from|for|and|or|with|that|which|is|no|more|extra|gain|boost|bonus|refund)\b)(?=\p{L})/iu;
+const ENERGY_COST = new RegExp(
+  `(^\\s*|[,;(]\\s*|\\b(?:an?|cooldown) (?:(?:${SIZES}) )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
+  "i",
+);
 
 function costBefore(wish: string): number | undefined {
   const amount = ENERGY_COST.exec(wish)?.[2]?.toLowerCase();

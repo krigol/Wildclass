@@ -41,7 +41,13 @@ import {
   text,
   wholeNumber,
 } from "./skill";
-import { readTerms, type Terms, withoutRemarks } from "./terms";
+import {
+  BEFORE_SKILL,
+  readTerms,
+  SIZE_WORDS,
+  type Terms,
+  withoutRemarks,
+} from "./terms";
 import type { SkillTiming } from "./timing";
 
 /**
@@ -1108,7 +1114,7 @@ const TERMS_PHRASES = [
   "\\b(?:over and over|again and again)\\b",
   `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
   `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
-  `\\b${AMOUNT}[- ]energy (?=(?:shield|attack|hit|punch|kick|strike|slash|stab|blow)\\b)|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+  `\\b${AMOUNT}[- ]energy ${BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
 ].map((phrase) => new RegExp(phrase, "g"));
 
 function withoutTerms(wish: string): string {
@@ -1129,8 +1135,9 @@ const THING_WORDS = wordSet("hits attacks shot bolt blast fireball heal");
 const FILLER_WORDS = wordSet(
   [
     "a an the my me i want need would like please just some with and but is has",
-    "can could be give gives gain get gets simple plain basic normal",
-    "very really medium small big large huge strong good great solid tiny holy magic magical iron steel",
+    "can could be give gives gain get gets",
+    SIZE_WORDS,
+    "very really",
     "no zero 0 without low short cooldown cooldowns cheap",
     "use used using usable cast play raise spam repeatedly",
     "again often",
@@ -1139,8 +1146,10 @@ const FILLER_WORDS = wordSet(
 /** They stand for the skill, so what comes with them can describe it. */
 const SKILL_WORDS = wordSet("skill spell it that which");
 /** Every shield does this, so it is no condition. */
-const BLOCKS_HITS =
-  /\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy) )?(?:hits?|attacks?|blows?|damage)\b/g;
+const BLOCKS_HITS = new RegExp(
+  `\\b(?:against|blocks?|stops?|absorbs?) (?:(?:an?|one|the|all|any|enemy|${SIZE_WORDS.replaceAll(" ", "|")}) )*(?:hits?|attacks?|blows?|damage)\\b`,
+  "g",
+);
 
 /** The words of a wish that say what the skill does, without how often it can be used. */
 function tellingWords(wish: string): string[] {
@@ -1180,15 +1189,18 @@ function withNamedAttack(
   { cooldown }: Terms,
 ): WeightedEffect[] {
   const words = tellingWords(wish);
+  const hasShield = words.some((word) => SHIELD_WORDS.has(word));
   if (
     !words.some((word) => ATTACK_WORDS.has(word)) ||
+    // "Without a shield" names something that it doesn't want.
+    /\b(?:no|zero|0|without)\b(?! cooldown)/i.test(withoutTerms(wish)) ||
+    // "A shield attack" is one thing.
+    (hasShield && !/\b(?:and|with)\b|,/i.test(wish)) ||
     !onlyNames([ATTACK_WORDS, SHIELD_WORDS], wish)
   ) {
     return [...effects];
   }
-  const named: EffectType[] = words.some((word) => SHIELD_WORDS.has(word))
-    ? ["damage", "shield"]
-    : ["damage"];
+  const named: EffectType[] = hasShield ? ["damage", "shield"] : ["damage"];
   const isThere = (type: EffectType) =>
     effects.some((effect) => effect.type === type && !effect.when);
   const isTooSlow =
