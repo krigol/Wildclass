@@ -145,6 +145,9 @@ function mouthIn({ face }: Body): Point {
 export interface SlimeParts {
   readonly mouth: Point;
   readonly belly: Point;
+  /** Where a consumed core stays. */
+  readonly core: Point;
+  readonly coreRadius: number;
   /** The top of the skull, without a crown. */
   readonly head: Point;
 }
@@ -160,6 +163,8 @@ export function partsOf(look: SlimeLook, size: number): SlimeParts {
   return {
     mouth: fromFeet(mouthIn(body)),
     belly: fromFeet(body.belly.middle),
+    core: fromFeet(body.core.middle),
+    coreRadius: body.core.radius * scale,
     head: fromFeet([body.middle[0], body.head]),
   };
 }

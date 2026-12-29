@@ -22,7 +22,7 @@ const SECONDS = 3.2;
 
 /** The core hangs in the air, flies into the mouth and stays in the jelly. */
 function drawFlight(stage: MomentStage, core: CoreLook, at: number): void {
-  const { context, feet, mouth, belly, size, time } = stage;
+  const { context, feet, mouth, core: rest, coreRadius, size, time } = stage;
   const radius = size * 0.14;
   if (at < GULP) {
     const flight = eased(between(at, FLIES, GULP));
@@ -42,14 +42,16 @@ function drawFlight(stage: MomentStage, core: CoreLook, at: number): void {
     return;
   }
   const sunk = eased(between(at, GULP, GROWS));
-  const bob = Math.sin(time * 1.7) * size * 0.012;
+  const bob = Math.sin(time * 1.7) * coreRadius * 0.12;
   const spot: Point = [
-    mix(mouth[0], belly[0], sunk),
-    mix(mouth[1], belly[1], sunk) + bob,
+    mix(mouth[0], rest[0], sunk),
+    mix(mouth[1], rest[1], sunk) + bob,
   ];
   isolated(context, () => {
     context.globalAlpha = mix(0, 0.6, between(at, GULP, GULP + 0.35));
-    drawCore(context, core, spot, radius * 0.72, { time });
+    drawCore(context, core, spot, mix(radius * 0.6, coreRadius, sunk), {
+      time,
+    });
   });
 }
 
