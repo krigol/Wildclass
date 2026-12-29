@@ -38,6 +38,14 @@ export function trainingCard(
   return cardWith(skill, lines, extra);
 }
 
+/** The cost on an energy orb, as on the icons in a fight. */
+function energyCost({ cost }: Skill): HTMLElement {
+  const orb = create("span", "cost orb", `${cost}`);
+  orb.role = "img";
+  orb.ariaLabel = `${cost} energy`;
+  return orb;
+}
+
 function cardWith(
   skill: Skill,
   lines: readonly (string | readonly (Node | string)[])[],
@@ -52,7 +60,8 @@ function cardWith(
     create(
       "p",
       "kind",
-      `${skill.cost} energy · ${describeCooldown(skill)}${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
+      energyCost(skill),
+      ` ${describeCooldown(skill)}${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
     ),
     create(
       "ul",
