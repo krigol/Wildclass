@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke="#2b1a22" stroke-linecap="round" stroke-linejoin="round">
+  <title>Clock</title>
+  <path d="M25 2h14v8H25ZM49 8l6 6" fill="#f0a830" stroke-width="4"/>
+  <circle cx="32" cy="36" r="26" fill="#f0a830" stroke-width="4"/>
+  <circle cx="32" cy="36" r="19.5" fill="#5a3a6b" stroke-width="3"/>
+  <path d="M32 20v2M32 50v2M16 36h2M46 36h2" stroke="#ffe2a0" stroke-width="3"/>
+  <path d="M32 36V26M32 36l8 5" stroke="#d9c0e8" stroke-width="4"/>
+</svg>

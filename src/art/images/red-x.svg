@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="round">
+  <title>Red X</title>
+  <path d="M15 19 49 53M49 19 15 53" stroke="#2b0a0c" stroke-width="10"/>
+  <path d="M15 19 49 53M49 19 15 53" stroke="#f0322b" stroke-width="6"/>
+</svg>
