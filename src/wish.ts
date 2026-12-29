@@ -42,7 +42,7 @@ import {
   wholeNumber,
 } from "./skill";
 import {
-  BEFORE_SKILL,
+  ENERGY_BEFORE_SKILL,
   readTerms,
   SIZE_WORDS,
   type Terms,
@@ -1114,12 +1114,15 @@ const TERMS_PHRASES = [
   "\\b(?:over and over|again and again)\\b",
   `\\bcooldown (?:of|is) ${AMOUNT}(?: ${TURN}s?)?\\b|\\b${AMOUNT}[- ]${TURN} cooldown\\b`,
   `\\b${AMOUNT} (?:energy )?costs?\\b|\\b(?:costs?|for) (?:only |just )?${AMOUNT} energy\\b`,
-  `\\b${AMOUNT}[- ]energy ${BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
+  `\\b${AMOUNT}${ENERGY_BEFORE_SKILL}|(?:^|[,;(])\\s*${AMOUNT} energy(?=\\s*(?:[,;.)]|$))`,
 ].map((phrase) => new RegExp(phrase, "g"));
+
+/** It stands for a remark that was taken out, and is one of the words that say nothing. */
+const REMARK = " plain ";
 
 function withoutTerms(wish: string): string {
   return TERMS_PHRASES.reduce(
-    (left, words) => left.replace(words, " "),
+    (left, words) => left.replace(words, REMARK),
     wish.toLowerCase(),
   );
 }
@@ -1179,22 +1182,39 @@ function onlyNames(
   );
 }
 
+const SIZES = SIZE_WORDS.replaceAll(" ", "|");
+/** Only the whole remark is plain, because "a short attack cooldown" is another wish. */
+const COOLDOWN_REMARK = new RegExp(
+  `\\b(?:(?:no|zero|0|without)[ -](?:an? |any )?|(?:low|short|${SIZES})[ -](?:and )?|with (?:an? )?)cooldown\\b`,
+  "g",
+);
 /**
  * All that a wish can say around an attack and still only name it. "Raise my attack" and
  * "attack again" ask for something else, so words like these aren't here.
  */
 const PLAIN_WORDS = wordSet(
-  `a an and with but i d want need would like can please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
+  `a an and with but i d want need would like can please just that it skill cheap ${SIZE_WORDS}`,
 );
 const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
 /** Only plain names, because a guard can also be an ally. */
 const NAMED_SHIELDS = wordSet("shield barrier");
 const ANY_SHIELD = `(?:${[...NAMED_SHIELDS].join("|")})`;
-const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
+/** What is left of "with a low cooldown" between the attack and the shield. */
+const AFTER_NAME = `(?:,?(?: (?:with|and|that))?(?: an?)?${REMARK.trimEnd()})*`;
+const ALSO = `${AFTER_NAME}(?:,| and|, and)`;
+const BEFORE_NAME = `(?:(?:an?|cheap|${SIZES}) )*`;
 /** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
+const WITH_SHIELD = `${AFTER_NAME} with ${BEFORE_NAME}${ANY_SHIELD}\\b`;
 const ATTACK_AND_SHIELD = new RegExp(
-  `\\b(?:${ANY_ATTACK}${JOINED}${ANY_SHIELD}|${ANY_SHIELD}${JOINED}${ANY_ATTACK})\\b`,
+  [
+    `\\b${ANY_ATTACK}${ALSO} ${BEFORE_NAME}${ANY_SHIELD}\\b`,
+    `\\b(?:attack|(?:an?|want|need|like|give me|cheap|${SIZES}) ${ANY_ATTACK})${WITH_SHIELD}`,
+    `\\b${ANY_SHIELD}(?:${ALSO}|${AFTER_NAME} with) ${BEFORE_NAME}${ANY_ATTACK}\\b`,
+  ].join("|"),
 );
+
+/** In "hit with a big shield" the shield can also be the weapon. */
+const PERHAPS_ARMED = new RegExp(`\\b${ANY_ATTACK}${WITH_SHIELD}`);
 
 /**
  * A wish that only names an attack, or an attack and a shield, always gets them at once.
@@ -1208,18 +1228,23 @@ function withNamedAttack(
   skills: readonly Skill[],
 ): WeightedEffect[] {
   const rest = withoutTerms(wish)
-    .replace(/^\s*give me\b/, " ")
     .replace(BLOCKS_HITS, " shield ")
-    .replace(/\b(?:no|zero|0|without)[ -](?:an? |any )?cooldown\b/g, " ");
-  const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
+    .replace(/\s+/g, " ")
+    .replace(COOLDOWN_REMARK, REMARK)
+    .replace(/\s+(,?)/g, "$1 ")
+    .replace(/, +/g, ", ")
+    // "Short" is left of "a short 1 turn cooldown".
+    .replace(/\b(?:low|short),? (?=plain\b)/g, "");
+  const words = rest.replace(/^ ?give me\b/, "").match(/[\p{L}\p{N}]+/gu) ?? [];
   const hasShield = words.some((word) => NAMED_SHIELDS.has(word));
+  const namesBoth = ATTACK_AND_SHIELD.test(rest);
   const isPlain = words.every((word) =>
     [ATTACK_WORDS, NAMED_SHIELDS, PLAIN_WORDS].some((known) => known.has(word)),
   );
   if (
     !isPlain ||
     !words.some((word) => ATTACK_WORDS.has(word)) ||
-    (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase()))
+    (hasShield && !namesBoth && !PERHAPS_ARMED.test(rest))
   ) {
     return [...effects];
   }
@@ -1233,7 +1258,8 @@ function withNamedAttack(
     withSetup(withoutDeadBoosts(withoutGrowth(effects), skills), skills).some(
       needsCooldown,
     );
-  return named.every(isThere) && !isTooSlow
+  const needed = hasShield && !namesBoth ? (["damage"] as const) : named;
+  return needed.every(isThere) && !isTooSlow
     ? [...effects]
     : named.map((type) => ({ type, weight: 2, core: true }));
 }
