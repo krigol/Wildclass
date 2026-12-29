@@ -56,14 +56,14 @@ export const SIZE_WORDS =
   "simple plain basic normal medium small big large huge strong good great solid tiny holy magic magical iron steel";
 const SIZES = SIZE_WORDS.replaceAll(" ", "|");
 /** What a skill can be, and what stands between it and its cost. */
-export const BEFORE_SKILL = `(?=(?:(?:${SIZES}|no cooldown) )*(?:attack|hit|punch|kick|strike|slash|stab|blow|shot|bolt|blast|fireball|shield|barrier|heal|skill|spell)\\b)`;
+export const BEFORE_SKILL = `(?=(?:(?:${SIZES}|no[- ]cooldown) )*(?:attack|hit|punch|kick|strike|slash|stab|blow|shot|bolt|blast|fireball|shield|barrier|heal|skill|spell)\\b)`;
 /**
  * The cost in "a one energy attack". The model that designs the skill reads it as energy
  * to gain. It counts only where the wish starts by naming its skill. Later on it can be
  * about another skill, as in "when I play a one energy attack".
  */
 const ENERGY_COST = new RegExp(
-  `^(\\s*(?:i (?:want|need) |give me )?(?:an? )?(?:(?:${SIZES}|no cooldown),? )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
+  `^(\\s*(?:i (?:want|need) |give me )?(?:an? )?(?:(?:${SIZES}|no[- ]cooldown),? )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
   "i",
 );
 

@@ -1180,7 +1180,7 @@ function onlyNames(
 
 const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
 const ANY_SHIELD = `(?:${[...SHIELD_WORDS].join("|")})`;
-const JOINED = `(?: (?:with|and) no cooldown)?(?:,| and| with|, and) (?:(?:an?|no cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
+const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
 /** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
 const ATTACK_AND_SHIELD = new RegExp(
   `\\b(?:${ANY_ATTACK}${JOINED}${ANY_SHIELD}|${ANY_SHIELD}${JOINED}${ANY_ATTACK})\\b`,
@@ -1201,7 +1201,7 @@ function withNamedAttack(
   if (
     !words.some((word) => ATTACK_WORDS.has(word)) ||
     // "Without a shield" names something that it doesn't want.
-    /\b(?:no|zero|0|without)\b(?! (?:an? |any )?cooldown)/.test(
+    /\b(?:no|zero|0|without)\b(?![ -](?:an? |any )?cooldown)/.test(
       withoutTerms(wish),
     ) ||
     (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase())) ||

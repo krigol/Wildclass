@@ -107,6 +107,7 @@ it("reads the energy right before an attack as its cost", () => {
   };
   for (const [wish, cost, rest] of [
     ["a no cooldown one energy attack", 1, "attack"],
+    ["a no-cooldown one-energy attack", 1, "a no-cooldown attack"],
     ["a no cooldown attack for one energy", undefined, undefined],
     ["Two energy fireball, no cooldown", 2, "fireball"],
     ["a strong 3-energy hit with no cooldown", 3, "a strong hit"],

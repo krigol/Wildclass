@@ -615,6 +615,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a one energy no cooldown attack", [energy], ["damage"]],
       ["a one energy strong attack, no cooldown", [energy], ["damage"]],
       ["a one energy attack without a cooldown", [energy], ["damage"]],
+      ["a no-cooldown one-energy attack", [energy], ["damage"]],
       [
         "an attack with no cooldown and a strong shield",
         [effect("shield_hero")],
