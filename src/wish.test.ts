@@ -617,6 +617,9 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a one energy attack without a cooldown", [energy], ["damage"]],
       ["a one energy, no cooldown attack", [energy], ["damage"]],
       ["an attack with low cooldown", [energy], ["damage"]],
+      ["an attack with a normal cooldown", [energy], ["damage"]],
+      ["an attack with a cooldown", [energy], ["damage"]],
+      ["an attack with low cost and cooldown", [energy], ["damage"]],
       [
         "a no cooldown attack",
         [effect("hurt_enemy", { when: "two_turns_later" })],
@@ -656,6 +659,35 @@ describe("a cost or a cooldown that the wish asks for", () => {
     expect(plain.skill.effects[0]?.type).toBe("damage");
   });
 
+  it("gives an attack and a shield with remarks on cost or cooldown anywhere", () => {
+    for (const wish of [
+      "a cheap attack with a shield",
+      "a low cost attack with a shield",
+      "I want a cheap punch with a small shield",
+      "no cooldown attack with a shield",
+      "a shield and a short cooldown attack",
+      "a shield with a low cooldown attack",
+      "a shield with no cooldown with an attack",
+      "an attack with a low cooldown and a shield",
+      "an attack without a cooldown and a shield",
+      "an attack for one energy and a shield, no cooldown",
+      "a one energy attack and a one energy shield",
+      "give me an attack, 1 energy, and a shield",
+    ]) {
+      for (const word of [
+        "hurt_enemy",
+        "shield_hero",
+        "give_energy",
+      ] as const) {
+        const { skill } = askWith(wish, [effect(word)], 1);
+        expect(
+          skill.effects.map(({ type }) => type),
+          wish,
+        ).toEqual(["damage", "shield"]);
+      }
+    }
+  });
+
   it("adds no attack or shield that the wish only mentions", () => {
     for (const [wish, word, type] of [
       ["a shield that blocks a big hit", "shield_hero", "shield"],
@@ -668,6 +700,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a shield attack, no cooldown", "hurt_enemy", "damage"],
       ["attack with my shield", "hurt_enemy", "damage"],
       ["hit with a big shield", "hurt_enemy", "damage"],
+      ["no cooldown, hit with a big shield", "hurt_enemy", "damage"],
     ] as const) {
       const answer = proposal([effect(word)]);
       const { skill } = buildWish(answer, { ...request, wish });
@@ -681,6 +714,7 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["raise my attack", "strengthen_next_attack", "empower"],
       ["use my attack again", "repeat_last_skill", "echo"],
       ["I want a short attack cooldown", "ready_all_skills", "refresh"],
+      ["give me low attack cooldown", "ready_all_skills", "refresh"],
       ["a guard with a strong attack", "summon_ally", "summon"],
       [
         "a skill that can give me strong attack",
