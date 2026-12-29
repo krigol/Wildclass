@@ -38,21 +38,40 @@ export function trainingCard(
   return cardWith(skill, lines, extra);
 }
 
+/**
+ * How far the middle of each digit is above the line it stands on, in em. The digits
+ * of this font have different heights, and some hang below the line.
+ */
+const DIGIT_MIDDLES = [
+  0.351, 0.266, 0.359, 0.163, 0.352, 0.174, 0.35, 0.161, 0.35, 0.188,
+];
+
+/** A number in the exact middle of its picture. */
+function costIcon(className: string, amount: number): HTMLElement {
+  const icon = create("span", `cost ${className}`, `${amount}`);
+  icon.role = "img";
+  const middle = DIGIT_MIDDLES[amount] ?? 0.351;
+  icon.style.setProperty("--middle", `${middle}em`);
+  return icon;
+}
+
 /** The energy cost on an orb, and the cooldown on a clock. */
 export function costIcons(skill: Skill): HTMLElement[] {
   const { cost, cooldown, drawback } = skill;
-  const orb = create("span", "cost orb", `${cost}`);
+  const orb = costIcon("orb", cost);
   orb.ariaLabel = `${cost} energy`;
-  const isOnce = drawback === "once";
-  // A red X covers the clock of a skill without a cooldown.
-  const isFree = cooldown === 0 && !isOnce;
-  const clock = create(
-    "span",
-    isFree ? "cost clock none" : "cost clock",
-    isFree ? "" : isOnce ? "∞" : `${cooldown}`,
-  );
+  if (drawback === "once") {
+    // The card says it in words, so a screen reader would say it twice.
+    const endless = create("span", "cost clock once");
+    endless.ariaHidden = "true";
+    return [orb, endless];
+  }
+  const clock =
+    cooldown === 0
+      ? create("span", "cost clock none")
+      : costIcon("clock", cooldown);
+  clock.role = "img";
   clock.ariaLabel = describeCooldown(skill);
-  for (const icon of [orb, clock]) icon.role = "img";
   return [orb, clock];
 }
 

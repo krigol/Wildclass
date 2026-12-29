@@ -177,20 +177,20 @@ main:has(.fighting) #log {
 .fighting .icon .cost {
   top: -0.6em;
   left: -0.6em;
-  width: 1.7em;
+  --size: 1.7em;
   min-width: 0;
-  height: 1.7em;
   font-size: 1.1em;
-  line-height: 1.7em;
 }
 .fighting .icon .clock {
-  left: 1.15em;
+  left: 1.1em;
 }
 /* The key that uses the skill. It is square, so that it doesn't look like a cost. */
 .fighting .icon .key {
   top: -0.4em;
   right: -0.4em;
   min-width: 1.4em;
+  /* It shrinks with the icon, or it would cover the clock in a small window. */
+  font-size: 0.9em;
   border: 0.1em solid #2b1a22;
   border-bottom-width: 0.2em;
   border-radius: 0.3em;
