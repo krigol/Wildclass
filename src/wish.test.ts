@@ -615,6 +615,8 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["a one energy no cooldown attack", [energy], ["damage"]],
       ["a one energy strong attack, no cooldown", [energy], ["damage"]],
       ["a one energy attack without a cooldown", [energy], ["damage"]],
+      ["give me a one energy attack, no cooldown", [energy], ["damage"]],
+      ["I'd like a one energy attack, no cooldown", [energy], ["damage"]],
       ["a no-cooldown one-energy attack", [energy], ["damage"]],
       [
         "an attack with no cooldown and a strong shield",
@@ -665,6 +667,12 @@ describe("a cost or a cooldown that the wish asks for", () => {
       ["raise my attack", "strengthen_all_attacks", "momentum"],
       ["raise my attack", "strengthen_next_attack", "empower"],
       ["use my attack again", "repeat_last_skill", "echo"],
+      ["a guard with a strong attack", "summon_ally", "summon"],
+      [
+        "a skill that can give me strong attack",
+        "strengthen_all_attacks",
+        "momentum",
+      ],
     ] as const) {
       const answer = proposal([effect(word)]);
       const { skill } = buildWish(answer, { ...request, wish });

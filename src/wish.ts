@@ -1154,6 +1154,7 @@ const BLOCKS_HITS = new RegExp(
 /** The words of a wish that say what the skill does, without how often it can be used. */
 function tellingWords(wish: string): string[] {
   const rest = withoutTerms(wish)
+    .replace(/^\s*give me\b/, " ")
     .replace(BLOCKS_HITS, " shield ")
     .replace(/['’](?:d|s|ll|m|ve|re)\b/g, "");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -1183,10 +1184,12 @@ function onlyNames(
  * "attack again" ask for something else, so words like these aren't here.
  */
 const PLAIN_WORDS = wordSet(
-  `a an and with but i want need can give me please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
+  `a an and with but i d want need would like can please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
 );
 const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
-const ANY_SHIELD = `(?:${[...SHIELD_WORDS].join("|")})`;
+/** Only plain names, because a guard can also be an ally. */
+const NAMED_SHIELDS = wordSet("shield barrier");
+const ANY_SHIELD = `(?:${[...NAMED_SHIELDS].join("|")})`;
 const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
 /** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
 const ATTACK_AND_SHIELD = new RegExp(
@@ -1204,12 +1207,13 @@ function withNamedAttack(
   { cooldown }: Terms,
 ): WeightedEffect[] {
   const rest = withoutTerms(wish)
+    .replace(/^\s*give me\b/, " ")
     .replace(BLOCKS_HITS, " shield ")
     .replace(/\b(?:no|zero|0|without)[ -](?:an? |any )?cooldown\b/g, " ");
   const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
-  const hasShield = words.some((word) => SHIELD_WORDS.has(word));
+  const hasShield = words.some((word) => NAMED_SHIELDS.has(word));
   const isPlain = words.every((word) =>
-    [ATTACK_WORDS, SHIELD_WORDS, PLAIN_WORDS].some((known) => known.has(word)),
+    [ATTACK_WORDS, NAMED_SHIELDS, PLAIN_WORDS].some((known) => known.has(word)),
   );
   if (
     !isPlain ||

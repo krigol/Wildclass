@@ -63,7 +63,7 @@ export const BEFORE_SKILL = `(?=(?:(?:${SIZES}|no[- ]cooldown) )*(?:attack|hit|p
  * about another skill, as in "when I play a one energy attack".
  */
 const ENERGY_COST = new RegExp(
-  `^(\\s*(?:i (?:want|need) |give me )?(?:an? )?(?:(?:${SIZES}|no[- ]cooldown),? )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
+  `^(\\s*(?:i (?:want|need|would like) |i['’]d like |give me )?(?:an? )?(?:(?:${SIZES}|no[- ]cooldown),? )*)(one|two|three|[1-3])[- ]energy ${BEFORE_SKILL}`,
   "i",
 );
 
