@@ -1138,7 +1138,7 @@ const FILLER_WORDS = wordSet(
     "can could be give gives gain get gets",
     SIZE_WORDS,
     "very really",
-    "no zero 0 without low short cooldown cooldowns cheap",
+    "no zero 0 without any low short cooldown cooldowns cheap",
     "use used using usable cast play raise spam repeatedly",
     "again often",
   ].join(" "),
@@ -1178,6 +1178,14 @@ function onlyNames(
   );
 }
 
+const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
+const ANY_SHIELD = `(?:${[...SHIELD_WORDS].join("|")})`;
+const JOINED = `(?: (?:with|and) no cooldown)?(?:,| and| with|, and) (?:(?:an?|no cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
+/** An attack and a shield, unlike "a shield attack" or "attack with my shield". */
+const ATTACK_AND_SHIELD = new RegExp(
+  `\\b(?:${ANY_ATTACK}${JOINED}${ANY_SHIELD}|${ANY_SHIELD}${JOINED}${ANY_ATTACK})\\b`,
+);
+
 /**
  * A wish that only names an attack, or an attack and a shield, always gets them at once.
  * If one is missing, or something else would force a cooldown that the wish rules out,
@@ -1193,9 +1201,10 @@ function withNamedAttack(
   if (
     !words.some((word) => ATTACK_WORDS.has(word)) ||
     // "Without a shield" names something that it doesn't want.
-    /\b(?:no|zero|0|without)\b(?! cooldown)/i.test(withoutTerms(wish)) ||
-    // "A shield attack" is one thing.
-    (hasShield && !/\b(?:and|with)\b|,/i.test(wish)) ||
+    /\b(?:no|zero|0|without)\b(?! (?:an? |any )?cooldown)/.test(
+      withoutTerms(wish),
+    ) ||
+    (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase())) ||
     !onlyNames([ATTACK_WORDS, SHIELD_WORDS], wish)
   ) {
     return [...effects];

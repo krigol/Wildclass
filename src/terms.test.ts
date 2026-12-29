@@ -117,9 +117,24 @@ it("reads the energy right before an attack as its cost", () => {
     ["no cooldown, 1 energy gained when I block", undefined, undefined],
     ["make my 1 energy skills stronger, no cooldown", undefined, undefined],
     ["a sudden 2 energy surge, no cooldown", undefined, undefined],
+    ["when I play a one energy attack, burn", undefined, undefined],
+    ["repeat a one energy skill, no cooldown", undefined, undefined],
   ] as const) {
     const terms = readTerms(missed, wish);
     expect(terms.cost, wish).toBe(cost);
     if (rest) expect(withoutRemarks(wish, terms)).toBe(rest);
   }
+});
+
+it("keeps the cost that the wish states over the cost of another skill", () => {
+  const answer = {
+    cost_words: "costs 3 energy",
+    asked_cost: "3_energy",
+    cooldown_words: "",
+    asked_cooldown: "not_mentioned",
+  };
+  const wish =
+    "when I play a one energy attack, burn the enemy, costs 3 energy";
+  expect(readTerms(answer, wish)).toEqual({ cost: 3 });
+  expect(withoutRemarks(wish, { cost: 3 })).toBe(wish);
 });
