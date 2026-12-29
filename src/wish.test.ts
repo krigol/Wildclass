@@ -660,6 +660,25 @@ describe("a cost or a cooldown that the wish asks for", () => {
     }
   });
 
+  it("leaves a wish that changes or repeats an attack to the model", () => {
+    for (const [wish, word, type] of [
+      ["raise my attack", "strengthen_all_attacks", "momentum"],
+      ["raise my attack", "strengthen_next_attack", "empower"],
+      ["use my attack again", "repeat_last_skill", "echo"],
+    ] as const) {
+      const answer = proposal([effect(word)]);
+      const { skill } = buildWish(answer, { ...request, wish });
+      expect(
+        skill.effects.some((made) => made.type === type),
+        wish,
+      ).toBe(true);
+    }
+    const lasting = proposal([effect("hurt_enemy", { when: "every_turn" })]);
+    const wish = "attack repeatedly";
+    const { skill } = buildWish(lasting, { ...request, wish });
+    expect(skill.effects[0]?.when).toBeDefined();
+  });
+
   it("keeps energy that an attack should give", () => {
     const effects = [effect("hurt_enemy"), effect("give_energy")];
     const wish = "a no cooldown attack that gives 1 energy";

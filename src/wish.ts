@@ -1138,7 +1138,7 @@ const FILLER_WORDS = wordSet(
     "can could be give gives gain get gets",
     SIZE_WORDS,
     "very really",
-    "no zero 0 without any low short cooldown cooldowns cheap",
+    "no zero 0 without low short cooldown cooldowns cheap",
     "use used using usable cast play raise spam repeatedly",
     "again often",
   ].join(" "),
@@ -1178,6 +1178,13 @@ function onlyNames(
   );
 }
 
+/**
+ * All that a wish can say around an attack and still only name it. "Raise my attack" and
+ * "attack again" ask for something else, so words like these aren't here.
+ */
+const PLAIN_WORDS = wordSet(
+  `a an and with but i want need can give me please just that it skill low short cheap cooldown ${SIZE_WORDS}`,
+);
 const ANY_ATTACK = `(?:${[...ATTACK_WORDS].join("|")})`;
 const ANY_SHIELD = `(?:${[...SHIELD_WORDS].join("|")})`;
 const JOINED = `(?: (?:with|and) no[- ]cooldown)?(?:,| and| with|, and) (?:(?:an?|no[- ]cooldown|${SIZE_WORDS.replaceAll(" ", "|")}) )*`;
@@ -1196,16 +1203,18 @@ function withNamedAttack(
   wish: string,
   { cooldown }: Terms,
 ): WeightedEffect[] {
-  const words = tellingWords(wish);
+  const rest = withoutTerms(wish)
+    .replace(BLOCKS_HITS, " shield ")
+    .replace(/\b(?:no|zero|0|without)[ -](?:an? |any )?cooldown\b/g, " ");
+  const words = rest.match(/[\p{L}\p{N}]+/gu) ?? [];
   const hasShield = words.some((word) => SHIELD_WORDS.has(word));
+  const isPlain = words.every((word) =>
+    [ATTACK_WORDS, SHIELD_WORDS, PLAIN_WORDS].some((known) => known.has(word)),
+  );
   if (
+    !isPlain ||
     !words.some((word) => ATTACK_WORDS.has(word)) ||
-    // "Without a shield" names something that it doesn't want.
-    /\b(?:no|zero|0|without)\b(?![ -](?:an? |any )?cooldown)/.test(
-      withoutTerms(wish),
-    ) ||
-    (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase())) ||
-    !onlyNames([ATTACK_WORDS, SHIELD_WORDS], wish)
+    (hasShield && !ATTACK_AND_SHIELD.test(wish.toLowerCase()))
   ) {
     return [...effects];
   }
