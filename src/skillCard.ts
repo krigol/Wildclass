@@ -38,12 +38,22 @@ export function trainingCard(
   return cardWith(skill, lines, extra);
 }
 
-/** The cost on an energy orb, as on the icons in a fight. */
-function energyCost({ cost }: Skill): HTMLElement {
+/** The energy cost on an orb, and the cooldown on a clock. */
+export function costIcons(skill: Skill): HTMLElement[] {
+  const { cost, cooldown, drawback } = skill;
   const orb = create("span", "cost orb", `${cost}`);
-  orb.role = "img";
   orb.ariaLabel = `${cost} energy`;
-  return orb;
+  const isOnce = drawback === "once";
+  // A red X covers the clock of a skill without a cooldown.
+  const isFree = cooldown === 0 && !isOnce;
+  const clock = create(
+    "span",
+    isFree ? "cost clock none" : "cost clock",
+    isFree ? "" : isOnce ? "∞" : `${cooldown}`,
+  );
+  clock.ariaLabel = describeCooldown(skill);
+  for (const icon of [orb, clock]) icon.role = "img";
+  return [orb, clock];
 }
 
 function cardWith(
@@ -52,17 +62,18 @@ function cardWith(
   extra: readonly Node[],
 ): HTMLElement {
   const [main, accent = main] = skill.types;
+  const notes = [
+    // No number on the clock could say this.
+    ...(skill.drawback === "once" ? [describeCooldown(skill)] : []),
+    ...(skill.fused ? ["fused"] : []),
+    ...(skill.trained ? ["trained"] : []),
+  ];
   const card = create(
     "article",
     "skill",
     create("h3", "", skill.name),
     create("p", "kind", describeKind(skill)),
-    create(
-      "p",
-      "kind",
-      energyCost(skill),
-      ` ${describeCooldown(skill)}${skill.fused ? " · fused" : ""}${skill.trained ? " · trained" : ""}`,
-    ),
+    create("p", "kind", ...costIcons(skill), notes.join(" · ")),
     create(
       "ul",
       "",

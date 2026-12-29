@@ -16,7 +16,7 @@ import { type Beat, healthAt } from "./happenings";
 import { describePlan, describeTroubles } from "./moveText";
 import { paintedCard } from "./paintedView";
 import type { Skill } from "./skill";
-import { skillCard } from "./skillCard";
+import { costIcons, skillCard } from "./skillCard";
 
 /** Which sheets of parchment they are. */
 const PAPERS = { hero: 60_000, enemy: 61_000, skills: 62_000, active: 70_000 };
@@ -243,7 +243,7 @@ function skillSlot(
     "button",
     "icon",
     skillIcon(skill),
-    create("span", "cost orb", `${skill.cost}`),
+    ...costIcons(skill),
     ...(wait > 0
       ? [create("span", "wait", Number.isFinite(wait) ? `${wait}` : "✕")]
       : []),

@@ -740,6 +740,19 @@ body:has(.landing) {
   background-blend-mode: multiply;
   box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
 }
+/* How long a skill has to wait after it is used. */
+.fighting .clock,
+.skill .clock {
+  /* The button on top would lose its corners. */
+  border-radius: 0;
+  background: url("./art/images/clock.svg") center / contain no-repeat;
+}
+.fighting .clock.none,
+.skill .clock.none {
+  background:
+    url("./art/images/red-x.svg") center / contain no-repeat,
+    url("./art/images/clock.svg") center / contain no-repeat;
+}
 .fighting .cost,
 .skill .cost {
   color: #fff;
@@ -751,7 +764,10 @@ body:has(.landing) {
 .skill .cost {
   display: inline-block;
   width: 1.6em;
-  margin-right: 0.25em;
+  height: 1.6em;
+  margin-right: 0.4em;
+  /* Without a number, it would stand on the line instead of in it. */
+  vertical-align: middle;
   line-height: 1.6em;
   text-align: center;
 }
