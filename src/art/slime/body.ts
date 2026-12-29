@@ -47,6 +47,8 @@ interface BodyPlan {
   };
   /** Where wraps and patches sit. */
   readonly belly: { readonly middle: Point; readonly width: number };
+  /** Where a consumed monster core stays: below the mouth, and inside the outline. */
+  readonly core: { readonly middle: Point; readonly radius: number };
   readonly floats?: boolean;
   /** The angle at which props beside this body float. */
   readonly side?: number;
@@ -64,6 +66,10 @@ const belly = (x: number, y: number, width: number) => ({
   middle: [x, y] as const,
   width,
 });
+const core = (x: number, y: number, radius: number) => ({
+  middle: [x, y] as const,
+  radius,
+});
 /** Makes every rank 3 body equally tall. */
 const sizeOf = (radius: number, top: number, ground: number) =>
   (0.76 * radius) / (ground - top);
@@ -78,6 +84,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [322, 402],
     face: face(365, 292, 112, 60),
     belly: belly(322, 425, 165),
+    core: core(305, 431, 68),
   },
   rank2: {
     middle: [320, 272],
@@ -88,6 +95,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [320, 392],
     face: face(355, 264, 112, 56),
     belly: belly(322, 410, 158),
+    core: core(312, 414, 80),
   },
   frost: {
     middle: [320, 320],
@@ -98,6 +106,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [345, 418],
     face: face(365, 312, 92, 50),
     belly: belly(345, 440, 130),
+    core: core(345, 438, 63),
   },
   fire: {
     middle: [320, 320],
@@ -108,6 +117,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [327, 462],
     face: face(327, 362, 95, 52),
     belly: belly(327, 475, 150),
+    core: core(327, 488, 68),
   },
   physical: {
     middle: [323, 326],
@@ -118,6 +128,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [374, 476],
     face: face(378, 322, 108, 62),
     belly: belly(330, 505, 105),
+    core: core(330, 468, 74),
   },
   storm: {
     middle: [315, 258],
@@ -128,6 +139,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [342, 378],
     face: face(348, 264, 82, 44),
     belly: belly(320, 400, 125),
+    core: core(320, 400, 69),
     floats: true,
     wing: { turn: 6, height: 0.2, depth: 0.2 },
   },
@@ -140,6 +152,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [358, 418],
     face: face(355, 325, 88, 40),
     belly: belly(335, 440, 110),
+    core: core(335, 441, 68),
     wing: { turn: 8, height: 0.12, depth: -0.02 },
   },
   shadow: {
@@ -151,6 +164,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [342, 414],
     face: face(340, 288, 92, 56),
     belly: belly(318, 465, 105),
+    core: core(318, 440, 73),
     floats: true,
     span: [190, 448],
     wing: { turn: 4, height: 0.08, depth: 0 },
@@ -164,6 +178,7 @@ const PLANS: Readonly<Record<BodyKind, BodyPlan>> = {
     chest: [328, 440],
     face: face(358, 287, 90, 48),
     belly: belly(328, 440, 85),
+    core: core(328, 423, 65),
     floats: true,
     side: 33,
     span: [150, 510],

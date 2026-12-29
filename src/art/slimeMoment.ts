@@ -219,6 +219,8 @@ function drawMoment(
     time,
     mouth: inPose(parts.mouth),
     belly: inPose(parts.belly),
+    core: inPose(parts.core),
+    coreRadius: parts.coreRadius,
     head: inPose(parts.head),
   };
 
