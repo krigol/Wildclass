@@ -599,17 +599,24 @@ async function showDrop(
   }
   const forged = made;
   show(
-    dropView(name, hero.level, hero.gear, forged, (gear) => {
-      story.push(gearLine(forged, gear, hero.level));
-      showLog([]);
-      const after = swallow(run, gear);
-      save(after, { at: "done" });
-      show(
-        eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
-          continueRun(after, news, gained),
-        ),
-      );
-    }),
+    dropView(
+      name,
+      hero.level,
+      hero.gear,
+      forged,
+      knownSkillsButton(hero.skills, hero.level),
+      (gear) => {
+        story.push(gearLine(forged, gear, hero.level));
+        showLog([]);
+        const after = swallow(run, gear);
+        save(after, { at: "done" });
+        show(
+          eatingView(gear, slimeLook(hero.level, run.usage), hero.level, () =>
+            continueRun(after, news, gained),
+          ),
+        );
+      },
+    ),
   );
 }
 

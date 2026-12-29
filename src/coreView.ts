@@ -56,6 +56,8 @@ export function dropView(
   level: number,
   known: readonly Gear[],
   forged: readonly ForgedGear[],
+  /** Shows the skills that the core would work with. */
+  lookUp: HTMLButtonElement,
   onSwallow: (gear: Gear) => void,
 ): HTMLElement {
   const cards = forged.map((piece, index) => {
@@ -80,7 +82,7 @@ export function dropView(
   return corePage(
     enemyName,
     ...paintedGearRow(known, level),
-    paintedNote(intro, PAPERS.note),
+    paintedNote(create("div", "intro", intro, lookUp), PAPERS.note),
     create("div", "cards", ...cards),
   );
 }
