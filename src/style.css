@@ -731,6 +731,30 @@ body:has(.landing) {
 .kind {
   font-weight: 600;
 }
+/* The energy left in a fight, and the cost of each skill, on the same orbs. */
+.fighting .orb,
+.skill .orb {
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: url("./art/images/core-orb.webp") center / 102% #22d8cf;
+  background-blend-mode: multiply;
+  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
+}
+.fighting .cost,
+.skill .cost {
+  color: #fff;
+  text-shadow:
+    0 0 0.15em #0b2b33,
+    0 0 0.3em #0b2b33,
+    0 0 0.4em #0b2b33;
+}
+.skill .cost {
+  display: inline-block;
+  width: 1.6em;
+  margin-right: 0.25em;
+  line-height: 1.6em;
+  text-align: center;
+}
 .flavour {
   font-style: italic;
 }

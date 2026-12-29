@@ -106,14 +106,6 @@ main:has(.fighting) #log {
   padding: 1.4em 1.7em 1.5em;
   color: #fff3d8;
 }
-/* The energy left, and the cost of each skill in the same orbs. */
-.fighting .orb {
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: url("./art/images/core-orb.webp") center / 102% #22d8cf;
-  background-blend-mode: multiply;
-  box-shadow: 0 0 0.5em 0.1em rgb(64 240 226 / 0.75);
-}
 .fighting .orb.spent {
   background: rgb(30 14 16 / 0.6);
   box-shadow:
@@ -188,13 +180,8 @@ main:has(.fighting) #log {
   width: 1.7em;
   min-width: 0;
   height: 1.7em;
-  color: #fff;
   font-size: 1.1em;
   line-height: 1.7em;
-  text-shadow:
-    0 0 0.15em #0b2b33,
-    0 0 0.3em #0b2b33,
-    0 0 0.4em #0b2b33;
 }
 /* The key that uses the skill. It is square, so that it doesn't look like a cost. */
 .fighting .icon .key {
